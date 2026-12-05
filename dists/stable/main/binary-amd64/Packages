@@ -258,6 +258,32 @@ Description: simple C and C++ IDE for learning, a Linux port of Dev-C++
  it) to Lazarus and Free Pascal. The interface is available in English,
  Spanish and other languages.
 
+Package: penguin-cpp
+Architecture: amd64
+Version: 0.5.8
+Priority: optional
+Section: devel
+Maintainer: Juan Francisco Gonzalez Pacheco <jfgonzalez@unimagdalena.edu.co>
+Installed-Size: 648568
+Depends: libc6 (>= 2.34), libgcc-s1 (>= 3.3), liblzma5 (>= 5.1.1alpha+20110809), libncurses6 (>= 6), libqt5pas1 (>= 2.6~beta-1), libstdc++6 (>= 12), libtinfo6 (>= 6), libx11-6, libxml2 (>= 2.7.4), libzstd1 (>= 1.5.5), zlib1g (>= 1:1.2.2), g++-mingw-w64-x86-64-posix, penguin-windows-runtime (= 11.0.0.0~noble-1+penguin1), python3:any, gcc, g++, make, gdb, curl, astyle, clang-format, cups-client, fonts-dejavu-core, gnome-terminal | mate-terminal | xfce4-terminal | konsole | xterm | x-terminal-emulator
+Filename: pool/main/p/penguin-cpp/penguin-cpp_0.5.8_amd64.deb
+Size: 100179164
+MD5sum: fae960f083cda476a7d9c2a1e46ff134
+SHA1: 077f81d358d2f4b5d6f22d202bc29c6e35238c42
+SHA256: 93dae035a0cfe4f5ebc5d4b2cd8c2f190bb9d71530d9d8dc0e9dae31fcca6cf2
+SHA512: e1b7a6dc53fc5ab32d0c380a10b3a567a9bcc91ebca0b3859edb26654c9dd77699d9508e11e6f9ad9b3ebc2d63920384a0067e70ef5746688cdad2b8bddb31b8
+Homepage: https://github.com/JuanFranG/Penguin-cpp
+Description: simple C and C++ IDE for learning, a Linux port of Dev-C++
+ Penguin cpp is an integrated development environment for C and C++ meant
+ for teaching: a code editor with completion and folding, single files and
+ projects built with gcc and make, programs run in a terminal, and a
+ debugger on top of gdb with breakpoints, watches and step by step
+ execution.
+ .
+ It is a port of Embarcadero Dev-C++ (Orwell and Bloodshed Dev-C++ before
+ it) to Lazarus and Free Pascal. The interface is available in English,
+ Spanish and other languages.
+
 Package: penguin-windows-runtime
 Architecture: amd64
 Version: 11.0.0.0~noble-1+penguin1
@@ -268,11 +294,11 @@ Installed-Size: 273519
 Depends: libasound2t64 (>= 1.0.16), libc6 (>= 2.38), libglib2.0-0t64 (>= 2.79.0), libgphoto2-6t64 (>= 2.5.10), libgphoto2-port12t64 (>= 2.5.10), libgstreamer-plugins-base1.0-0 (>= 1.8.0), libgstreamer1.0-0 (>= 1.14.0), libpcap0.8t64 (>= 1.10.0), libpulse0 (>= 0.99.1), libsane1 (>= 1.0.27), libudev1 (>= 183), libunwind8, libusb-1.0-0 (>= 2:1.0.21), libwayland-client0 (>= 1.20.0), libwayland-egl1 (>= 1.15.0), libx11-6, libxext6, libxkbcommon0 (>= 0.5.0), libxkbregistry0 (>= 1.0.0), ocl-icd-libopencl1 | libopencl1, ocl-icd-libopencl1 (>= 1.0) | libopencl-1.2-1, libasound2-plugins, libncurses6 | libncurses5 | libncurses
 Recommends: libcapi20-3, libcups2, libdbus-1-3, libfontconfig1, libfreetype6, libglu1-mesa | libglu1, libgnutls30 | libgnutls28 | libgnutls26, libgsm1, libgssapi-krb5-2, libjpeg62-turbo | libjpeg8, libkrb5-3, libodbc2 | libodbc1, libpng16-16 | libpng12-0, libsdl2-2.0-0, libtiff5, libv4l-0, libxcomposite1, libxcursor1, libxfixes3, libxi6, libxinerama1, libxrandr2, libxrender1, libxslt1.1, libxxf86vm1
 Filename: pool/main/p/penguin-cpp/penguin-windows-runtime_11.0.0.0~noble-1+penguin1_amd64.deb
-Size: 33130852
-MD5sum: 2e9d7e5d022b60931db4514bc385fa19
-SHA1: 95a2fb51842e9363c0f3c90dd3bd401b562a0f15
-SHA256: 5771ba3f78e9ed72e42e430fe91f1f26929b2b177c53c5f620dc0567858acbf7
-SHA512: 1bd3eb79c72eb494e5364f95db0cf1ac44ef0cbf42027e6b03916b41b2b7413a08d1c547bfa9c85ad364c186a759c80ebf01a75b99ee3304a24c6f06c16cc413
+Size: 33134128
+MD5sum: 473936bbcb6be9318b30556690ef73c1
+SHA1: cb2e132492aa844583b08c49529e790177bca865
+SHA256: 6c75d66c93674d5e5fbdf4b6d0f991458dfe99c5a5f95235926f6c48a5334707
+SHA512: befd962897137fcf8c229d98ac4a72685f440967330ed6d45207b0b863df3f5110e972333256beaba1d896e4f6a21babb2f19983eb89a0b304e6855838388bdb
 Homepage: https://www.winehq.org/
 Description: private Wine 11 x64 runtime for Penguin cpp
  Pinned WineHQ binaries and notices, relocated for Penguin compatibility.

@@ -19,3 +19,10 @@ APT rechazó la instalación local con --no-download indicando un pathname no ab
 La primera selección del runtime macOS por defecto fue rechazada por contener lib/linuxhost. El PKG final utiliza explícitamente runtime-reviewed y supera las comprobaciones del perfil y sus fuentes.
 
 Los instaladores macOS carecen de firma Developer ID y notarización. Continúan pendientes instalación en Mac limpio, usuario estándar macOS, fallo durante Installer y la actualización descargada mediante el botón desde una instalación real. La CI de la revisión que se publique también sigue pendiente.
+
+
+## Publicación en GitHub
+
+La release v0.5.8 quedó pública y marcada como latest. Las comprobaciones de Linux/Qt5, Cocoa y consola Windows sobre la etiqueta terminaron correctamente. El workflow Release generó los DEB, probó el repositorio APT y publicó gh-pages. El índice APT público anuncia 0.5.8.
+
+El DMG nativo publicado procede del workflow Cocoa. Los PKG/DMG completos publicados proceden del workflow Complete macOS release 47477038927, que ensambla y valida el perfil revisado en macOS 26. Sus hashes coinciden con macOS-complete-manifest.json y SHA256SUMS-COMPLETE.txt adjuntos a la release. Los artefactos locales descritos arriba conservan su propia evidencia.

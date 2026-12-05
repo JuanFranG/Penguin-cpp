@@ -1,6 +1,6 @@
 # Seguimiento de Penguin cpp
 
-Última revisión: 2026-12-04. La base publicada es 0.5.7. La actualización 0.5.8 QoL se prepara en la copia de trabajo con sus notas de versión y changelog.
+Última revisión: 2026-12-04. La versión publicada es 0.5.8 QoL. La etiqueta v0.5.8 corresponde al commit 9b0317cafc4698e24267c58e8fd18623bc329626.
 
 ## Trabajo abierto
 
@@ -18,7 +18,7 @@ El orden propuesto da prioridad a los fallos que pueden bloquear el IDE, perder 
 | 08 | Cobertura visual y funcional | Verificación ampliada | Recursos de formularios: 9.394 comprobaciones estructurales en Cocoa y Qt5. Capturas del selector de iconos inspeccionadas. PDF real de tres páginas A4 generado y fecha corregida. Validadores de las 47 vistas del manual y web correctos. Sigue pendiente la inspección visual de todas las combinaciones de idioma, fuente, tema, resolución, plantillas y exportaciones, y la impresión física. |
 | 09 | Instalación y firma macOS | Paquete existente inspeccionado | La app extraída del PKG 0.5.7 pasa codesign --verify --deep --strict. pkgutil informa ausencia de firma del PKG y spctl lo rechaza por no tener firma utilizable. Falta Developer ID/notarización, Mac limpio, usuario estándar y fallos durante Installer. Estos resultados corresponden a 0.5.7; el paquete final 0.5.8 requiere otra validación. |
 | 10 | Ampliaciones de compatibilidad Windows | Pendiente de desarrollo | Definir y probar por separado el alcance de graphics.h/WinBGIm, autocompletado de cabeceras Windows, depuración y perfilado. Registrar un programa reproducible por capacidad. |
-| 11 | Entrega de la refactorización | Artefactos locales 0.5.8 verificados | Generados DMG nativo, PKG/DMG completos, DEB del IDE y runtime, y fuentes. Integridad de DMG, firma ad hoc, self-test Windows de la app extraída y actualización sobre copias 0.5.7 verificadas. DEB instalado en el contenedor y arranque sin privilegios correcto. Lintian termina con cero errores y 34 advertencias. Falta CI, publicación y actualización mediante el repositorio APT. Véase packaging/QA-0.5.8.md. |
+| 11 | Entrega de la refactorización | Publicada y verificada | Release v0.5.8 pública y marcada como latest. CI de Linux/Qt5, Cocoa, consola Windows, Release y ensamblado completo macOS correcta. DEB y repositorio APT generados por Actions. DMG nativo de CI y PKG/DMG completos ensamblados y probados en macOS 26. Fuentes y hashes adjuntos. El índice APT público anuncia 0.5.8. Siguen abiertos los límites de los puntos 01 a 10. |
 
 ## Avances comprobados
 
@@ -45,3 +45,11 @@ Se repitieron las suites nativas de analizador, plataforma, GDB/MI, LLDB/DAP, Ma
 La aplicación con el número 0.5.8 se recompiló en Cocoa y pasó 247 comprobaciones de integración. Esta pasada omite Windows; su verificación Qt5 figura arriba. La corrección final de la fecha PDF se probó también en Linux.
 
 Los resultados de los artefactos 0.5.8 y sus límites se registran en [QA de empaquetado](packaging/QA-0.5.8.md). Se verificó el reemplazo local de una app completa 0.5.7 y la conservación de la anterior ante un DMG nativo.
+
+
+## Publicación 0.5.8 verificada
+
+- [Release pública y archivos](https://github.com/JuanFranG/Penguin-cpp/releases/tag/v0.5.8).
+- [Linux/Qt5](https://github.com/JuanFranG/Penguin-cpp/actions/runs/47475679292), [macOS/Cocoa](https://github.com/JuanFranG/Penguin-cpp/actions/runs/47475679337) y [consola Windows](https://github.com/JuanFranG/Penguin-cpp/actions/runs/47475679323) correctos sobre la etiqueta.
+- [Release y APT](https://github.com/JuanFranG/Penguin-cpp/actions/runs/47475679369) y [paquetes completos macOS](https://github.com/JuanFranG/Penguin-cpp/actions/runs/47477038927) correctos.
+- Inventario y hashes del paquete completo contrastados con los assets subidos. API de latest e índice APT públicos comprobados.

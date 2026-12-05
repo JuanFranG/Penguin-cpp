@@ -9,7 +9,7 @@ funciona en Windows.
 Este documento explica de dónde viene, qué se ha hecho hasta ahora y qué
 falta.
 
-*Última actualización: 27 de noviembre de 2026. Publicación vigente: 0.5.7.*
+*Última actualización: 4 de diciembre de 2026. Publicación vigente: 0.5.8.*
 
 ---
 
@@ -28,9 +28,9 @@ el historial del port: los pendientes vigentes se resumen aquí.
 | 0.5.0 | Diálogo compacto con estado del entorno; rutas avanzadas opcionales; `.pkg` completo por defecto; comprobación al arrancar desde Terminal; rechazo de un DMG nativo sobre una instalación completa. | PKG/DMG completos y fuentes publicados; canal completo probado con simulaciones. Instalación real, notarización y actualización futura pendientes. |
 | 0.5.5 | Guardado/ejecución recuperables, perfiles de consola, LLVM-MinGW/UCRT y Wine 11 privado en Linux, Acerca de compacto y adaptable, bienvenida Qt5 ordenada, CI y actualización APT desde 0.3.0; instalación PKG real. | Compatibilidad Windows experimental, WinBGIm y depuración Windows pendientes; Mac limpio y notarización pendientes. |
 
-### Versión 0.5.8 QoL en preparación
+### Versión 0.5.8 QoL
 
-Refactorización para facilitar la revisión humana. La guía ARCHITECTURE.md y el índice de unidades explican los recorridos del IDE. PENDIENTES.md conserva el estado y la evidencia de la auditoría. Se comparten la preparación de compilación y la escritura del Makefile, se corrigen la pertenencia y las rutas de archivos, la búsqueda de cabeceras, el selector de iconos y los límites de impresión. Las [notas de 0.5.8](RELEASE_NOTES_0.5.8.md) distinguen las pruebas locales y las verificaciones pendientes antes de publicar.
+Refactorización para facilitar la revisión humana. La guía ARCHITECTURE.md y el índice de unidades explican los recorridos del IDE. PENDIENTES.md conserva el estado y la evidencia de la auditoría. Se comparten la preparación de compilación y la escritura del Makefile, se corrigen la pertenencia y las rutas de archivos, la búsqueda de cabeceras, el selector de iconos y los límites de impresión. Las [notas de 0.5.8](RELEASE_NOTES_0.5.8.md) documentan las pruebas y los límites. La [release publicada](https://github.com/JuanFranG/Penguin-cpp/releases/tag/v0.5.8) incluye los instaladores y las fuentes. La CI de la etiqueta y la generación de APT y del entorno completo macOS terminaron correctamente.
 
 ### Versión 0.5.7
 

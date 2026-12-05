@@ -1936,7 +1936,7 @@ begin
 
     // Update project information
     if Assigned(MainForm.Project) and Self.InProject then begin
-      UnitIndex := MainForm.Project.Units.IndexOf(FileName); // index of *old* filename
+      UnitIndex := MainForm.Project.Units.IndexOf(Self);
       if UnitIndex <> -1 then
         MainForm.Project.SaveUnitAs(UnitIndex, SaveFileName); // save as new filename
     end else

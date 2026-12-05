@@ -62,7 +62,7 @@ function PrintPDF(const FileName, Printer, Title: String; Copies: Integer; out E
 implementation
 
 uses
-  Process, Math, fppdf;
+  Process, Math, fppdf, BaseUnix;
 
 const
   PageWidth = 210.0; // A4, millimeters
@@ -75,7 +75,8 @@ const
   CharWidthEm = 0.6; // advance of the monospaced fonts used (DejaVu Sans Mono, Liberation Mono, Courier)
 
 // Runs a tool with its arguments as separate strings (no shell); returns the
-// exit code, or -1 if it could not be started. CLocale gives English output,
+// exit code, -1 if it could not be started, -2 after ten seconds.
+// Output is capped so an unresponsive tool cannot exhaust memory. CLocale gives English output,
 // for the outputs that are parsed.
 function RunTool(const Exe: String; const Params: array of String; out Output: String;
   CLocale: Boolean = True): Integer;
@@ -85,6 +86,7 @@ var
   Path, Chunk: String;
   Count: Integer;
   Running: Boolean;
+  Started: QWord;
 begin
   Output := '';
   Path := ExeSearch(Exe, GetEnvironmentVariable('PATH'));
@@ -108,15 +110,23 @@ begin
       Exit(-1);
     end;
     P.CloseInput;
+    Started := GetTickCount64;
     // Read until it exits, then whatever it wrote right before exiting
     repeat
       Running := P.Running;
       repeat
-        Count := P.Output.NumBytesAvailable;
+        if GetTickCount64 - Started >= 10000 then begin
+          fpKill(P.ProcessID, SIGKILL);
+          P.WaitOnExit;
+          Output := 'The printing tool exceeded the 10 second time limit.';
+          Exit(-2);
+        end;
+        Count := Min(P.Output.NumBytesAvailable, 4096);
         if Count > 0 then begin
           SetLength(Chunk, Count);
           Count := P.Output.Read(Chunk[1], Count);
-          Output := Output + Copy(Chunk, 1, Count);
+          if Length(Output) < 65536 then
+            Output := Output + Copy(Chunk, 1, Min(Count, 65536 - Length(Output)));
         end;
       until Count <= 0;
       if Running then
@@ -469,6 +479,7 @@ begin
   Doc := TPDFDocument.Create(nil);
   try
     Doc.Options := Doc.Options + [poCompressFonts, poCompressText];
+    Doc.Infos.CreationDate := Now;
     Doc.Infos.Title := Options.Title;
     Doc.Infos.Producer := 'Penguin cpp';
     Doc.StartDocument;

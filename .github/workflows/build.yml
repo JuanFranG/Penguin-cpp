@@ -105,6 +105,9 @@ jobs:
           grep -c 'penguin-cpp' trace.log
           grep '/usr/share/penguin-cpp/Lang/English.lng' trace.log | grep -v ENOENT
 
+      - name: Printing tools have a bounded wait
+        run: sh Source/Tests/PdfPrintTest/build.sh
+
       - name: IDE failure paths and release links (Qt5)
         run: xvfb-run -a -s "-screen 0 1600x1000x24" env WS=qt5 sh Source/Tests/SafetyTest/integration.sh
 

@@ -1,3 +1,19 @@
+penguin-cpp (0.5.8) unstable; urgency=medium
+
+  * Document architecture, unit relationships and a persistent review
+    backlog.
+  * Consolidate build preparation and Makefile generation for human review.
+  * Resolve project paths without changing the IDE working directory.
+  * Preserve open editors and edits when changing compilation priority.
+  * Keep project membership and single-file/project compilation targets coherent.
+  * Resolve project headers consistently and discard stale parser
+    include paths.
+  * Load the icon library from real files and skip damaged icons.
+  * Bound printing tool execution and output, and set PDF creation metadata.
+  * Add regression coverage for project lifecycle, headers, icons and printing.
+
+ -- Juan Francisco Gonzalez Pacheco <jfgonzalez@unimagdalena.edu.co>  Fri, 04 Dec 2026 18:00:00 -0500
+
 penguin-cpp (0.5.7) unstable; urgency=medium
 
   * Fix Cocoa template lists, clipped labels and overlapping dialog controls.

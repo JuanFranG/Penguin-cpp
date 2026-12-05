@@ -28,7 +28,7 @@ class InstallTest(unittest.TestCase):
                 'uname': 'if [ "$1" = -s ]; then echo Darwin; else echo arm64; fi',
                 'sw_vers': 'if [ "$FAILURE" = oldmac ]; then echo 15.7; else echo 26.0; fi',
                 'pgrep': 'exit 1',
-                'curl': 'case "$*" in *url_effective*) printf %s https://github.com/JuanFranG/Penguin-cpp/releases/tag/v0.2.3;; esac',
+                'curl': 'if [ "$FAILURE" = download ]; then exit 22; fi; case "$*" in *url_effective*) printf %s https://github.com/JuanFranG/Penguin-cpp/releases/tag/v0.2.3;; esac',
                 'hdiutil': 'if [ "$1" = attach ]; then while [ "$1" != -mountpoint ]; do shift; done; shift; mkdir -p "$1/Penguin cpp.app"; echo new > "$1/Penguin cpp.app/version"; if [ "${COMPLETE:-}" = yes ]; then mkdir -p "$1/Penguin cpp.app/Contents/Resources/Compat/windows"; echo complete > "$1/Penguin cpp.app/Contents/Resources/Compat/windows/environment.json"; fi; fi',
                 'codesign': 'if [ "$FAILURE" = verify ] && [ -f "$VERIFY_SEEN" ]; then exit 1; fi; touch "$VERIFY_SEEN"',
                 'ditto': 'if [ "$FAILURE" = copy ]; then mkdir -p "$2"; exit 1; fi; /bin/cp -R "$1" "$2"',
@@ -54,6 +54,7 @@ class InstallTest(unittest.TestCase):
                 self.assertTrue((previous/'Contents/Resources/Compat/windows/environment.json').is_file())
 
     def test_cancel_admin_authorization_preserves_old_app(self): self.run_case('privilege')
+    def test_download_failure_keeps_old_app(self): self.run_case('download')
     def test_success(self): self.run_case('')
     def test_complete_update_uses_complete_asset(self): self.run_case('', complete=True)
     def test_partial_copy_keeps_old_app(self): self.run_case('copy')

@@ -39,11 +39,11 @@ type
     destructor Destroy; override;
     function Add(aunit: TProjUnit): integer;
     procedure Remove(index: integer);
+    procedure SortByPriority;
     function IndexOf(const FileName: String): integer; overload;
     function IndexOf(Editor: TEditor): integer; overload;
     property Items[index: integer]: TProjUnit read GetItem; default;
     property Count: integer read GetCount;
-    function Exists(aunit: TProjUnit): boolean;
   end;
 
   TProjUnit = class
@@ -62,11 +62,12 @@ type
     fPriority: integer;
     function GetModified: boolean;
     procedure SetModified(value: boolean);
+    procedure SetEditor(Value: TEditor);
     function Save: boolean;
   public
     constructor Create(aOwner: TProject);
     destructor Destroy; override;
-    property Editor: TEditor read fEditor write fEditor;
+    property Editor: TEditor read fEditor write SetEditor;
     property FileName: String read fFileName write fFileName;
     property New: boolean read fNew write fNew;
     property Modified: boolean read GetModified write SetModified;
@@ -79,7 +80,6 @@ type
     property BuildCmd: String read fBuildCmd write fBuildCmd;
     property Link: boolean read fLink write fLink;
     property Priority: integer read fPriority write fPriority;
-    procedure Assign(Source: TProjUnit);
   end;
 
   TProject = class
@@ -99,7 +99,6 @@ type
     function GetModified: boolean;
     function GetMakeFileName: String;
     procedure SetModified(value: boolean);
-    procedure SortUnitsByPriority;
   public
     property Options: TProjOptions read fOptions write fOptions;
     property Name: String read fName write fName;
@@ -113,6 +112,7 @@ type
     property MakeFileName: String read GetMakeFileName;
     constructor Create(const nFileName, nName: String);
     destructor Destroy; override;
+    function ResolvePath(const Path: String): String;
     function NewUnit(NewProject: boolean; ParentNode: TTreeNode; const CustomFileName: String = ''): integer;
     function AddUnit(const InFileName: String; ParentNode: TTreeNode; Rebuild: Boolean): TProjUnit;
     function GetFolderPath(Node: TTreeNode): String;
@@ -161,7 +161,7 @@ implementation
 
 uses
   main, MultiLangSupport, devCFG, ProjectOptionsFrm, DataFrm, Utils, RemoveUnitFrm, SynEdit,
-  EditorList, FileUtil, StrUtils;
+  EditorList, FileUtil, LazFileUtils, StrUtils;
 
 { TProjUnit }
 
@@ -227,21 +227,13 @@ begin
     fParent.Modified := True;
 end;
 
-procedure TProjUnit.Assign(Source: TProjUnit);
+procedure TProjUnit.SetEditor(Value: TEditor);
 begin
-  fEditor := Source.fEditor;
-  fFileName := Source.fFileName;
-  fNew := Source.fNew;
-  Modified := Source.Modified;
-  fNode := Source.fNode;
-  fParent := Source.fParent;
-  fFolder := Source.fFolder;
-  fCompile := Source.fCompile;
-  fCompileCpp := Source.fCompileCpp;
-  fOverrideBuildCmd := Source.fOverrideBuildCmd;
-  fBuildCmd := Source.fBuildCmd;
-  fLink := Source.fLink;
-  fPriority := Source.fPriority;
+  if Assigned(fEditor) and (fEditor <> Value) then
+    fEditor.InProject := False;
+  fEditor := Value;
+  if Assigned(fEditor) then
+    fEditor.InProject := True;
 end;
 
 { TProject }
@@ -319,12 +311,17 @@ begin
   end;
 end;
 
+function TProject.ResolvePath(const Path: String): String;
+begin
+  Result := CreateAbsolutePath(Path, ExtractFilePath(ExpandFileName(FileName)));
+end;
+
 function TProject.GetMakeFileName: String;
 begin
   if fOptions.UseCustomMakefile then
-    Result := fOptions.CustomMakefile
+    Result := ResolvePath(fOptions.CustomMakefile)
   else
-    Result := Directory + DEV_MAKE_FILE;
+    Result := ResolvePath(DEV_MAKE_FILE);
 end;
 
 procedure TProject.SaveToLog;
@@ -564,7 +561,8 @@ begin
     BuildCmd := '';
     if Rebuild then
       RebuildNodes;
-    Modified := True;
+    Self.Modified := True;
+    Editor := MainForm.EditorList.FileIsOpen(Self.ResolvePath(FileName));
   except
     result := nil;
     NewUnit.Free;
@@ -823,6 +821,7 @@ var
   ucount,
     i: integer;
   NewUnit: TProjUnit;
+  FirstEditor: TEditor;
 begin
 {$WARN SYMBOL_PLATFORM OFF}
   if FileExists(FileName) and (FileGetAttr(FileName) and faReadOnly <> 0) then begin
@@ -854,7 +853,8 @@ begin
       if not FileExists(FileName) then
       begin
         Application.MessageBox(PChar(Format(Lang[ID_ERR_FILENOTFOUND], [FileName])), 'Error', MB_ICONERROR);
-        SetModified(TRUE);
+        Self.Modified := True;
+        NewUnit.Free;
       end
       else
       begin
@@ -876,9 +876,13 @@ begin
         New := FALSE;
         fParent := self;
 
+        if FileAlreadyExists(FileName) then begin
+          NewUnit.Free;
+          Continue;
+        end;
         Node := MakeNewFileNode(ExtractFileName(FileName), False, FolderNodeFromName(Folder));
-        if not fUnits.Exists(NewUnit) then
-          Node.Data := Pointer(PtrInt(fUnits.Add(NewUnit)));
+        Node.Data := Pointer(PtrInt(fUnits.Add(NewUnit)));
+        Editor := MainForm.EditorList.FileIsOpen(FileName);
       end;
     end;
   end;
@@ -887,12 +891,15 @@ begin
     0: begin
         for i := 0 to pred(fUnits.Count) do
           OpenUnit(i); // Open all
-        if fUnits.Count > 0 then
+        if (fUnits.Count > 0) and Assigned(fUnits[0].Editor) then
           fUnits[0].Editor.Activate; // Show first
       end;
     1:
-      if fUnits.Count > 0 then
-        OpenUnit(0).Activate; // Open and show first
+      begin
+        FirstEditor := OpenUnit(0);
+        if Assigned(FirstEditor) then
+          FirstEditor.Activate;
+      end;
     2:
       LoadLayout; // Open previous selection
   end;
@@ -933,7 +940,7 @@ begin
   end;
 
   // Set focus for left and right page controls
-  if (TopLeft <> -1) and (TopLeft < fUnits.Count) and Assigned(fUnits[TopLeft].Editor) then
+  if (TopLeft >= 0) and (TopLeft < fUnits.Count) and Assigned(fUnits[TopLeft].Editor) then
     fUnits[TopLeft].Editor.Activate;
   //if (TopRight <> -1) and (TopRight < fUnits.Count) and Assigned(fUnits[TopRight].Editor) then
   //  fUnits[TopRight].Editor.Activate;
@@ -1126,10 +1133,7 @@ begin
       fNode.Delete;
     fNode := nil;
     // Not closed: the editor stays open, as a file outside the project
-    if Assigned(fEditor) then begin
-      fEditor.InProject := False;
-      fEditor := nil;
-    end;
+    Editor := nil;
     Free; // the list only drops it
   end;
   fUnits.Remove(index);
@@ -1140,37 +1144,44 @@ end;
 
 function TProject.FileAlreadyExists(const s: String): boolean;
 begin
-  if fUnits.IndexOf(s) > -1 then
-    result := true
-  else
-    result := false;
+  Result := fUnits.IndexOf(s) >= 0;
 end;
 
 function TProject.OpenUnit(index: integer): TEditor;
+var
+  ProjectUnit: TProjUnit;
+  UnitPath: String;
+  OpenEditor: TEditor;
 begin
-  result := nil;
-  if (index < 0) or (index > pred(fUnits.Count)) then
-    exit;
+  Result := nil;
+  if (index < 0) or (index >= fUnits.Count) then
+    Exit;
 
-  with fUnits[index] do begin
-    if FileName <> '' then begin
-      try
-        SetCurrentDir(Directory);
-        fEditor := MainForm.EditorList.FileIsOpen(ExpandFileName(FileName));
-        if fEditor = nil then
-          fEditor := MainForm.EditorList.NewEditor(ExpandFileName(FileName), true, false);
-        fEditor.InProject := True;
-        LoadUnitLayout(fEditor, index);
-        Result := fEditor;
-      except
-        MessageDlg(Format(Lang[ID_ERR_OPENFILE], [Filename]), mtError, [mbOK], 0);
+  ProjectUnit := fUnits[index];
+  if ProjectUnit.FileName = '' then
+    Exit;
+
+  UnitPath := ResolvePath(ProjectUnit.FileName);
+  try
+    OpenEditor := MainForm.EditorList.FileIsOpen(UnitPath);
+    if OpenEditor = nil then begin
+      if not ProjectUnit.New and not FileExists(UnitPath) then begin
+        MessageDlg(Format(Lang[ID_ERR_FILENOTFOUND], [UnitPath]), mtError, [mbOK], 0);
+        Exit;
       end;
+      OpenEditor := MainForm.EditorList.NewEditor(UnitPath, True, False);
     end;
+    ProjectUnit.Editor := OpenEditor;
+    LoadUnitLayout(OpenEditor, index);
+    Result := OpenEditor;
+  except
+    MessageDlg(Format(Lang[ID_ERR_OPENFILE], [UnitPath]), mtError, [mbOK], 0);
   end;
 end;
 
 procedure TProject.CloseUnit(index: integer);
 begin
+  if (index < 0) or (index >= fUnits.Count) then Exit;
   with fUnits[index] do begin
     if Assigned(fEditor) then begin
       SaveUnitLayout(fEditor, index);
@@ -1467,7 +1478,7 @@ begin
       SetModified(TRUE);
 
       // Rebuild unit tree
-      SortUnitsByPriority;
+      Units.SortByPriority;
       RebuildNodes;
 
       // Update the project's main node caption
@@ -1743,27 +1754,18 @@ begin
   finifile.DeleteKey('Project', 'ProfileInfo');
 end;
 
-procedure TProject.SortUnitsByPriority;
+procedure TUnitList.SortByPriority;
 var
-  I: integer;
-  tmpU: TProjUnit;
-  Again: boolean;
+  I, J: Integer;
 begin
-  repeat
-    I := 0;
-    Again := False;
-    while I < Units.Count - 1 do begin
-      if Units[I + 1].Priority < Units[I].Priority then begin
-        tmpU := TProjUnit.Create(Self);
-        tmpU.Assign(Units[I]);
-        Units[I].Assign(Units[I + 1]);
-        Units[I + 1].Assign(tmpU);
-        tmpU.Free;
-        Again := True;
-      end;
-      Inc(I);
+  // Move the units themselves so their open editors and tree nodes stay together.
+  for I := 1 to Count - 1 do begin
+    J := I;
+    while (J > 0) and (Items[J].Priority < Items[J - 1].Priority) do begin
+      fList.Exchange(J, J - 1);
+      Dec(J);
     end;
-  until not Again;
+  end;
 end;
 
 { TUnitList }
@@ -1782,21 +1784,6 @@ begin
     TProjUnit(fList[I]).Free;
   fList.Free;
   inherited;
-end;
-
-function TUnitList.Exists(aunit: TProjUnit): boolean;
-var I : integer;
-begin
-  result := false;
-  for I := 0 to fList.Count - 1 do
-    begin
-     If TProjUnit(fList[I]).FileName = aunit.FileName then
-     begin
-       result := true;
-       exit
-     end;
-    end;
-
 end;
 
 function TUnitList.Add(aunit: TProjUnit): integer;
@@ -1823,7 +1810,10 @@ end;
 
 function TUnitList.IndexOf(Editor: TEditor): integer;
 begin
-  result := IndexOf(editor.FileName);
+  if Assigned(Editor) then
+    for Result := 0 to Count - 1 do
+      if Items[Result].Editor = Editor then Exit;
+  Result := -1;
 end;
 
 function TUnitList.IndexOf(const FileName: String): integer;
@@ -1833,7 +1823,7 @@ begin
   for result := 0 to fList.Count - 1 do begin
     s1 := GetRealPath(TProjUnit(fList[result]).FileName, TProjUnit(fList[result]).fParent.Directory);
     s2 := GetRealPath(FileName, TProjUnit(fList[result]).fParent.Directory);
-    if SameText(s1, s2) then
+    if SameFileName(s1, s2) then
       exit;
   end;
   result := -1;

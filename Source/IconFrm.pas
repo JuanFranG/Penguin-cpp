@@ -84,7 +84,7 @@ end;
 procedure TIconForm.FormCreate(Sender: TObject);
 var
 	SRec: TSearchRec;
-	SFile: String;
+	SFile, IconDirectory: String;
 begin
 	LoadText;
 	with IconView do try
@@ -92,11 +92,13 @@ begin
 		Items.BeginUpdate;
 		Items.Clear;
 
-		sFile:= ExpandFileto(devDirs.Icons, devDirs.Exec) +'*.ico';
+		IconDirectory := IncludeTrailingPathDelimiter(ExpandFileto(devDirs.Icons, devDirs.Exec));
+    sFile := IconDirectory + '*.ico';
 		if FindFirst(sFile, faAnyFile, SRec) = 0 then begin
 			repeat
 				// pase filename with full path
-				Self.AddItem(IncludeTrailingPathDelimiter(devDirs.Icons)+ srec.Name);
+				if (SRec.Attr and faDirectory) = 0 then
+          Self.AddItem(IconDirectory + SRec.Name);
 			until FindNext(SRec) <> 0;
 			FindClose(SRec);
 		end;
@@ -120,22 +122,26 @@ end;
 
 function TIconForm.AddItem(const FileName: String): TListItem;
 var
- icon: TIcon;
- Item: TListItem;
- fFile: String;
+  Icon: TIcon;
+  ImageIndex: Integer;
 begin
-  Item:= IconView.Items.Add;
-  //full path is passed from FormCreate
-  fFile:= FileName;
-  Item.SubItems.Add(fFile);
-  Icon:= TIcon.Create;
-  Icon.LoadFromFile(fFile);
-  Item.ImageIndex:= ImageList.AddIcon(Icon);
-  result:= Item;
-
-  fFile:= ExtractFileName(fFile);
-  Item.Caption:= copy(fFile, 1, length(FFile) -length(ExtractFileExt(FFile)));
-  // need to add for including more directories
+  Result := nil;
+  Icon := TIcon.Create;
+  try
+    try
+      Icon.LoadFromFile(FileName);
+    except
+      on E: EInvalidGraphic do Exit;
+      on E: EFOpenError do Exit;
+    end;
+    ImageIndex := ImageList.AddIcon(Icon);
+    Result := IconView.Items.Add;
+    Result.Caption := ChangeFileExt(ExtractFileName(FileName), '');
+    Result.SubItems.Add(FileName);
+    Result.ImageIndex := ImageIndex;
+  finally
+    Icon.Free;
+  end;
 end;
 
 procedure TIconForm.IconViewInfoTip(Sender: TObject; Item: TListItem;
@@ -146,7 +152,8 @@ end;
 
 procedure TIconForm.IconViewDblClick(Sender: TObject);
 begin
-  ModalResult := mrOk;
+  if Assigned(IconView.Selected) then
+    ModalResult := mrOk;
 end;
 
 end.

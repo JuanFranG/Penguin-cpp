@@ -377,6 +377,7 @@ function GetHeaderFileName(const RelativeTo, Line: String; IncludePaths, Project
   String;
 var
   OpenTokenPos, CloseTokenPos: integer;
+  HeaderName: String;
 begin
   Result := '';
 
@@ -386,7 +387,10 @@ begin
     CloseTokenpos := Pos('>', Line);
     if CloseTokenPos > 0 then begin
       Result := Copy(Line, OpenTokenPos + 1, CloseTokenPos - OpenTokenPos - 1);
-      Result := GetSystemHeaderFileName(Result, IncludePaths);
+      HeaderName := Result;
+      Result := GetSystemHeaderFileName(HeaderName, ProjectIncludePaths);
+      if not FileExists(Result) then
+        Result := GetSystemHeaderFileName(HeaderName, IncludePaths);
     end;
   end else begin
 
@@ -397,7 +401,10 @@ begin
       if CloseTokenPos > 0 then begin
         Inc(CloseTokenPos, OpenTokenPos);
         Result := Copy(Line, OpenTokenPos + 1, CloseTokenPos - OpenTokenPos - 1);
-        Result := GetLocalHeaderFileName(RelativeTo, Result, ProjectIncludePaths);
+        HeaderName := Result;
+        Result := GetLocalHeaderFileName(RelativeTo, HeaderName, ProjectIncludePaths);
+        if not FileExists(Result) then
+          Result := GetSystemHeaderFileName(HeaderName, IncludePaths);
       end;
     end;
   end;

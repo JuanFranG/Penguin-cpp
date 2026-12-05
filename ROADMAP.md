@@ -28,6 +28,10 @@ el historial del port: los pendientes vigentes se resumen aquí.
 | 0.5.0 | Diálogo compacto con estado del entorno; rutas avanzadas opcionales; `.pkg` completo por defecto; comprobación al arrancar desde Terminal; rechazo de un DMG nativo sobre una instalación completa. | PKG/DMG completos y fuentes publicados; canal completo probado con simulaciones. Instalación real, notarización y actualización futura pendientes. |
 | 0.5.5 | Guardado/ejecución recuperables, perfiles de consola, LLVM-MinGW/UCRT y Wine 11 privado en Linux, Acerca de compacto y adaptable, bienvenida Qt5 ordenada, CI y actualización APT desde 0.3.0; instalación PKG real. | Compatibilidad Windows experimental, WinBGIm y depuración Windows pendientes; Mac limpio y notarización pendientes. |
 
+### Versión 0.5.8 QoL en preparación
+
+Refactorización para facilitar la revisión humana. La guía ARCHITECTURE.md y el índice de unidades explican los recorridos del IDE. PENDIENTES.md conserva el estado y la evidencia de la auditoría. Se comparten la preparación de compilación y la escritura del Makefile, se corrigen la pertenencia y las rutas de archivos, la búsqueda de cabeceras, el selector de iconos y los límites de impresión. Las [notas de 0.5.8](RELEASE_NOTES_0.5.8.md) distinguen las pruebas locales y las verificaciones pendientes antes de publicar.
+
 ### Versión 0.5.7
 
 - Diálogos Cocoa con plantillas visibles, etiquetas completas y controles separados.
@@ -81,6 +85,8 @@ soporte de recursos Windows y un importador Code::Blocks válido quedan como
 funcionalidades futuras, no como funciones disponibles.
 
 ### Próximos trabajos
+
+El [seguimiento de pendientes](PENDIENTES.md) recoge los avances de la revisión en curso y las pruebas que faltan por plataforma.
 
 1. **Mantener el perfil redistribuible:** fuentes, recetas y revisión completadas para `penguin-windows-foss-1` de la 0.5.0; repetir la revisión si cambian versiones o dependencias. No se distribuye el archivo upstream completo: quedan fuera GPTK, conversor Apple, FMOD, instaladores Microsoft y `lib/linuxhost`. Ver [informe](Compat/REDISTRIBUTION.md).
 2. **Instalación:** el PKG completo se instaló con Installer en este Mac,

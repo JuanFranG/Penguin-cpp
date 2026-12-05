@@ -895,7 +895,9 @@ type
     procedure AppException(Sender: TObject; E: Exception);
     procedure LoadText;
     procedure OpenUnit;
-    function PrepareForRun(ForcedCompileTarget: TTarget = ctInvalid): Boolean;
+    function PrepareBuildEnvironment: Boolean;
+    procedure SelectCompilerTarget(ForcedCompileTarget: TTarget);
+    function BindExistingTarget(ForcedCompileTarget: TTarget = ctInvalid): Boolean;
     function PrepareForCompile(ForcedCompileTarget: TTarget = ctInvalid): Boolean;
     function PrepareForClean(ForcedCompileTarget: TTarget = ctInvalid): Boolean;
     procedure ProjectWindowClose(Sender: TObject; var Action: TCloseAction);
@@ -1702,10 +1704,8 @@ begin
   // Don't bother opening duplicates
   e := fEditorList.FileIsOpen(FileName);
   if Assigned(e) then begin
-    if UnitIndex >= 0 then begin
-      e.InProject := True;
+    if UnitIndex >= 0 then
       fProject.Units[UnitIndex].Editor := e;
-    end;
     e.Activate;
     Exit;
   end;
@@ -1721,7 +1721,7 @@ begin
   e := fEditorList.NewEditor(FileName, UnitIndex >= 0, False, nil, AEncoding);
   if UnitIndex >= 0 then fProject.Units[UnitIndex].Editor := e;
   if Assigned(fProject) then begin
-    if (not SameFileName(fProject.FileName, FileName)) and (fProject.GetUnitFromString(FileName) = -1) then
+    if (not SameFileName(fProject.FileName, FileName)) and (UnitIndex < 0) then
       dmMain.RemoveFromHistory(FileName);
   end else begin
     dmMain.RemoveFromHistory(FileName);
@@ -2835,22 +2835,22 @@ end;
 
 procedure TMainForm.actProjectNewExecute(Sender: TObject);
 var
-  idx: integer;
+  Index: integer;
   FolderNode: TTreeNode;
+  NewEditor: TEditor;
 begin
-  idx := -1;
-  if Assigned(fProject) then begin
-    if Assigned(ProjectView.Selected) and (ProjectView.Selected.Data = Pointer(-1)) then
-      FolderNode := ProjectView.Selected
-    else
-      FolderNode := fProject.Node;
-    idx := fProject.NewUnit(FALSE, FolderNode);
+  if not Assigned(fProject) then
+    Exit;
+  if Assigned(ProjectView.Selected) and (ProjectView.Selected.Data = Pointer(-1)) then
+    FolderNode := ProjectView.Selected
+  else
+    FolderNode := fProject.Node;
+  Index := fProject.NewUnit(False, FolderNode);
+  NewEditor := fProject.OpenUnit(Index);
+  if Assigned(NewEditor) then begin
+    NewEditor.Activate;
+    NewEditor.Text.Modified := True;
   end;
-  if idx <> -1 then
-    with fProject.OpenUnit(idx) do begin
-      Activate;
-      Text.Modified := True;
-    end;
 end;
 
 procedure TMainForm.actProjectAddExecute(Sender: TObject);
@@ -3020,33 +3020,22 @@ end;
 
 function TMainForm.GetCompileTarget: TTarget;
 var
-  e: TEditor;
+  ActiveEditor: TEditor;
 begin
-  // Check if the current file belongs to a project
-  e := fEditorList.GetEditor;
-  if Assigned(e) then begin
-    // Treat makefiles as InProject files too
-    if Assigned(fProject) and (e.InProject or (fProject.MakeFileName = e.FileName)) then begin
-      Result := ctProject;
-    end else begin
-      Result := ctFile;
-    end;
-
-    // No editors have been opened. Check if a project is open
-  end else if Assigned(fProject) then begin
-    Result := ctProject;
-
-    // No project, no editor...
-  end else begin
-    Result := ctNone;
+  ActiveEditor := fEditorList.GetEditor;
+  if not Assigned(ActiveEditor) then begin
+    if Assigned(fProject) then Exit(ctProject);
+    Exit(ctNone);
   end;
+
+  if not Assigned(fProject) then Exit(ctFile);
+  if ActiveEditor.InProject or (ActiveEditor.FileName = fProject.MakeFileName) then
+    Exit(ctProject);
+  Result := ctFile;
 end;
 
-function TMainForm.PrepareForRun(ForcedCompileTarget: TTarget = ctInvalid): Boolean;
+procedure TMainForm.SelectCompilerTarget(ForcedCompileTarget: TTarget);
 begin
-  Result := False;
-
-  // Determine what to run
   fCompiler.Project := nil;
   fCompiler.SourceFile := '';
   fCompiler.CompilerSet := devCompilerSets.CompilationSet;
@@ -3054,29 +3043,11 @@ begin
     fCompiler.Target := ForcedCompileTarget
   else
     fCompiler.Target := GetCompileTarget;
-  case fCompiler.Target of
-    ctInvalid:
-      Exit;
-    ctNone:
-      Exit;
-    ctFile: begin
-        fCompiler.SourceFile := fEditorList.GetEditor.FileName;
-      end;
-    ctProject: begin
-        fCompiler.Project := fProject;
-      end;
-  end;
-
-  Result := True;
 end;
 
-function TMainForm.PrepareForCompile(ForcedCompileTarget: TTarget = ctInvalid): Boolean;
-var
-  i: Integer;
-  e: TEditor;
+function TMainForm.PrepareBuildEnvironment: Boolean;
 begin
   Result := False;
-
   ClearCompileMessages;
 
   // always show compilation log (no intrusive windows anymore)
@@ -3099,14 +3070,39 @@ begin
     Exit; // returns false
   end;
 
-  // Determine what to compile
-  fCompiler.Project := nil;
-  fCompiler.SourceFile := '';
-  fCompiler.CompilerSet := devCompilerSets.CompilationSet;
-  if ForcedCompileTarget <> ctInvalid then
-    fCompiler.Target := ForcedCompileTarget
-  else
-    fCompiler.Target := GetCompileTarget;
+  Result := True;
+end;
+
+function TMainForm.BindExistingTarget(ForcedCompileTarget: TTarget = ctInvalid): Boolean;
+var
+  ActiveEditor: TEditor;
+begin
+  Result := False;
+  SelectCompilerTarget(ForcedCompileTarget);
+  case fCompiler.Target of
+    ctFile: begin
+      ActiveEditor := fEditorList.GetEditor;
+      if not Assigned(ActiveEditor) then Exit;
+      fCompiler.SourceFile := ActiveEditor.FileName;
+    end;
+    ctProject: begin
+      if not Assigned(fProject) then Exit;
+      fCompiler.Project := fProject;
+    end;
+    else Exit;
+  end;
+  Result := True;
+end;
+
+function TMainForm.PrepareForCompile(ForcedCompileTarget: TTarget = ctInvalid): Boolean;
+var
+  i: Integer;
+  e: TEditor;
+begin
+  Result := False;
+
+  if not PrepareBuildEnvironment then Exit;
+  SelectCompilerTarget(ForcedCompileTarget);
   case fCompiler.Target of
     ctInvalid: begin
         Exit;
@@ -3116,7 +3112,7 @@ begin
         Exit;
       end;
     ctFile: begin
-        e := fEditorList.GetEditor; // always succeeds if ctFile is returned
+        e := fEditorList.GetEditor;
         if not Assigned(e) then
         begin
           ProjectViewClick(nil);
@@ -3152,59 +3148,12 @@ begin
 end;
 
 function TMainForm.PrepareForClean(ForcedCompileTarget: TTarget = ctInvalid): Boolean;
-var
-  e: TEditor;
 begin
-  Result := False;
-
-  ClearCompileMessages;
-
-  // always show compilation log (no intrusive windows anymore)
-  if devData.ShowProgress then begin
-    OpenCloseMessageSheet(True);
-    MessageControl.ActivePage := LogSheet;
-  end;
-
-  // No compiler at all (gcc not installed): the compiler would be nil
-  if not Assigned(devCompilerSets.CompilationSet) then begin
-    MessageDlg(Lang[ID_ERR_NOCOMPILER], mtError, [mbOK], 0);
-    Exit; // returns false
-  end;
-
-  // Set PATH variable (not overriden by SetCurrentDir)
-  if devCompilerSets.CompilationSet.BinDir.Count > 0 then
-    SetPath(devCompilerSets.CompilationSet.BinDir[0])
-  else begin
-    LogEntryProc(Format(Lang[ID_LOG_NOBINDIRABORT], [devCompilerSets.CompilationSet.Name]));
-    Exit; // returns false
-  end;
-
-  // Determine what to compile
-  fCompiler.Project := nil;
-  fCompiler.SourceFile := '';
-  fCompiler.CompilerSet := devCompilerSets.CompilationSet;
-  if ForcedCompileTarget <> ctInvalid then
-    fCompiler.Target := ForcedCompileTarget
-  else
-    fCompiler.Target := GetCompileTarget;
-  case fCompiler.Target of
-    ctInvalid: begin
-        Exit;
-      end;
-    ctNone: begin
-        LogEntryProc(Lang[ID_LOG_NOTHINGABORT]);
-        Exit;
-      end;
-    ctFile: begin
-        e := fEditorList.GetEditor; // always succeeds if ctFile is returned
-        fCompiler.SourceFile := e.FileName;
-      end;
-    ctProject: begin
-        fCompiler.Project := fProject;
-      end;
-  end;
-
-  Result := True;
+  Result := PrepareBuildEnvironment;
+  if not Result then Exit;
+  Result := BindExistingTarget(ForcedCompileTarget);
+  if fCompiler.Target = ctNone then
+    LogEntryProc(Lang[ID_LOG_NOTHINGABORT]);
 end;
 
 procedure TMainForm.StartCompilation(Rebuild: Boolean; FollowUp: TCompSuccessAction);
@@ -3238,7 +3187,7 @@ begin
     MessageDlg(Lang[ID_MSG_ALREADYCOMP], mtInformation, [mbOK], 0);
     Exit;
   end;
-  if not PrepareForRun then
+  if not BindExistingTarget then
     Exit;
   fCompiler.Run;
 end;
@@ -3328,7 +3277,7 @@ var
   filepath: String;
   DebugEnabled, StripEnabled: boolean;
 begin
-  if not PrepareForRun or not fCompiler.SelectCompatibility then Exit;
+  if not BindExistingTarget or not fCompiler.SelectCompatibility then Exit;
   if fCompiler.WindowsActive then begin
     MessageDlg(Lang[80111], mtInformation, [mbOK], 0); Exit;
   end;
@@ -4408,15 +4357,15 @@ begin
   // The class toolbar's lists point to the statements Reset frees; ParseFileList
   // rebuilds it, but does nothing when code completion is off
   CppParser.Reset;
+  CppParser.ClearProjectIncludePaths;
   RebuildClassesToolbar;
   with CppParser do begin
     if Assigned(fProject) then begin
       ProjectDir := fProject.Directory;
       for I := 0 to fProject.Units.Count - 1 do
-        AddFileToScan(fProject.Units[I].FileName, True);
-      ClearProjectIncludePaths;
+        AddFileToScan(fProject.ResolvePath(fProject.Units[I].FileName), True);
       for I := 0 to fProject.Options.Includes.Count - 1 do
-        AddProjectIncludePath(fProject.Options.Includes[I]);
+        AddProjectIncludePath(fProject.ResolvePath(fProject.Options.Includes[I]));
     end else begin
       e := fEditorList.GetEditor;
       if Assigned(e) then begin
@@ -4951,7 +4900,7 @@ var
   path: String;
   e: TEditor;
 begin
-  if not PrepareForRun or not fCompiler.SelectCompatibility then Exit;
+  if not BindExistingTarget or not fCompiler.SelectCompatibility then Exit;
   if fCompiler.WindowsActive then begin
     MessageDlg(Lang[80111], mtInformation, [mbOK], 0); Exit;
   end;
@@ -5943,7 +5892,7 @@ var
   Exe: String;
   E: TEditor;
 begin
-  if not PrepareForRun or not fCompiler.SelectCompatibility then Exit;
+  if not BindExistingTarget or not fCompiler.SelectCompatibility then Exit;
   if fCompiler.WindowsActive then begin
     MessageDlg(Lang[80111], mtInformation, [mbOK], 0); Exit;
   end;

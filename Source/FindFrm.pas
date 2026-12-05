@@ -302,8 +302,8 @@ begin
                   Inc(findcount, Execute(e.Text, actiontype));
 
                   // Save and close
-                  e.Save;
-                  MainForm.Project.CloseUnit(MainForm.Project.Units.Indexof(e));
+                  if e.Save then
+                    MainForm.Project.CloseUnit(MainForm.Project.Units.IndexOf(e));
                 end;
               end else begin
 

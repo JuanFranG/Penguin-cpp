@@ -118,9 +118,7 @@ type
     fBinDirs: String;
     fDevRun: TDevRun;
     fAbortThread: boolean;
-    procedure CreateStandardMakeFile; // executable creation
-    procedure CreateStaticMakeFile; // static library creation
-    procedure CreateDynamicMakeFile; // dynamic library creation
+    procedure WriteLinkRule(var F: TextFile);
     procedure GetCompileParams;
     procedure GetLibrariesParams(Quote: TArgQuote = nil);
     procedure GetIncludesParams(Quote: TArgQuote = nil);
@@ -130,7 +128,6 @@ type
     procedure OnCompilationTerminated(Sender: TObject);
     procedure OnLineOutput(Sender: TObject; const Line: String);
     procedure ProcessOutput(const line: String);
-    procedure NewMakeFile(var F: TextFile); // create a fits-all makefile
     procedure WriteMakeHeader(var F: TextFile); // append commented header
     procedure WriteMakeDefines(var F: TextFile); // append definitions
     procedure WriteMakeTarget(var F: TextFile); // append target definitions (PHONY, all)
@@ -376,6 +373,20 @@ begin
 end;
 
 procedure TCompiler.BuildMakeFile(ForClean: Boolean);
+var
+  F: TextFile;
+  MessageText: String;
+
+  procedure EnsureOutputDirectory(const Directory: String);
+  var
+    Path: String;
+  begin
+    if Directory = '' then Exit;
+    Path := fProject.ResolvePath(Directory);
+    if not ForceDirectories(Path) then
+      raise EInOutError.Create(Path);
+  end;
+
 begin
   if not SelectCompatibility then begin fMakeFile := ''; Exit end;
   if not ForClean and not CheckResources then begin fMakeFile := ''; Exit end;
@@ -383,7 +394,7 @@ begin
     fMakeFile := '';
     Exit;
   end else if fProject.Options.UseCustomMakefile and not fProject.Options.WindowsGame.Enabled then begin
-    fMakefile := fProject.Options.CustomMakefile;
+    fMakefile := fProject.MakeFileName;
     Exit;
   end;
 
@@ -397,11 +408,34 @@ begin
     Exit;
   end;
 
-  case fProject.Options.typ of
-    dptStat: CreateStaticMakeFile;
-    dptDyn: CreateDynamicMakeFile;
-  else
-    CreateStandardMakeFile;
+  fMakefile := fProject.MakeFileName;
+  DoLogEntry(Lang[ID_LOG_BUILDINGMAKEFILE]);
+  DoLogEntry('--------');
+  DoLogEntry(Format(Lang[ID_LOG_MAKEFILENAME], [fMakefile]));
+  try
+    EnsureOutputDirectory(fProject.Options.ObjectOutput);
+    EnsureOutputDirectory(fProject.Options.ExeOutput);
+    AssignFile(F, fMakefile);
+    Rewrite(F);
+    try
+      WriteMakeHeader(F);
+      WriteMakeDefines(F);
+      WriteMakeTarget(F);
+      WriteMakeIncludes(F);
+      WriteMakeClean(F);
+      WriteLinkRule(F);
+      WriteMakeObjFilesRules(F);
+    finally
+      CloseFile(F);
+    end;
+  except
+    on E: EInOutError do begin
+      MessageText := Format(Lang[ID_ERR_SAVEFILE], [fMakefile]) + LineEnding + E.Message;
+      fMakefile := '';
+      DoLogEntry(MessageText);
+      MessageDlg(MessageText, mtError, [mbOK], 0);
+      Exit;
+    end;
   end;
 
   if FileExists(fMakeFile) then
@@ -420,16 +454,16 @@ end;
 // Source of unit I relative to the project (the Makefile's folder)
 function UnitSource(Project: TProject; I: integer): String;
 begin
-  Result := MakeSourceName(Project.FileName, Project.Units[I].FileName);
+  Result := MakeSourceName(Project.FileName, Project.ResolvePath(Project.Units[I].FileName));
 end;
 
 // Its object file: next to it, or in the project's object folder
 function UnitObject(Project: TProject; I: integer): String;
 begin
   if Project.Options.WindowsGame.Enabled then
-    Result := MakeObjectName(Project.FileName, Project.Units[I].FileName, Project.Options.ObjectOutput, '.win.o')
+    Result := MakeObjectName(Project.FileName, Project.ResolvePath(Project.Units[I].FileName), Project.Options.ObjectOutput, '.win.o')
   else
-    Result := MakeObjectName(Project.FileName, Project.Units[I].FileName, Project.Options.ObjectOutput, OBJ_EXT);
+    Result := MakeObjectName(Project.FileName, Project.ResolvePath(Project.Units[I].FileName), Project.Options.ObjectOutput, OBJ_EXT);
 end;
 
 // Units that are compiled into objects: C and C++ sources (headers are not,
@@ -484,44 +518,6 @@ begin
     if not Check(fProject.Options.MakeIncludes[I]) then
       Exit;
   Result := True;
-end;
-
-procedure TCompiler.NewMakeFile(var F: TextFile);
-begin
-  // Create OBJ output directory
-  SetCurrentDir(fProject.Directory); // .dev file location
-  if fProject.Options.ObjectOutput <> '' then
-    ForceDirectories(fProject.Options.ObjectOutput);
-
-  if not fProject.Options.ExeOutput.IsEmpty then
-    ForceDirectories(fProject.Options.ExeOutput);
-
-  // Should not return custom filename
-  fMakefile := fProject.MakeFileName;
-
-  // Write more information to the log file than before
-  DoLogEntry(Lang[ID_LOG_BUILDINGMAKEFILE]);
-  DoLogEntry('--------');
-  DoLogEntry(Format(Lang[ID_LOG_MAKEFILENAME], [fMakefile]));
-
-  // Create the actual file
-  Assignfile(F, fMakefile);
-  Rewrite(F);
-
-  // Write header
-  WriteMakeHeader(F);
-
-  // Writes definition list
-  WriteMakeDefines(F);
-
-  // Write PHONY and all targets
-  WriteMakeTarget(F);
-
-  // Write list of includes
-  WriteMakeIncludes(F);
-
-  // Write clean command
-  WriteMakeClean(F);
 end;
 
 procedure TCompiler.WriteMakeHeader(var F: TextFile);
@@ -658,63 +654,24 @@ begin
   Writeln(F);
 end;
 
-procedure TCompiler.CreateStandardMakefile;
+procedure TCompiler.WriteLinkRule(var F: TextFile);
 var
-  F: TextFile;
+  Driver: String;
 begin
-  try
-    NewMakeFile(F);
-    if fWindowsActive then Writeln(F, '$(BIN): $(OBJ) $(MAKEFILE_LIST)')
-    else Writeln(F, '$(BIN): $(OBJ)');
-    if not fCheckSyntax then
-      if fProject.Options.useGPP then
-        Writeln(F, #9 + '$(CPP)' + LinkObjects(fProject) + ' -o ' + ProgramArg(fProject) + ' $(LIBS)')
-      else
-        Writeln(F, #9 + '$(CC)' + LinkObjects(fProject) + ' -o ' + ProgramArg(fProject) + ' $(LIBS)');
-    WriteMakeObjFilesRules(F);
-  finally
-    CloseFile(F);
-  end;
-end;
+  if fWindowsActive then Writeln(F, '$(BIN): $(OBJ) $(MAKEFILE_LIST)')
+  else Writeln(F, '$(BIN): $(OBJ)');
+  if fCheckSyntax then Exit;
 
-procedure TCompiler.CreateStaticMakeFile;
-var
-  F: TextFile;
-begin
-  try
-    NewMakeFile(F);
-    if fWindowsActive then Writeln(F, '$(BIN): $(OBJ) $(MAKEFILE_LIST)')
-    else Writeln(F, '$(BIN): $(OBJ)');
-    if not fCheckSyntax then begin
-      Writeln(F, #9 + 'ar r ' + ProgramArg(fProject) + LinkObjects(fProject));
-      Writeln(F, #9 + 'ranlib ' + ProgramArg(fProject));
-    end;
-    WriteMakeObjFilesRules(F);
-  finally
-    CloseFile(F);
+  if fProject.Options.typ = dptStat then begin
+    Writeln(F, #9 + 'ar r ' + ProgramArg(fProject) + LinkObjects(fProject));
+    Writeln(F, #9 + 'ranlib ' + ProgramArg(fProject));
+    Exit;
   end;
-end;
 
-// A shared library (.so); the objects are built with -fPIC (WriteMakeDefines).
-// Dev-C++ wrote a Windows DLL with its .def and import library.
-procedure TCompiler.CreateDynamicMakeFile;
-var
-  F: TextFile;
-begin
-  try
-    NewMakeFile(F);
-    if fWindowsActive then Writeln(F, '$(BIN): $(OBJ) $(MAKEFILE_LIST)')
-    else Writeln(F, '$(BIN): $(OBJ)');
-    if not fCheckSyntax then begin
-      if fProject.Options.useGPP then
-        Writeln(F, #9 + '$(CPP) -shared' + LinkObjects(fProject) + ' -o ' + ProgramArg(fProject) + ' $(LIBS)')
-      else
-        Writeln(F, #9 + '$(CC) -shared' + LinkObjects(fProject) + ' -o ' + ProgramArg(fProject) + ' $(LIBS)');
-    end;
-    WriteMakeObjFilesRules(F);
-  finally
-    CloseFile(F);
-  end;
+  if fProject.Options.useGPP then Driver := '$(CPP)'
+  else Driver := '$(CC)';
+  if fProject.Options.typ = dptDyn then Driver := Driver + ' -shared';
+  Writeln(F, #9 + Driver + LinkObjects(fProject) + ' -o ' + ProgramArg(fProject) + ' $(LIBS)');
 end;
 
 procedure TCompiler.GetCompileParams;
@@ -1513,7 +1470,7 @@ begin
 
   if (fTarget = ctProject) and assigned(fProject) then
     for i := 0 to pred(fProject.Options.Includes.Count) do
-      if DirectoryExists(fProject.Options.Includes[i]) then begin
+      if DirectoryExists(fProject.ResolvePath(fProject.Options.Includes[i])) then begin
         fIncludesParams := fIncludesParams + ' ' + Quote('-I' + fProject.Options.Includes[i]);
         fCppIncludesParams := fCppIncludesParams + ' ' + Quote('-I' + fProject.Options.Includes[i]);
       end;

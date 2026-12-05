@@ -2,7 +2,7 @@ program integrationtest;
 {$mode delphi}
 uses cthreads, SafetyInterfaces, Forms, Classes, SysUtils, BaseUnix, Dialogs,
  InterfaceBase, LCLType, Controls, main, Editor, Project, devCFG, FileTransactions,
- MultiLangSupport, Version, Compiler, devExec, ProjectOptionsFrm, ProjectTypes, WindowsGameFrm, Types, WindowsGameCore, devPlatform, Process, LCLIntf, FileUtil, WindowsSetupFrm, ExtCtrls, StdCtrls, IniFiles, AboutFrm, UpdateCheckFrm, Graphics, Math, SynGutterLineNumber, SynEditCompat, DataFrm, EditorOptFrm, NewProjectFrm, NewTemplateFrm, IncrementalFrm, ClangFormatterOptionsFrm, RemoveUnitFrm;
+ MultiLangSupport, Version, Compiler, devExec, ProjectOptionsFrm, ProjectTypes, WindowsGameFrm, Types, WindowsGameCore, devPlatform, Process, LCLIntf, FileUtil, WindowsSetupFrm, ExtCtrls, StdCtrls, IniFiles, AboutFrm, UpdateCheckFrm, Graphics, Math, SynGutterLineNumber, SynEditCompat, DataFrm, EditorOptFrm, NewProjectFrm, NewTemplateFrm, IncrementalFrm, ClangFormatterOptionsFrm, RemoveUnitFrm, IconFrm;
 {$R ../../penguin-cpp.res}
 type TProbeCompiler=class(TCompiler)
  procedure BeginCommand(const Command:String);
@@ -215,6 +215,32 @@ begin
    SaveFormImage(MainForm,'welcome-'+IntToStr(I));
   end;
  finally MainForm.Hide end;
+end;
+
+procedure IconLibraryTest;
+var
+  Form: TIconForm;
+  PreviousIcons: String;
+  Search: TSearchRec;
+begin
+  PreviousIcons := devDirs.Icons;
+  ForceDirectories(Dir+'icon library');
+  Check(FindFirst(SourceRoot+'/Icons/*.ico',faAnyFile,Search)=0,'icon fixture exists');
+  try
+    Check(CopyFile(SourceRoot+'/Icons/'+Search.Name,Dir+'icon library/valid.ico'),'copy valid icon');
+  finally FindClose(Search) end;
+  AtomicWriteFile(Dir+'icon library/broken.ico','broken icon');
+  devDirs.Icons:=Dir+'icon library'; Form:=nil;
+  try
+    Form:=TIconForm.Create(MainForm);
+    Form.Show; Application.ProcessMessages;
+    Check((Form.IconView.Items.Count=1) and (Form.ImageList.Count=1),
+      'icon library loads valid files and skips a damaged icon');
+    Form.IconView.Items[0].Selected:=True;
+    Form.btnOkClick(nil);
+    Check(Form.Selected=Dir+'icon library/valid.ico','icon selection returns the actual file');
+    SaveFormImage(Form,'icon-library');
+  finally Form.Free; devDirs.Icons:=PreviousIcons end;
 end;
 
 procedure DialogRegressionTest;
@@ -578,7 +604,14 @@ begin
  OriginalDir:=GetCurrentDir; Hook:=TCallbacks.Create; Builder:=TCompiler.Create;
  Proj:=TProject.Create(Dir+'resources.dev','Resources'); MainForm.Project:=Proj;
  try
-  AtomicWriteFile(Dir+'resource-main.cpp','int main() { return 0; }');
+  ForceDirectories(Dir+'build caller');
+  Check(SetCurrentDir(Dir+'build caller'), 'enter a directory outside the build project');
+  ForceDirectories(Dir+'project headers');
+  AtomicWriteFile(Dir+'project headers/value.h', '#define EXIT_VALUE 0');
+  AtomicWriteFile(Dir+'resource-main.cpp', '#include <value.h>'+LineEnding+'int main() { return EXIT_VALUE; }');
+  Proj.Options.Includes.Add('project headers');
+  Proj.Options.ObjectOutput := 'object files';
+  Proj.Options.ExeOutput := 'built programs';
   AtomicWriteFile(Dir+'dialog.RC','1 RCDATA { 1 }');
   AtomicWriteFile(Dir+'linked.RES','resource bytes');
   Proj.AddUnit(Dir+'resource-main.cpp',Proj.Node,False);
@@ -589,6 +622,14 @@ begin
   Proj.Options.WindowsGame:=Config; Proj.Options.useGPP:=True;
   Builder.CompilerSet:=devCompilerSets.CompilationSet; Builder.Target:=ctProject;
   Builder.Project:=Proj; Builder.OnLogEntry:=Hook.Log; Builder.OnCompSuccess:=Hook.Success;
+  MainForm.ScanActiveProject;
+  Check(MainForm.CppParser.GetHeaderFileName(Dir+'resource-main.cpp','#include <value.h>')=
+    Dir+'project headers/value.h', 'parser resolves project-relative headers from another working directory');
+  MainForm.Project:=nil;
+  MainForm.ScanActiveProject;
+  Check(MainForm.CppParser.GetHeaderFileName(Dir+'resource-main.cpp','#include <value.h>')='value.h',
+    'standalone parser discards include paths from the closed project');
+  MainForm.Project:=Proj;
   Makefile:=Dir+DEV_MAKE_FILE; AtomicWriteFile(Makefile,'previous makefile');
   SetReply(mrOK);
   Check(not Builder.Compile,'native project rejects an active RC instead of skipping it');
@@ -611,6 +652,18 @@ begin
   Check(Builder.Compile,'native project with inactive resources can compile');
   WaitBuilder;
   Check(Builder.Succeeded and FileExists(Proj.Executable),'native source still builds with preserved Windows metadata');
+  Check((ExtractFileName(GetCurrentDir)='build caller') and DirectoryExists(Dir+'object files') and
+    not DirectoryExists('object files') and not DirectoryExists('built programs'),
+    'generating and running make preserves the IDE directory and creates outputs beside the project');
+  Proj.Options.typ := dptStat;
+  Check(Builder.Compile, 'static library build starts from outside the project');
+  WaitBuilder;
+  Check(Builder.Succeeded and FileExists(Proj.Executable), 'static library is built in project output');
+  Proj.Options.typ := dptDyn;
+  Check(Builder.Compile, 'shared library build starts from outside the project');
+  WaitBuilder;
+  Check(Builder.Succeeded and FileExists(Proj.Executable), 'shared library is built in project output');
+  Proj.Options.typ := dptCon;
   Check(Pos(Lang[ID_LOG_PRESERVEDRESOURCES],Hook.LogText)>0,'native build explains that Windows metadata is not applied');
   Check(Proj.SaveAll,'resource metadata project saves');
   Ini:=TMemIniFile.Create(Proj.FileName);
@@ -625,6 +678,13 @@ begin
   Check(not Builder.Compile,'Windows project rejects unsupported generated metadata before toolchain setup');
   Proj.Options.PrivateResource:=''; Proj.Options.Icon:='';
   Proj.Options.IncludeVersionInfo:=False; Proj.Options.SupportXPThemes:=False;
+  Config.Mode:=cmNative; Proj.Options.WindowsGame:=Config;
+  AtomicWriteFile(Dir+'blocked output','ordinary file');
+  Proj.Options.ObjectOutput := 'blocked output/subdirectory';
+  Check(not Builder.Compile and (Pos('blocked output', LastDialog)>0),
+    'unusable output directory stops the build with the failing path');
+  Proj.Options.ObjectOutput := 'object files';
+  Config.Mode:=cmWindows; Proj.Options.WindowsGame:=Config;
   Proj.Units[1].Compile:=True;
   Check(not Builder.Compile,'Windows project also rejects an active RC');
   // Cleaning remains available even when the source project contains resources.
@@ -635,7 +695,8 @@ begin
   Config.Mode:=cmNative; Proj.Options.WindowsGame:=Config;
   Custom:=Dir+'custom-resource.mk';
   AtomicWriteFile(Custom,'all:'+LineEnding+#9+'touch custom-resource-built'+LineEnding);
-  Proj.Options.UseCustomMakefile:=True; Proj.Options.CustomMakefile:=Custom;
+  Proj.Options.UseCustomMakefile:=True; Proj.Options.CustomMakefile:=ExtractFileName(Custom);
+  Check(Proj.MakeFileName=Custom, 'relative custom Makefile resolves beside the project');
   Builder.OnCompSuccess:=nil;
   Check(Builder.Compile,'native custom Makefile can provide its own resource pipeline');
   WaitBuilder;
@@ -649,6 +710,88 @@ begin
  finally
   Builder.Free; MainForm.Project:=nil; Proj.Free; Hook.Free; SetCurrentDir(OriginalDir);
  end;
+end;
+
+procedure TestProjectUnitPaths(Project: TProject);
+var
+  PreviousDirectory, OtherDirectory: String;
+  Opened, OtherEditor: TEditor;
+begin
+  PreviousDirectory := GetCurrentDir;
+  OtherDirectory := Dir + 'other-project';
+  ForceDirectories(OtherDirectory);
+  AtomicWriteFile(OtherDirectory + '/empty.cpp', 'other file');
+  OtherEditor := MainForm.EditorList.NewEditor(OtherDirectory + '/empty.cpp', False, False);
+  try
+    Project.Units[0].FileName := 'empty.cpp';
+    Check(SetCurrentDir(OtherDirectory), 'enter competing project directory');
+    OtherDirectory := GetCurrentDir; // macOS resolves /var to /private/var.
+    Opened := Project.OpenUnit(0);
+    Check(Assigned(Opened) and (Opened.FileName = Dir + 'empty.cpp') and
+      (Opened <> OtherEditor), 'relative member opens the file beside its project');
+    Check(SameFileName(GetCurrentDir, OtherDirectory), 'opening a member preserves the working directory');
+    Check(Project.OpenUnit(0) = Opened, 'reopening the relative member reuses its editor');
+    Project.CloseUnit(0);
+    Project.Units[0].FileName := 'missing.cpp';
+    AtomicWriteFile(OtherDirectory + '/missing.cpp', 'wrong file');
+    DialogCount := 0;
+    Check((Project.OpenUnit(0) = nil) and (DialogCount = 1),
+      'missing project member reports failure despite same name in working directory');
+  finally
+    Project.Units[0].FileName := Dir + 'empty.cpp';
+    SetCurrentDir(PreviousDirectory);
+    MainForm.EditorList.ForceCloseEditor(OtherEditor);
+  end;
+end;
+
+procedure TestOpenEditorMembership(Project: TProject);
+var
+  Path: String;
+  Tab, FirstTab: TEditor;
+  Added: TProjUnit;
+  I: Integer;
+begin
+  FirstTab := Project.OpenUnit(0);
+  Path := Dir + 'added.cpp';
+  AtomicWriteFile(Path, 'int added;');
+  MainForm.OpenFile(Path);
+  Tab := MainForm.EditorList.GetEditor;
+  Check((Tab.FileName = Path) and (MainForm.GetCompileTarget = ctFile),
+    'standalone tab targets a single file');
+  Added := Project.AddUnit(Path, Project.Node, True);
+  Check(Assigned(Added) and (Added.Editor = Tab) and not Tab.Text.Modified and
+    (MainForm.GetCompileTarget = ctProject), 'adding an open file immediately targets the project');
+
+  Tab.Text.Text := 'unsaved text';
+  Tab.Text.Modified := True;
+  Added.Priority := 1;
+  Project.Units.SortByPriority;
+  Project.RebuildNodes;
+  I := Project.Units.IndexOf(Tab);
+  Check((I = 0) and (Project.Units[I] = Added) and (Added.Editor = Tab) and
+    Tab.Text.Modified and (Trim(Tab.Text.Text) = 'unsaved text'),
+    'changing unit priority preserves the open tab and its edits');
+  Check((MainForm.EditorList.FileIsOpen(Dir+'empty.cpp')=FirstTab) and
+    (Project.Units.IndexOf(FirstTab)=1), 'sorting also keeps the displaced editor alive');
+
+  SetReply(mrCancel);
+  Check(not Project.RemoveEditor(I, True) and (Added.Editor = Tab) and
+    (MainForm.GetCompileTarget = ctProject), 'cancelling removal keeps the tab in its project');
+  Check(Project.RemoveEditor(I, False) and (Project.Units.IndexOf(Tab) = -1) and
+    not Tab.InProject and Tab.Text.Modified and (MainForm.GetCompileTarget = ctFile),
+    'detaching a member keeps its edits and returns F11 to the single file');
+
+  Added := Project.AddUnit(Path, Project.Node, True);
+  SetReply(mrNo);
+  Check(MainForm.EditorList.CloseEditor(Tab) and (Added.Editor = nil) and
+    (Project.GetUnitFromString(Path) >= 0), 'closing the tab keeps the project member');
+  MainForm.OpenFile(Path);
+  Check((MainForm.EditorList.GetEditor = Added.Editor) and (MainForm.GetCompileTarget = ctProject),
+    'reopening the closed member targets the project');
+  Check(Project.RemoveEditor(Project.Units.IndexOf(Added.Editor), True) and
+    (MainForm.EditorList.FileIsOpen(Path) = nil) and FileExists(Path),
+    'removing and closing the member preserves its file on disk');
+  Project.CloseUnit(Project.Units.IndexOf(FirstTab));
 end;
 
 procedure TRunner.Run(Data:PtrInt);
@@ -692,6 +835,8 @@ begin
   P:=TProject.Create(Dir+'project.dev','Test'); MainForm.Project:=P;
   P.AddUnit(Dir+'empty.cpp',P.Node,False);
   MainForm.Show; Application.ProcessMessages;
+  TestOpenEditorMembership(P);
+  TestProjectUnitPaths(P);
   MainForm.OpenFile(Dir+'empty.cpp'); E:=MainForm.EditorList.GetEditor;
   Check(E.InProject and (MainForm.GetCompileTarget=ctProject),'File Open recognises a project member and builds the whole project');
   E.InProject:=False; E:=P.OpenUnit(0);
@@ -729,6 +874,8 @@ begin
   MainForm.ProjectView.Selected:=P.Units[0].Node; InputValue:='target.cpp'; SetReply(mrYes);
   MainForm.actUnitRenameExecute(nil);
   Check((P.Units.Count=1) and (P.Units[0].FileName=Dir+'target.cpp') and not FileExists(Dir+'empty.cpp'),'rename replaces target and updates project after success');
+  Check((P.Units[0].Editor=E) and (E.FileName=Dir+'target.cpp') and
+    (MainForm.GetCompileTarget=ctProject), 'renamed member keeps the same tab and project build target');
   AtomicWriteFile(Dir+'empty.cpp','restored');
 
   E.Text.Text:='pending'; E.Text.Modified:=True; P.Modified:=True;
@@ -777,6 +924,7 @@ begin
   finally C.Free end;
 
   WelcomeLayoutTest;
+  IconLibraryTest;
   DialogRegressionTest;
   ReleaseLinksTest;
   CompatibilityLayoutTest;

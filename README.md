@@ -11,12 +11,16 @@ Conserva su entorno ligero para aprender C y C++, con una interfaz nativa.
 El IDE no necesita Wine; el modo opcional de compatibilidad lo utiliza para
 ejecutar programas compilados para Windows.
 
-> **Versión actual: [0.5.7](RELEASE_NOTES_0.5.7.md).** El IDE funciona en Linux Mint (paquete `.deb` y
+> **Versión actual: [0.5.8 QoL](RELEASE_NOTES_0.5.8.md).** Facilita la revisión humana del código, refuerza los proyectos y corrige cabeceras, iconos e impresión.
+
+> El IDE funciona en Linux Mint (paquete `.deb` y
 > repositorio APT, amd64) y en macOS 26 o posterior con Apple Silicon
 > (en pruebas). Hay `.pkg` y `.dmg` completos con el entorno Windows, además
 > del DMG nativo. Ver [ROADMAP.md](ROADMAP.md).
 
 ---
+
+Para revisar o modificar el IDE, consulta la [guía de arquitectura y auditoría](ARCHITECTURE.md).
 
 ## Objetivo
 
@@ -122,7 +126,7 @@ tiene un error, lo anota en `penguin-cpp-errores.txt`, en el Escritorio.
 
 ### macOS 26 o posterior (Apple Silicon)
 
-Para incluir las herramientas Windows, descarga el [PKG completo 0.5.7](https://github.com/JuanFranG/Penguin-cpp/releases/download/v0.5.7/Penguin-cpp-0.5.7-COMPLETE-UNSIGNED.pkg). Incluye LLVM-MinGW, GNU Make y Wine ARM64/FEX dentro de la app. También está disponible el [DMG completo](https://github.com/JuanFranG/Penguin-cpp/releases/download/v0.5.7/Penguin-cpp-0.5.7-COMPLETE-UNSIGNED.dmg). Son experimentales y no tienen firma Developer ID ni notarización.
+Para incluir las herramientas Windows, descarga el [PKG completo 0.5.8](https://github.com/JuanFranG/Penguin-cpp/releases/download/v0.5.8/Penguin-cpp-0.5.8-COMPLETE-UNSIGNED.pkg). Incluye LLVM-MinGW, GNU Make y Wine ARM64/FEX dentro de la app. También está disponible el [DMG completo](https://github.com/JuanFranG/Penguin-cpp/releases/download/v0.5.8/Penguin-cpp-0.5.8-COMPLETE-UNSIGNED.dmg). Son experimentales y no tienen firma Developer ID ni notarización.
 
 Para una instalación nueva **solo del IDE nativo**, esta línea descarga la última versión, la pone en Aplicaciones y,
 si faltan, pide las Command Line Tools de Apple (clang, make y lldb):
@@ -131,7 +135,7 @@ si faltan, pide las Command Line Tools de Apple (clang, make y lldb):
 curl -fsSL https://juanfrang.github.io/Penguin-cpp/install-macos.sh | bash
 ```
 
-También se puede descargar el DMG nativo `Penguin-cpp-0.5.7-arm64.dmg` de
+También se puede descargar el DMG nativo `Penguin-cpp-0.5.8-arm64.dmg` de
 [Releases](https://github.com/JuanFranG/Penguin-cpp/releases/latest) y
 arrastrar *Penguin cpp* a Aplicaciones; como la app no está firmada por un
 desarrollador de Apple, la primera vez hay que abrirla, cerrar el aviso y
@@ -152,9 +156,9 @@ Ver [validación y límites](packaging/QA-pkg-macos.md).
 
 | Archivo | Herramientas Windows incluidas | Disponibilidad |
 |---|---|---|
-| `Penguin-cpp-0.5.7-arm64.dmg` | No; IDE nativo | GitHub Releases |
-| `Penguin-cpp-0.5.7-COMPLETE-UNSIGNED.pkg` | Sí: LLVM-MinGW, GNU Make y Wine ARM64/FEX | GitHub Releases (experimental) |
-| `Penguin-cpp-0.5.7-COMPLETE-UNSIGNED.dmg` | Sí: el mismo entorno del PKG completo | GitHub Releases (experimental) |
+| `Penguin-cpp-0.5.8-arm64.dmg` | No; IDE nativo | GitHub Releases |
+| `Penguin-cpp-0.5.8-COMPLETE-UNSIGNED.pkg` | Sí: LLVM-MinGW, GNU Make y Wine ARM64/FEX | GitHub Releases (experimental) |
+| `Penguin-cpp-0.5.8-COMPLETE-UNSIGNED.dmg` | Sí: el mismo entorno del PKG completo | GitHub Releases (experimental) |
 
 
 Con el `.pkg` completo descargado, la instalación desde Terminal es:

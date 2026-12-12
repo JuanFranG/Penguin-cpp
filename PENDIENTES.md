@@ -12,7 +12,7 @@ Petición del usuario: publicar como 0.6.1 el arreglo de `system("pause")`, `con
 | Guía `Manual/es/windows.html` | Lista en local | Capturas reales de la app 0.6.1 de prueba en macOS: compilación con LLVM-MinGW, `pause` esperando, `conio2.h` con colores, `gotoxy` propio y Snake Unicode. Pong/Tetris reutilizan las capturas de la 0.6.0. Solo en español. |
 | Prueba de `pause` con tecla real | Pendiente del usuario | Las capturas muestran la espera; la tecla no se pudo enviar desde la automatización (Terminal solo admite clics). |
 | Observado al capturar | Por revisar | Abrir `Matrix.dev` pasándolo por línea de órdenes mostró «¿Cerrar el proyecto…?» al arrancar; se respondió No y el proyecto quedó abierto. No investigado. |
-| Publicación | Ver QA 0.6.1 | Etiqueta, CI, adjuntos y página. |
+| Publicación | Publicada 2026-12-12 | Release latest con 17 adjuntos, APT y web; ver QA 0.6.1. |
 
 ## Entrega 0.6.0
 

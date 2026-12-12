@@ -9,3 +9,7 @@ The preparation/ready screenshots run the included Windows compiler and runtime 
 The legacy icon-library form could not be constructed (`IconView.Items.ItemData` is not recognised by the Lazarus list view); no image has been invented for it. Open/Save and native printer dialogs are OS-provided and not represented as a fixed cross-platform UI.
 
 Images are part of the Penguin cpp documentation, under the repository's licence. `penguin.png`, `Heebo.ttf` and `OFL.txt` are copied from the existing website assets; the font retains its SIL Open Font License notice. See `packaging/site/assets/README.md` for their upstream provenance.
+
+## Windows compatibility page (`compat/`)
+
+`compat/ide-pausa.png` and the `consola-*.png` views are real captures of a local Penguin cpp 0.6.1 build on macOS 26 / Apple Silicon, taken on 12 December 2026: the IDE compiling `examples/windows-basics/pausa.cpp` with the bundled LLVM-MinGW compiler, and Terminal running `pausa.cpp`, `colores.cpp`, `mi_gotoxy.cpp` and the Snake matrix through the bundled Wine engine with F11. Terminal captures are cropped to the program output, so the login line, user, host and temporary paths are not shown; the IDE capture omits its title bar. The programs were captured while waiting for a key; the key press itself is not shown. `pong.png` and `tetris.png` are the 0.6.0 website captures of the Windows shader games.

@@ -15,7 +15,7 @@ jobs:
         run: |
           sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends fpc xvfb
+          sudo apt-get install -y --no-install-recommends fpc xvfb libgl1-mesa-dri libglx-mesa0
       - name: Verify and install upstream WineHQ x64 in this disposable runner
         run: |
           python3 - <<'PY'
@@ -53,6 +53,45 @@ jobs:
               --cxx "$RUNNER_TEMP/compiler-stage/usr/lib/penguin-cpp/windows-toolchain/bin/x86_64-w64-mingw32-clang++" \
               --runner /opt/wine-stable/bin/wine --prefix "$WINEPREFIX"
           '
+      - name: Windows shader games, WinMM and keyboard-driven matrices
+        timeout-minutes: 8
+        run: |
+          export PATH="/opt/wine-stable/bin:$PATH"
+          export WINEPREFIX="$RUNNER_TEMP/windows-smoke" WINEARCH=win64 WINEDEBUG=-all
+          export WINEDLLOVERRIDES="mscoree,mshtml="
+          export GAMES="$RUNNER_TEMP/windows-examples"
+          mkdir -p "$GAMES"
+          cp Manual/examples/windows-games/*.frag "$GAMES/"
+          printf 'pcm.!default { type null }\n' > "$GAMES/alsa-null.conf"
+          export ALSA_CONFIG_PATH="$GAMES/alsa-null.conf"
+          CXX="$RUNNER_TEMP/compiler-stage/usr/lib/penguin-cpp/windows-toolchain/bin/x86_64-w64-mingw32-clang++"
+          for GAME in pong tetris; do
+            "$CXX" -std=c++17 -O2 -Wall -Wextra -Werror -static -mwindows \
+              "Manual/examples/windows-games/$GAME.cpp" -o "$GAMES/$GAME.exe" \
+              -luser32 -lgdi32 -lopengl32 -lwinmm
+          done
+          "$CXX" -std=c++17 -O2 -Wall -Wextra -Werror -static \
+            Manual/examples/windows-console-matrix/matrix.cpp -o "$GAMES/Matrix.exe"
+          xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX" sh -ec '
+            trap "wineserver -k; wineserver -w" EXIT
+            for GAME in pong tetris; do
+              timeout 60 wine "$GAMES/$GAME.exe" --self-test
+              timeout 90 wine "$GAMES/$GAME.exe" --smoke-test
+            done
+            timeout 60 wine "$GAMES/Matrix.exe" --self-test
+            python3 Manual/examples/windows-console-matrix/check_terminal.py \
+              --runner /opt/wine-stable/bin/wine --prefix "$WINEPREFIX" \
+              --program "$GAMES/Matrix.exe" \
+              --helper Source/Tests/WindowsGameTest/build/consolecommand \
+              --output "$GAMES/Matrix-terminal.log"
+          '
+          for GAME in Pong Tetris; do
+            grep -q SHADERS_OK "$GAMES/$GAME-test.txt"
+            grep -q FRAMEBUFFER_OK "$GAMES/$GAME-test.txt"
+            grep -q WINMM_AUDIO_OPEN_OK "$GAMES/$GAME-test.txt"
+            grep -q MUSIC_TOGGLE_OK "$GAMES/$GAME-test.txt"
+            grep -Eq 'AUDIO_POSITION=[1-9][0-9]*' "$GAMES/$GAME-test.txt"
+          done
       - uses: actions/upload-artifact@v6
         if: always()
         with:
@@ -60,3 +99,6 @@ jobs:
           path: |
             Source/Tests/WindowsGameTest/build/console*.log
             Source/Tests/WindowsGameTest/build/console-results.json
+            ${{ runner.temp }}/windows-examples/*-test.txt
+            ${{ runner.temp }}/windows-examples/*-frame.bmp
+            ${{ runner.temp }}/windows-examples/Matrix-terminal.log

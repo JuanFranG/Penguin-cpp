@@ -79,7 +79,8 @@ procedure FitMacCheckBoxes(Parent: TWinControl);
 {$IFDEF DARWIN}
 var I,J,RightEdge:Integer; C,Other:TControl;
 begin
-  if Parent is TRadioGroup then Parent.ChildSizing.Layout:=cclNone;
+  // Radio groups own their item layout; changing it before the first show stacks the items.
+  if Parent is TRadioGroup then Exit;
   for I:=0 to Parent.ControlCount-1 do begin
     C:=Parent.Controls[I];
     if not C.Visible then Continue;

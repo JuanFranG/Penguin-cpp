@@ -30,7 +30,7 @@ object ViewToDoForm: TViewToDoForm
   object lv: TListView
     Left = 0
     Top = 0
-    Width = 589
+    Width = 588
     Height = 180
     Anchors = [akLeft, akTop, akRight, akBottom]
     Checkboxes = True

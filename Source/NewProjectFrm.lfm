@@ -24,7 +24,7 @@ object NewProjectForm: TNewProjectForm
     AutoSize = False
     Caption = '<desc>'
     Font.Charset = DEFAULT_CHARSET
-    Font.Color = clNavy
+    Font.Color = clWindowText
     Font.Height = -12
     Font.Name = 'default'
     Font.Style = []
@@ -61,13 +61,22 @@ object NewProjectForm: TNewProjectForm
     NumGlyphs = 2
     TabOrder = 1
   end
-  object TabsMain: TTabControl
+  object CategoryLabel: TLabel
+    Left = 12
+    Top = 8
+    Width = 100
+    Height = 20
+    AutoSize = False
+    Caption = 'Category'
+  end
+  object CategorySelector: TComboBox
     Left = 0
     Top = 0
     Width = 540
     Height = 32
     TabOrder = 2
-    OnChange = TabsMainChange
+    Style = csDropDownList
+    OnChange = CategoryChange
   end
   object ProjView: TListView
     Left = 8

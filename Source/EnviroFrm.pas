@@ -121,7 +121,7 @@ type
 
 implementation
 
-uses
+uses DialogLayout,
   Filectrl, devCFG, MultiLangSupport, Version, DataFrm, Utils, MacSupport, ImageTheme, main, StrUtils, Math,
   devPlatform;
 
@@ -300,6 +300,7 @@ begin
 
   btnExtAdd.Caption := Lang[ID_BTN_ADD];
   btnExtDel.Caption := Lang[ID_BTN_DELETE];
+  ScaleDialogForFont(Self);
 end;
 
 procedure TEnviroForm.SpeedButton2Click(Sender: TObject);
@@ -327,6 +328,9 @@ begin
     cbUIfontsize.SetBounds(ClientWidth - 220, 60, 196, cbUIfontsize.Height);
 {$ENDIF}
   end;
+  lblOptionsDir.WordWrap := True;
+  edOptionsDir.Top := lblOptionsDir.Top + lblOptionsDir.Height + 8;
+  btnResetDev.Top := edOptionsDir.Top;
 end;
 
 procedure TEnviroForm.FormCreate(Sender: TObject);

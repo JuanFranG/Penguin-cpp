@@ -101,7 +101,7 @@ type
 
 implementation
 
-uses
+uses DialogLayout,
   ToolEditFrm, inifiles, devCFG, Utils, MultiLangSupport, DataFrm, Version, main;
 
 {$R *.lfm}
@@ -429,6 +429,7 @@ begin
   btnDelete.Caption := Lang[ID_BTN_DELETE];
   btnEdit.Caption := Lang[ID_BTN_EDIT];
   grpActions.Caption := Lang[ID_HE_GRP_ACTIONS];
+  ScaleDialogForFont(Self);
 end;
 
 procedure TToolForm.FormCreate(Sender: TObject);

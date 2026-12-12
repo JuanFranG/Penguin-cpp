@@ -27,7 +27,7 @@ uses
 
 type
   TCompOptionsFrame = class(TFrame)
-    tabs: TTabControl;
+    tabs: TComboBox;
     vle: TCompOptionsList;
     procedure tabsChange(Sender: TObject);
     procedure vleSetEditText(Sender: TObject; ACol, ARow: Integer; const Value: string);
@@ -55,9 +55,10 @@ begin
 
   CompilerSet := devCompilerSets[fCurrentIndex];
   for I := 0 to CompilerSet.Options.Count - 1 do
-    if tabs.Tabs.IndexOf(Lang[PCompilerOption(CompilerSet.Options[I])^.Section]) = -1 then
-      tabs.Tabs.Add(Lang[PCompilerOption(CompilerSet.Options[I])^.Section]);
+    if tabs.Items.IndexOf(Lang[PCompilerOption(CompilerSet.Options[I])^.Section]) = -1 then
+      tabs.Items.Add(Lang[PCompilerOption(CompilerSet.Options[I])^.Section]);
 
+  if (tabs.ItemIndex < 0) and (tabs.Items.Count > 0) then tabs.ItemIndex := 0;
   tabsChange(nil);
 end;
 
@@ -77,14 +78,14 @@ begin
   vle.Strings.BeginUpdate;
   try
     vle.Strings.Clear;
-    if tabs.TabIndex < 0 then
+    if tabs.ItemIndex < 0 then
       Exit;
-    currenttab := tabs.Tabs[tabs.TabIndex];
+    currenttab := tabs.Items[tabs.ItemIndex];
 
     for I := 0 to CompilerSet.Options.Count - 1 do begin
       option := PCompilerOption(CompilerSet.Options[I])^;
       if SameStr(Lang[option.Section], currenttab) then begin
-        if Assigned(option.Choices) and (option.Value < option.Choices.Count) then
+        if Assigned(option.Choices) and (option.Value >= 0) and (option.Value < option.Choices.Count) then
           idx := vle.InsertRow(Lang[option.Name], option.Choices.Names[option.Value], True) // a,b,c,d
         else
           idx := vle.InsertRow(Lang[option.Name], BoolValYesNo[option.Value > 0], True); // No Yes

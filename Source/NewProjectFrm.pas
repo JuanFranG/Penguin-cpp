@@ -34,7 +34,8 @@ type
     cbDefault: TCheckBox;
     lblPrjName: TLabel;
     edProjectName: TEdit;
-    TabsMain: TTabControl;
+    CategoryLabel: TLabel;
+    CategorySelector: TComboBox;
     ProjView: TListView;
     TemplateLabel: TLabel;
     btnHelp: TBitBtn;
@@ -43,12 +44,13 @@ type
     procedure FormCreate(Sender: TObject);
     procedure LoadText;
     procedure FormDestroy(Sender: TObject);
-    procedure TabsMainChange(Sender: TObject);
+    procedure CategoryChange(Sender: TObject);
     procedure ProjViewDblClick(Sender: TObject);
     procedure btnHelpClick(Sender: TObject);
     procedure edProjectNameChange(Sender: TObject);
     procedure UpdateViewColorIcon;
   private
+    procedure FitLayout(Sender: TObject);
     procedure AddTemplate(const FileName: String);
     procedure ReadTemplateDir;
   private
@@ -60,7 +62,7 @@ type
 implementation
 
 uses
-  MultiLangSupport, Utils, DataFrm, FileCtrl, devCFG, Version, Project, ProjectTypes;
+  MultiLangSupport, Utils, DataFrm, FileCtrl, devCFG, Version, Project, ProjectTypes, Math;
 
 {$R *.lfm}
 
@@ -70,6 +72,64 @@ begin
   LoadText;
   TemplateLabel.Caption := '';
   ReadTemplateDir;
+  OnShow := FitLayout;
+end;
+
+procedure TNewProjectForm.FitLayout(Sender: TObject);
+const
+  Margin = 12;
+  Gap = 8;
+var
+  TextHeight, RowHeight, TopPos, ButtonWidth, ViewWidth, I: Integer;
+begin
+  // Measure after native controls exist so larger fonts and translations fit.
+  AutoScroll := False;
+  DisableAlign;
+  try
+    Canvas.Font.Assign(Font);
+    TextHeight := Canvas.TextHeight('Ag');
+    RowHeight := Max(28, TextHeight + 12);
+    for I := 0 to ControlCount - 1 do
+      Controls[I].Anchors := [akLeft, akTop];
+    rbC.AutoSize := False;
+    rbCpp.AutoSize := False;
+    cbDefault.AutoSize := False;
+    lblPrjName.AutoSize := False;
+    TemplateLabel.WordWrap := True;
+    ProjView.ParentFont := True;
+    ProjView.Color := clWindow;
+    rbC.Width := Canvas.TextWidth(StringReplace(rbC.Caption, '&', '', [rfReplaceAll])) + 36;
+    rbCpp.Width := Canvas.TextWidth(StringReplace(rbCpp.Caption, '&', '', [rfReplaceAll])) + 36;
+    cbDefault.Width := Canvas.TextWidth(StringReplace(cbDefault.Caption, '&', '', [rfReplaceAll])) + 36;
+    ButtonWidth := Max(96, Max(Canvas.TextWidth(btnOk.Caption),
+      Max(Canvas.TextWidth(btnCancel.Caption), Canvas.TextWidth(btnHelp.Caption))) + 32);
+    ClientWidth := Max(ClientWidth, Max(rbC.Width + rbCpp.Width + Gap,
+      Max(cbDefault.Width, ButtonWidth * 3 + Gap * 2)) + Margin * 2);
+    ViewWidth := ClientWidth - Margin * 2;
+    CategoryLabel.SetBounds(Margin, Margin, ViewWidth, TextHeight + 4);
+    CategorySelector.SetBounds(Margin, CategoryLabel.Top + CategoryLabel.Height + Gap, ViewWidth, RowHeight);
+    TopPos := CategorySelector.Top + CategorySelector.Height + Gap;
+    ProjView.SetBounds(Margin, TopPos, ViewWidth, Max(135, TextHeight * 6));
+    if ProjView.Columns.Count > 0 then ProjView.Columns[0].Width := ViewWidth - 24;
+    TopPos := ProjView.Top + ProjView.Height + Gap;
+    TemplateLabel.SetBounds(Margin, TopPos, ViewWidth, TextHeight * 2 + Gap);
+    TopPos := TopPos + TemplateLabel.Height + Gap;
+    rbC.SetBounds(Margin, TopPos, rbC.Width, RowHeight);
+    rbCpp.SetBounds(Margin + rbC.Width + Gap, TopPos, rbCpp.Width, RowHeight);
+    TopPos := TopPos + RowHeight + Gap;
+    cbDefault.SetBounds(Margin, TopPos, cbDefault.Width, RowHeight);
+    TopPos := TopPos + RowHeight + Gap;
+    lblPrjName.SetBounds(Margin, TopPos, ViewWidth, TextHeight + 4);
+    TopPos := TopPos + lblPrjName.Height + Gap;
+    edProjectName.SetBounds(Margin, TopPos, ViewWidth, RowHeight);
+    TopPos := TopPos + edProjectName.Height + Gap;
+    btnHelp.SetBounds(ClientWidth - Margin - ButtonWidth, TopPos, ButtonWidth, RowHeight);
+    btnCancel.SetBounds(btnHelp.Left - Gap - ButtonWidth, TopPos, ButtonWidth, RowHeight);
+    btnOk.SetBounds(btnCancel.Left - Gap - ButtonWidth, TopPos, ButtonWidth, RowHeight);
+    ClientHeight := TopPos + RowHeight + Margin;
+  finally
+    EnableAlign;
+  end;
 end;
 
 procedure TNewProjectForm.FormDestroy(Sender: TObject);
@@ -159,6 +219,7 @@ begin
   TemplateLabel.Font.Size := devData.InterfaceFontSize;
 
   Caption := Lang[ID_NP];
+  CategoryLabel.Caption := Lang[ID_NEWTPL_CATEGORY];
   lblPrjName.Caption := Lang[ID_NP_PRJNAME];
   rbC.Caption := Lang[ID_NP_DEFAULTC];
   rbCpp.Caption := Lang[ID_NP_DEFAULTCPP];
@@ -177,8 +238,8 @@ procedure TNewProjectForm.UpdateViewColorIcon;
   var
     I: integer;
   begin
-    for I := 0 to TabsMain.Tabs.Count - 1 do
-      if CompareText(TabsMain.Tabs[I], Value) = 0 then begin
+    for I := 0 to CategorySelector.Items.Count - 1 do
+      if CompareText(CategorySelector.Items[I], Value) = 0 then begin
         Result := True;
         Exit;
       end;
@@ -209,11 +270,11 @@ begin
       if TemplateItem.Category = '' then
         TemplateItem.Category := Lang[ID_NP_PRJSHEET];
       if not HasPage(TemplateItem.Category) then
-        TabsMain.Tabs.Append(TemplateItem.Category);
-      if TabsMain.TabIndex < 0 then TabsMain.TabIndex := 0;
+        CategorySelector.Items.Append(TemplateItem.Category);
+      if CategorySelector.ItemIndex < 0 then CategorySelector.ItemIndex := 0;
 
       // Only add if we're viewing this category
-      if SameText(TemplateItem.Category, TabsMain.Tabs[TabsMain.TabIndex]) then begin
+      if SameText(TemplateItem.Category, CategorySelector.Items[CategorySelector.ItemIndex]) then begin
         ListItem := ProjView.Items.Add;
         ListItem.Caption := TemplateItem.Name;
         ListItem.Data := Pointer(PtrInt(I));
@@ -240,7 +301,7 @@ begin
   ProjViewChange(ProjView, ProjView.Selected, ctState);
 end;
 
-procedure TNewProjectForm.TabsMainChange(Sender: TObject);
+procedure TNewProjectForm.CategoryChange(Sender: TObject);
 begin
   UpdateViewColorIcon;
 end;

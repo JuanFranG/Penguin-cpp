@@ -4,7 +4,7 @@ object LangForm: TLangForm
   BorderIcons = []
   BorderStyle = bsDialog
   Caption = 'Penguin cpp first time configuration'
-  ClientHeight = 320
+  ClientHeight = 336
   ClientWidth = 560
   Color = clWindow
   Font.Charset = DEFAULT_CHARSET
@@ -18,7 +18,7 @@ object LangForm: TLangForm
   PixelsPerInch = 96
   object OkBtn: TBitBtn
     Left = 270
-    Top = 280
+    Top = 298
     Width = 280
     Height = 30
     Caption = '&Next'
@@ -32,7 +32,7 @@ object LangForm: TLangForm
     Left = 260
     Top = 0
     Width = 300
-    Height = 275
+    Height = 290
     BevelOuter = bvNone
     TabOrder = 1
     object lblLangInfo: TLabel

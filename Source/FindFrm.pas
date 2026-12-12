@@ -23,15 +23,16 @@ interface
 
 uses
   LCLIntf, LCLType, LMessages, Editor, SysUtils, Classes, Graphics, Controls, Forms, SynEdit,
-  StdCtrls, SynEditTypes, Clipbrd, ComCtrls, Menus, SynEditCompat;
+  StdCtrls, ExtCtrls, SynEditTypes, Clipbrd, ComCtrls, Menus, SynEditCompat;
 
 type
   TFindAction = (faFind, faFindFiles, faReplace, faReplaceFiles);
   TFindForm = class(TForm)
     btnExecute: TButton;
     btnCancel: TButton;
-    FindTabs: TTabControl;
-    lblFind: TStaticText;
+    FindMode: TComboBox;
+    FindPanel: TPanel;
+    lblFind: TLabel;
     cboFindText: TComboBox;
     grpOptions: TGroupBox;
     cbMatchCase: TCheckBox;
@@ -50,7 +51,7 @@ type
     rbOpenFiles: TRadioButton;
     cbPrompt: TCheckBox;
     cboReplaceText: TComboBox;
-    lblReplace: TStaticText;
+    lblReplace: TLabel;
     FindPopup: TPopupMenu;
     FindCopy: TMenuItem;
     FindPaste: TMenuItem;
@@ -61,7 +62,7 @@ type
     procedure btnExecuteClick(Sender: TObject);
     procedure FormClose(Sender: TObject; var Action: TCloseAction);
     procedure btnCancelClick(Sender: TObject);
-    procedure FindTabsChange(Sender: TObject);
+    procedure FindModeChange(Sender: TObject);
     procedure FormCreate(Sender: TObject);
     procedure FormShow(Sender: TObject);
     procedure FindCutClick(Sender: TObject);
@@ -79,7 +80,7 @@ type
     fTabIndex: integer;
     fTempSynEdit: TSynEditEx;
     procedure LoadText;
-    procedure LayoutForMac;
+    procedure LayoutSearchDialog;
     procedure FindAllAction(Sender: TObject; const aSearch, aReplace: String; Line, Column: integer; var Action:
       TSynReplaceAction);
     function Execute(editor: TSynEditEx; action: TFindAction): integer;
@@ -92,7 +93,7 @@ var
 
 implementation
 
-uses
+uses DialogLayout, MacSupport,
   main, Dialogs, MultiLangSupport, devCFG, Utils, SynEditMiscClasses, Math;
 
 {$R *.lfm}
@@ -164,7 +165,7 @@ begin
 
   findcount := 0;
 
-  case FindTabs.TabIndex of
+  case FindMode.ItemIndex of
     0: actiontype := faFind;
     1: actiontype := faFindFiles;
     2: actiontype := faReplace;
@@ -387,14 +388,14 @@ begin
   Close;
 end;
 
-procedure TFindForm.FindTabsChange(Sender: TObject);
+procedure TFindForm.FindModeChange(Sender: TObject);
 var
   isfind, isfindfiles, isreplace, isreplacefiles: boolean;
 begin
-  isfind := (FindTabs.TabIndex = 0);
-  isfindfiles := (FindTabs.TabIndex = 1);
-  isreplace := (FindTabs.TabIndex = 2);
-  isreplacefiles := (FindTabs.TabIndex = 3);
+  isfind := (FindMode.ItemIndex = 0);
+  isfindfiles := (FindMode.ItemIndex = 1);
+  isreplace := (FindMode.ItemIndex = 2);
+  isreplacefiles := (FindMode.ItemIndex = 3);
 
   lblReplace.Visible := isreplace or isreplacefiles;
   cboReplaceText.Visible := isreplace or isreplacefiles;
@@ -431,11 +432,11 @@ begin
   Caption := Lang[ID_FIND];
 
   //tabs
-  FindTabs.Tabs.Clear;
-  FindTabs.Tabs.Add(Lang[ID_FIND_FINDTAB]);
-  FindTabs.Tabs.Add(Lang[ID_FIND_FINDALLTAB]);
-  FindTabs.Tabs.Add(Lang[ID_FIND_REPLACE]);
-  FindTabs.Tabs.Add(Lang[ID_FIND_REPLACEFILES]);
+  FindMode.Items.Clear;
+  FindMode.Items.Add(Lang[ID_FIND_FINDTAB]);
+  FindMode.Items.Add(Lang[ID_FIND_FINDALLTAB]);
+  FindMode.Items.Add(Lang[ID_FIND_REPLACE]);
+  FindMode.Items.Add(Lang[ID_FIND_REPLACEFILES]);
 
   //controls
   lblFind.Caption := StringReplace(Lang[ID_FIND_TEXT], '&', '', [rfReplaceAll]);
@@ -472,12 +473,12 @@ begin
   FindSelAll.Caption := Lang[ID_ITEM_SELECTALL];
 end;
 
-procedure TFindForm.LayoutForMac;
-{$IFDEF DARWIN}
+procedure TFindForm.LayoutSearchDialog;
 const
   Gap = 12;
 var
-  Row, W, Col, Y, I: Integer;
+  Row, W, Col, Y, I, Needed: Integer;
+  Item: TControl;
   procedure PlaceGroup(Group: TGroupBox; X, Top: Integer; const Items: array of TControl);
   var
     J: Integer;
@@ -490,14 +491,25 @@ begin
   Canvas.Font.Assign(Font);
   Row := Canvas.TextHeight('Ágj') + 10;
   if Row < 26 then Row := 26;
-  // All four tabs must fit, including the translated "Replace in files".
+  // Keep the operation selector readable, including its translated captions.
   W := 4 * Gap;
-  for I := 0 to FindTabs.Tabs.Count - 1 do
-    Inc(W, Canvas.TextWidth(FindTabs.Tabs[I]) + 36);
+  for I := 0 to FindMode.Items.Count - 1 do
+    W := Max(W, Canvas.TextWidth(FindMode.Items[I]) + 36 + 2 * Gap);
+  // Native check boxes auto-size independently of the nominal row width.
+  Needed := 0;
+  for I := 0 to ComponentCount - 1 do
+   if (Components[I] is TCheckBox) or (Components[I] is TRadioButton) then begin
+    Item := TControl(Components[I]);
+    Canvas.Font.Assign(TCheckBox(Item).Font);
+    Needed := Max(Needed, Canvas.TextWidth(StringReplace(TCheckBox(Item).Caption,
+      '&', '', [rfReplaceAll])) + 56);
+  end;
+  W := Max(W, 2 * Needed + 3 * Gap);
   if W < 620 then W := 620;
   ClientWidth := W;
   Col := (W - 3 * Gap) div 2;
-  Y := 2 * Row;
+  FindMode.SetBounds(Gap, Gap, W - 2 * Gap, Row);
+  Y := Gap;
   lblFind.SetBounds(Gap, Y, W - 2 * Gap, Row);
   cboFindText.SetBounds(Gap, Y + Row, W - 2 * Gap, Row);
   lblReplace.SetBounds(Gap, Y + 2 * Row + Gap, W - 2 * Gap, Row);
@@ -512,15 +524,13 @@ begin
   // Two-option groups need less vertical room.
   grpScope.Height := 3 * Row + Gap;
   grpOrigin.Height := grpScope.Height;
-  FindTabs.Height := Y + grpScope.Height + Gap;
-  ClientHeight := FindTabs.Height + Row + 2 * Gap;
-  btnExecute.SetBounds(Gap, FindTabs.Height + Gap, 140, Row);
+  FindPanel.SetBounds(0, Row + 2 * Gap, W, Y + grpScope.Height + Gap);
+  ClientHeight := FindPanel.Top + FindPanel.Height + Row + 2 * Gap;
+  btnExecute.SetBounds(Gap, FindPanel.Top + FindPanel.Height + Gap, 140, Row);
   btnCancel.SetBounds(W - 140 - Gap, btnExecute.Top, 140, Row);
+  FitMacCheckBoxes(Self);
+  FitDialogToWorkArea(Self, Monitor.WorkAreaRect);
 end;
-{$ELSE}
-begin
-end;
-{$ENDIF}
 
 procedure TFindForm.FormCreate(Sender: TObject);
 begin
@@ -536,7 +546,7 @@ end;
 
 procedure TFindForm.FormShow(Sender: TObject);
 begin
-  FindTabs.TabIndex := fTabIndex;
+  FindMode.ItemIndex := fTabIndex;
 
   // apply previous settings
   cbMatchCase.Checked := devData.CaseSensitive;
@@ -555,8 +565,8 @@ begin
 
   ActiveControl := cboFindText;
 
-  FindTabsChange(nil);
-  LayoutForMac;
+  FindModeChange(nil);
+  LayoutSearchDialog;
 end;
 
 procedure TFindForm.FindCutClick(Sender: TObject);

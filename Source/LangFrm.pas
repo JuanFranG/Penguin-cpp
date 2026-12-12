@@ -62,7 +62,7 @@ type
 
 implementation
 
-uses
+uses DialogLayout,
   MultiLangSupport, DataFrm, devCFG, Utils, MacSupport, main, Version, ImageTheme, SynEditTypes, SynEditCompat;
 
 {$R *.lfm}
@@ -150,6 +150,8 @@ begin
   Font.Name := devData.InterfaceFont;
   Font.Size := devData.InterfaceFontSize;
 
+  lblLangInfo.Top := LangPanel.ClientHeight - lblLangInfo.Height - 8;
+
   // Set demo caret
   synExample.CaretXY := BufferCoord(11, 5);
 
@@ -172,6 +174,7 @@ begin
   // Populate language list
   UpdateLangList(Lang.GetLangList);
   lbLanguages.SetFocus;
+  ScaleDialogForFont(Self);
 end;
 
 procedure TLangForm.ColorChange(Sender: TObject);

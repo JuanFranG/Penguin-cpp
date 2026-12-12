@@ -17,7 +17,7 @@ program dapenginetest;
 
 uses
   {$IFDEF UNIX}cthreads,{$ENDIF}
-  Classes, SysUtils, Process, DebugEngine, DapEngine, devPlatform;
+  Classes, SysUtils, Process, BaseUnix, DebugEngine, DapEngine, devPlatform;
 
 const
   Source: array[0..15] of String = (
@@ -185,6 +185,32 @@ begin
   Result.OnExited := R.OnExited;
   Result.OnOutput := R.OnOutput;
   Result.OnTerminated := R.OnTerminated;
+end;
+
+procedure TestUnexpectedAdapterExit(const Dir: String);
+var
+  E: TDapEngine;
+  Adapter, Error: String;
+  Script: TStringList;
+  Attempt: Integer;
+begin
+  Adapter := Dir + 'ending-adapter';
+  Script := TStringList.Create;
+  try
+    Script.Text := '#!/bin/sh' + LineEnding + 'sleep 0.1' + LineEnding + 'exit 7';
+    Script.SaveToFile(Adapter);
+    fpChmod(Adapter, &700);
+  finally Script.Free end;
+  E := TDapEngine.Create(Adapter);
+  try
+    E.OnTerminated := R.OnTerminated;
+    for Attempt := 1 to 2 do begin
+      R.Terminated := False;
+      Check(E.Start(Error), 'adapter can start or restart', Error);
+      Check(Wait(R.Terminated, 5000), 'unexpected adapter exit reaches the controller');
+      Check(not E.Running, 'unexpected exit leaves no running debug session');
+    end;
+  finally E.Free; DeleteFile(Adapter) end;
 end;
 
 procedure TestDebugSession(const Dir: String);
@@ -381,6 +407,7 @@ begin
     Dir := IncludeTrailingPathDelimiter(GetTempDir) + 'penguin-daptest-' + IntToStr(GetProcessID) + PathDelim;
     ForceDirectories(Dir);
     try
+      TestUnexpectedAdapterExit(Dir);
       TestDebugSession(Dir);
       TestInterrupt(Dir);
       TestAttach(Dir);

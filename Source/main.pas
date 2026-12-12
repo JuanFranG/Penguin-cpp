@@ -975,7 +975,7 @@ uses
   NewFunctionFrm, NewVarFrm, NewClassFrm, ProfileAnalysisFrm, FilePropertiesFrm, AddToDoFrm,
   ViewToDoFrm, CPUFrm, TipOfTheDayFrm, WindowListFrm, RemoveUnitFrm,
   ParamsFrm, ProcessListFrm, SynEditHighlighter, devPlatform, SynEditCompat, LCLProc,
-  EditorPrint, PdfPrint, crc, devInstance, PenguinTheme, FileCtrl;
+  EditorPrint, PdfPrint, ToolRunner, crc, devInstance, PenguinTheme, FileCtrl;
 
 {$R *.lfm}
 
@@ -2303,6 +2303,10 @@ procedure TMainForm.actCloseProjectExecute(Sender: TObject);
 var
   s: String;
 begin
+  if not Assigned(fProject) then Exit;
+  fCompSuccessAction := csaNone;
+  fCompiler.StopAndWait;
+
   // Stop executing program
   actStopExecuteExecute(Self);
 
@@ -2475,9 +2479,9 @@ begin
       if SaveAsPDF then
         SetStatusbarMessage(Format(Lang[ID_PRT_SAVED], [Target]))
       else begin
-        if PrintPDF(Target, PrinterName, Options.Title, seCopies.Value, Error) then
+        if PrintPDF(Target, PrinterName, Options.Title, seCopies.Value, Error, @RunPrintTool) then
           SetStatusbarMessage(Format(Lang[ID_PRT_SENT], [PrinterName]))
-        else begin
+        else if Error <> '' then begin
           Screen.Cursor := crDefault;
           MessageDlg(Format(Lang[ID_PRT_FAILED], [Error]), mtError, [mbOK], 0);
         end;
@@ -6772,11 +6776,11 @@ begin
   // Repeat action if it was a finding action
   if Assigned(FindForm) then begin
     with FindForm do begin
-      if FindTabs.TabIndex < 2 then begin // it's a find action
+      if FindMode.ItemIndex < 2 then begin // it's a find action
 
         // Disable entire scope searching
         if grpOrigin.Visible then
-          rbEntireScope.Checked := false;
+          rbFromCursor.Checked := true;
 
         // Always search forwards
         if grpDirection.Visible then
@@ -6800,11 +6804,11 @@ begin
   // Repeat action if it was a finding action
   if Assigned(FindForm) then begin
     with FindForm do begin
-      if FindTabs.TabIndex < 2 then begin // it's a find action
+      if FindMode.ItemIndex < 2 then begin // it's a find action
 
         // Disable entire scope searching
         if grpOrigin.Visible then
-          rbEntireScope.Checked := false;
+          rbFromCursor.Checked := true;
 
         // Always search backwards
         if grpDirection.Visible then

@@ -74,7 +74,7 @@ type
 
 implementation
 
-uses
+uses DialogLayout,
   main, FileCtrl, Version, devCFG, Utils, MultiLangSupport, DataFrm, devPlatform;
 
 {$R *.lfm}
@@ -120,6 +120,7 @@ begin
     lblPoweredBy.Caption := Format(Lang[ID_FORMATTER_POWEREDBY], [devFormatterAStyle.GetVersion])
   else
     lblPoweredBy.Caption := Lang[ID_FORMATTER_ASTYLE_POWEREDBYFAIL];
+  ScaleDialogForFont(Self);
 end;
 
 procedure TAStyleFormatterOptionsForm.FormCreate(Sender: TObject);
@@ -135,6 +136,7 @@ begin
 
     // Translate
     LoadText;
+    spinMaxLineLength.Left := chkMaxLineLength.Left + chkMaxLineLength.Width + 12;
 
     // Load dummy text from current file or dummy file
     LoadSampleText;

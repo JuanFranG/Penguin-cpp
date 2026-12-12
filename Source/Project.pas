@@ -189,7 +189,11 @@ begin
   try
     try
       result := true;
-      if not Assigned(fEditor) and not FileExists(fFileName) then begin // file is neither open, nor saved
+      if not Assigned(fEditor) and not FileExists(fFileName) then begin
+        if not fNew then begin
+          MessageDlg(Format(Lang[ID_ERR_FILENOTFOUND], [fFileName]), mtError, [mbOK], 0);
+          Exit(False);
+        end;
         AtomicWriteFile(fFileName, '');
       end else if Assigned(fEditor) and (Modified or fEditor.New) then begin
         result := fEditor.Save;
@@ -480,10 +484,7 @@ begin
 
       // Or use provided filename
     end else begin
-      if ExtractFilePath(CustomFileName) = '' then // just filename, no path
-        s := Directory + CustomFileName
-      else
-        s := CustomFileName;
+      s := ResolvePath(CustomFileName);
     end;
 
     // Add
@@ -1071,7 +1072,7 @@ begin
 end;
 
 function TProject.RemoveFolder(Node: TTreeNode): boolean;
-  procedure RemoveFolderRecurse(Node: TTreeNode);
+  function RemoveFolderRecurse(Node: TTreeNode): Boolean;
   var
     I, EditorIndex: integer;
     ChildNode: TTreeNode;
@@ -1081,8 +1082,9 @@ function TProject.RemoveFolder(Node: TTreeNode): boolean;
       ChildNode := Node.Items[i];
 
       // Remove folder inside folder
-      if (ChildNode.Data = Pointer(-1)) and (ChildNode.Level > 0) then
-        RemoveFolderRecurse(ChildNode)
+      if (ChildNode.Data = Pointer(-1)) and (ChildNode.Level > 0) then begin
+        if not RemoveFolderRecurse(ChildNode) then Exit(False);
+      end
 
         // Or remove editors at this level
       else if (ChildNode.Data <> Pointer(-1)) and (ChildNode.Level > 0) then begin
@@ -1090,11 +1092,12 @@ function TProject.RemoveFolder(Node: TTreeNode): boolean;
         // Remove editor in folder from project
         EditorIndex := PtrInt(ChildNode.Data);
         if not RemoveEditor(EditorIndex, true) then
-          Exit;
+          Exit(False);
       end;
     end;
 
     Node.Delete;
+    Result := True;
   end;
 begin
   Result := False;
@@ -1108,7 +1111,7 @@ begin
     Exit;
 
   // Let this function call itself
-  RemoveFolderRecurse(Node);
+  Result := RemoveFolderRecurse(Node);
 
   // Update list of folders (sets modified)
   UpdateFolders;
@@ -1554,31 +1557,18 @@ begin
         // Create an editor
         with fUnits[fUnits.Count - 1] do begin
           Editor := MainForm.EditorList.NewEditor(FileName, True, True);
-          try
-            // Set filename depending on C/C++ choice
-            if (Length(aTemplate.Units[I].CppName) > 0) and (aTemplate.Options.useGPP) then begin
-              Editor.FileName := aTemplate.Units[I].CppName;
-              fUnits[fUnits.Count - 1].FileName := aTemplate.Units[I].CppName;
-            end else if Length(aTemplate.Units[I].CName) > 0 then begin
-              Editor.FileName := aTemplate.Units[I].CName;
-              fUnits[fUnits.Count - 1].FileName := aTemplate.Units[I].CName;
-            end;
-
-            // if file isn't found blindly inserts text of unit
-            s2 := ValidateFile(s, ExtractFilePath(aTemplate.FileName)); // next to the template
-            if s2 <> '' then begin
-              Editor.Text.Lines.LoadFromFile(s2);
-            end else if s <> '' then begin
-              s := StringReplace(s, '#13#10', #13#10, [rfReplaceAll]);
-              Editor.InsertString(s, FALSE);
-            end;
-
-            // Always mark modified. We haven't saved yet
-            Editor.Text.Modified := TRUE;
-            Editor.Activate;
-          except
-            Editor.Free;
+          // if file isn't found blindly inserts text of unit
+          s2 := ValidateFile(s, ExtractFilePath(aTemplate.FileName)); // next to the template
+          if s2 <> '' then begin
+            Editor.Text.Lines.LoadFromFile(s2);
+          end else if s <> '' then begin
+            s := StringReplace(s, '#13#10', #13#10, [rfReplaceAll]);
+            Editor.InsertString(s, FALSE);
           end;
+
+          // Always mark modified. We haven't saved yet
+          Editor.Text.Modified := TRUE;
+          Editor.Activate;
         end;
       end;
 

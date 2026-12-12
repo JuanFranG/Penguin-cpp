@@ -85,7 +85,7 @@ type
 
 implementation
 
-uses
+uses DialogLayout,
   Utils, IconFrm, devCFG, Version, Templates, main, MultiLangSupport, ProjectTypes, FileUtil;
 
 {$R *.lfm}
@@ -392,6 +392,7 @@ begin
 	cbInclude.Caption := Lang[ID_NEWTPL_INCDIR];
 	cbLibrary.Caption := Lang[ID_NEWTPL_LIBDIR];
 	cbResource.Caption := Lang[ID_NEWTPL_RESDIR];
+	ScaleDialogForFont(Self);
 end;
 
 end.

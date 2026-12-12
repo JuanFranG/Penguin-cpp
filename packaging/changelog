@@ -1,3 +1,15 @@
+penguin-cpp (0.6.0) unstable; urgency=medium
+
+  * Improve project failure recovery, cancellation and external tool limits.
+  * Recover debugger UI state after native adapter termination.
+  * Reflow dialogs for fonts, translations and small displays.
+  * Correct Windows automatic detection and selected shared header paths.
+  * Include Win32 Pong/Tetris with GLSL shaders and original WinMM music.
+  * Include a keyboard-driven ASCII, Unicode and CP437 matrix example.
+  * Expand Cocoa/Qt5 regressions and document verified scope and limitations.
+
+ -- Juan Francisco Gonzalez Pacheco <jfgonzalez@unimagdalena.edu.co>  Sat, 12 Dec 2026 12:00:00 -0500
+
 penguin-cpp (0.5.8) unstable; urgency=medium
 
   * Document architecture, unit relationships and a persistent review

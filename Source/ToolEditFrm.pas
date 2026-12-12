@@ -62,7 +62,7 @@ type
 
 implementation
 
-uses
+uses DialogLayout,
   FileCtrl, MultiLangSupport, devCFG, Utils, main;
 
 {$R *.lfm}
@@ -154,6 +154,7 @@ begin
   btnOk.Caption := Lang[ID_BTN_OK];
   btnCancel.Caption := Lang[ID_BTN_CANCEL];
   btnHelp.Caption := Lang[ID_BTN_HELP];
+  ScaleDialogForFont(Self);
 end;
 
 procedure TToolEditForm.edProgramChange(Sender: TObject);

@@ -55,8 +55,8 @@ type
 
 implementation
 
-uses
-  devCFG, PdfPrint;
+uses DialogLayout,
+  devCFG, PdfPrint, ToolRunner;
 
 {$R *.lfm}
 
@@ -81,6 +81,7 @@ begin
 
   btnOk.Caption:=           Lang[ID_BTN_OK];
   btnCancel.Caption:=       Lang[ID_BTN_CANCEL];
+	ScaleDialogForFont(Self);
 end;
 
 // The CUPS printers, the default one selected, and "Save as PDF" last. Without
@@ -89,7 +90,7 @@ procedure TPrintForm.LoadPrinters;
 var
   DefaultPrinter: String;
 begin
-  GetPrinters(cboPrinter.Items, DefaultPrinter);
+  GetPrinters(cboPrinter.Items, DefaultPrinter, @RunPrintTool);
   cboPrinter.Items.Add(Lang[ID_PRT_SAVEPDF]);
   cboPrinter.ItemIndex := cboPrinter.Items.IndexOf(DefaultPrinter);
   if cboPrinter.ItemIndex < 0 then

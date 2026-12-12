@@ -50,7 +50,7 @@ type
 
 implementation
 
-uses
+uses DialogLayout,
   MultiLangSupport, devCFG, Utils;
 
 {$R *.lfm}
@@ -181,6 +181,7 @@ begin
   len := Canvas.TextWidth(lblSearch.Caption);
   txtSearch.Left := len + 10;
   txtSearch.Width := ClientWidth - len - 14;
+  ScaleDialogForFont(Self);
 end;
 
 procedure TFunctionSearchForm.FormCreate(Sender: TObject);

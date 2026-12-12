@@ -1070,7 +1070,7 @@ Ver=12
 66012=Programa externo
 66013=Extensión
 66014=Asociaciones Programas externos:
-66015=Observar la variable seleccionada con el ratón
+66015=Observar variable bajo el cursor
 66016=Mostrar errores observados
 66017=Explorador de depuración de variables
 66018=Archivo de configuración diferente
@@ -1263,7 +1263,7 @@ Ver=12
 79001=Formatear el archivo actual
 79002=Opciones de formato...
 79003=Opciones de formato
-79004=No se encuentra el programa astyle. Instálelo con: sudo apt install astyle
+79004=No se encuentra el programa astyle.
 79005=Opciones
 79006=Estilo de llaves:
 79007=Estilo de sangría:
@@ -1353,3 +1353,10 @@ Ver=12
 80022=Créditos
 80023=Documentación
 80026=Acerca de Penguin cpp
+
+80300=Esperando la herramienta externa. Puedes cancelar esta operación.
+80301=La herramienta externa superó el tiempo límite.
+
+80302=La herramienta terminó con el código %d.
+
+80303=La salida de la herramienta superó el tamaño límite.

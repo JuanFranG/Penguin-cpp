@@ -74,7 +74,7 @@ var
 
 implementation
 
-uses
+uses DialogLayout,
   main, Version, MultiLangSupport, Debugger, DataFrm, Utils, devCFG, Editor, Types, SynEditCompat;
 
 {$R *.lfm}
@@ -128,6 +128,7 @@ begin
   CPUCopyAll.Caption := Lang[ID_ITEM_COPYALL];
   CPUPaste.Caption := Lang[ID_ITEM_PASTE];
   CPUSelectAll.Caption := Lang[ID_ITEM_SELECTALL];
+  ScaleDialogForFont(Self);
 end;
 
 procedure TCPUForm.FramesReady(Ok: Boolean; const Frames: TDebugFrames);

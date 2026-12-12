@@ -69,6 +69,7 @@ type
   private
     flatloaded: boolean;
     graphloaded: boolean;
+    function RunProfileTool(const Command, Directory: String; out Output: String): Boolean;
     procedure LoadText;
     procedure DoFlat;
     procedure DoGraph;
@@ -83,10 +84,20 @@ var
 
 implementation
 
-uses
-  devCFG, Version, Utils, main, StrUtils, MultiLangSupport, CppParser, Editor, devPlatform;
+uses DialogLayout, MacSupport,
+  devCFG, Version, Utils, main, StrUtils, MultiLangSupport, CppParser, Editor, devPlatform, ToolRunner;
 
 {$R *.lfm}
+
+function TProfileAnalysisForm.RunProfileTool(const Command, Directory: String;
+  out Output: String): Boolean;
+var
+  Outcome: TProcessResult;
+begin
+  Result := RunToolWithProgress(Command, Directory, Lang[ID_PROF_CAPTION], Output, Outcome);
+  if not Result and (Output <> '') then
+    MessageDlg(Output, mtError, [mbOK], 0);
+end;
 
 procedure TProfileAnalysisForm.FormShow(Sender: TObject);
 {$IFDEF DARWIN}
@@ -124,7 +135,7 @@ var
   Params: String;
   Dir: String;
   I, J: integer;
-  Line, Phrase: String;
+  Line, Phrase, ToolOutput: String;
   spacepos: integer;
   buffer: TStringList;
   addeditem: TListItem;
@@ -159,7 +170,11 @@ begin
 
   // Run a flat output
   buffer := TStringList.Create;
-  buffer.Text := RunAndGetOutput(devCompilerSets.CompilationSet.gprofName + Params, Dir, nil, nil, False);
+  if not RunProfileTool(devCompilerSets.CompilationSet.gprofName + Params, Dir, ToolOutput) then begin
+    buffer.Free;
+    Exit;
+  end;
+  buffer.Text := ToolOutput;
 
   i := 0;
 
@@ -248,7 +263,7 @@ type
     IsStatic: Boolean;
   end;
 var
-  Dir, Cmd, Line, Phrase: String;
+  Dir, Cmd, Line, Phrase, ToolOutput: String;
   Buffer, Trailer, Demangled: TStringList;
   Calls: array of TCalls;
   Item: TCalls;
@@ -277,7 +292,8 @@ begin
   Trailer := TStringList.Create;
   Demangled := TStringList.Create;
   try
-    Buffer.Text := RunAndGetOutput(Cmd, Dir, nil, nil, False);
+    if not RunProfileTool(Cmd, Dir, ToolOutput) then Exit;
+    Buffer.Text := ToolOutput;
 
     // The functions, and the lines after them (or an error)
     SetLength(Calls, Buffer.Count);
@@ -320,7 +336,8 @@ begin
       Cmd := 'c++filt';
       for I := 0 to N - 1 do
         Cmd := Cmd + ' "' + Calls[I].Name + '"';
-      Demangled.Text := RunAndGetOutput(Cmd, Dir, nil, nil, False);
+      if not RunProfileTool(Cmd, Dir, ToolOutput) then Exit;
+      Demangled.Text := ToolOutput;
       if Demangled.Count = N then
         for I := 0 to N - 1 do
           Calls[I].Name := Demangled[I];
@@ -373,7 +390,7 @@ var
   Params: String;
   Dir: String;
   I, J, startcol: integer;
-  Line, Phrase: String;
+  Line, Phrase, ToolOutput: String;
   spacepos: integer;
   buffer: TStringList;
   addeditem: TListItem;
@@ -408,7 +425,11 @@ begin
 
   // Run a graph output
   buffer := TStringList.Create;
-  buffer.Text := RunAndGetOutput(devCompilerSets.CompilationSet.gprofName + Params, Dir, nil, nil, False);
+  if not RunProfileTool(devCompilerSets.CompilationSet.gprofName + Params, Dir, ToolOutput) then begin
+    buffer.Free;
+    Exit;
+  end;
+  buffer.Text := ToolOutput;
 
   i := 0;
 
@@ -523,6 +544,7 @@ begin
   btnApply.Caption := Lang[ID_PROF_APPLY];
   CustomCommands.Caption := Lang[ID_PROF_CUSTOMCOMMANDS];
   chkCustom.Caption := Lang[ID_PROF_CUSTOMUSE];
+  ScaleDialogForFont(Self);
 end;
 
 procedure TProfileAnalysisForm.lvFlatMouseMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
@@ -560,6 +582,7 @@ end;
 
 procedure TProfileAnalysisForm.ProfilePageControlChange(Sender: TObject);
 begin
+  FitMacCheckBoxes(tabOpts);
   case ProfilePageControl.ActivePageIndex of
     0: begin
         if not flatloaded then begin

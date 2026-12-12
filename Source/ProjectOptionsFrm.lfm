@@ -15,6 +15,7 @@ object ProjectOptionsFrm: TProjectOptionsFrm
   Position = poMainFormCenter
   OnClose = FormClose
   OnCreate = FormCreate
+  OnShow = FitLayout
   PixelsPerInch = 96
   object btnOk: TBitBtn
     Left = 260
@@ -183,7 +184,7 @@ object ProjectOptionsFrm: TProjectOptionsFrm
         end
         object chkCompile: TCheckBox
           Left = 8
-          Top = 30
+          Top = 36
           Width = 217
           Height = 17
           Caption = 'Include in compilation process'
@@ -193,7 +194,7 @@ object ProjectOptionsFrm: TProjectOptionsFrm
         end
         object chkCompileCpp: TCheckBox
           Left = 8
-          Top = 66
+          Top = 80
           Width = 217
           Height = 17
           Caption = 'Compile unit as C++'
@@ -203,7 +204,7 @@ object ProjectOptionsFrm: TProjectOptionsFrm
         end
         object chkOverrideBuildCmd: TCheckBox
           Left = 8
-          Top = 86
+          Top = 102
           Width = 217
           Height = 17
           Caption = 'Override build command'
@@ -213,9 +214,9 @@ object ProjectOptionsFrm: TProjectOptionsFrm
         end
         object txtOverrideBuildCmd: TMemo
           Left = 8
-          Top = 108
+          Top = 128
           Width = 281
-          Height = 167
+          Height = 147
           Enabled = False
           ScrollBars = ssBoth
           TabOrder = 3
@@ -224,7 +225,7 @@ object ProjectOptionsFrm: TProjectOptionsFrm
         end
         object chkLink: TCheckBox
           Left = 8
-          Top = 48
+          Top = 58
           Width = 217
           Height = 17
           Caption = 'Include in linking process'
@@ -298,16 +299,6 @@ object ProjectOptionsFrm: TProjectOptionsFrm
         HorzScrollBar.Visible = False
         VertScrollBar.Visible = False
         TabOrder = 0
-        inherited tabs: TTabControl
-          Width = 526
-          Height = 187
-          inherited vle: TCompOptionsList
-            Width = 518
-            Height = 177
-            DefaultColWidth = 215
-            ParentShowHint = False
-          end
-        end
       end
       object cmbCompiler: TComboBox
         Left = 16
@@ -394,19 +385,28 @@ object ProjectOptionsFrm: TProjectOptionsFrm
     end
     object tabFilesDir: TTabSheet
       Caption = 'Directories'
-      object SubTabs: TTabControl
+      object DirectoryPanel: TPanel
         Left = 0
         Top = 0
         Width = 526
         Height = 312
         Align = alClient
+        BevelOuter = bvNone
         TabOrder = 0
-        Tabs.Strings = (
+        object SubTabs: TComboBox
+          Left = 8
+          Top = 8
+          Width = 500
+          Height = 28
+          Style = csDropDownList
+          TabOrder = 0
+          Items.Strings = (
           'Libraries'
           'Include Directories'
           'Resource Directories')
-        TabIndex = 0
-        OnChange = SubTabsChange
+          ItemIndex = 0
+          OnChange = SubTabsChange
+        end
         object btnDirDown: TSpeedButton
           Left = 495
           Top = 160

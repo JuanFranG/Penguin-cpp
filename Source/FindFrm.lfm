@@ -44,28 +44,37 @@ object FindForm: TFindForm
     TabOrder = 1
     OnClick = btnCancelClick
   end
-  object FindTabs: TTabControl
-    Left = 0
-    Top = 0
-    Width = 330
-    Height = 295
-    Align = alTop
+  object FindMode: TComboBox
+    Left = 8
+    Top = 8
+    Width = 314
+    Height = 28
+    Style = csDropDownList
     TabOrder = 2
-    Tabs.Strings = (
+    ItemIndex = 0
+    Items.Strings = (
       'Find'
       'Find in files'
       'Replace'
       'Replace in files')
-    TabIndex = 0
-    OnChange = FindTabsChange
-    object lblFind: TStaticText
+    OnChange = FindModeChange
+  end
+  object FindPanel: TPanel
+    Left = 0
+    Top = 44
+    Width = 330
+    Height = 251
+    BevelOuter = bvNone
+    Caption = ''
+    TabOrder = 3
+    object lblFind: TLabel
       Left = 8
       Top = 29
       Width = 56
       Height = 13
       Caption = '&Text to find:'
     end
-    object lblReplace: TStaticText
+    object lblReplace: TLabel
       Left = 8
       Top = 71
       Width = 65
@@ -84,7 +93,7 @@ object FindForm: TFindForm
       Left = 8
       Top = 118
       Width = 152
-      Height = 87
+      Height = 93
       Caption = '  Options:  '
       TabOrder = 2
       object cbMatchCase: TCheckBox
@@ -142,7 +151,7 @@ object FindForm: TFindForm
       Left = 169
       Top = 118
       Width = 152
-      Height = 87
+      Height = 93
       Caption = '  Where:  '
       TabOrder = 4
       object rbProjectFiles: TRadioButton

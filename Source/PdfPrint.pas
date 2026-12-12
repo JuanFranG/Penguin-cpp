@@ -23,6 +23,9 @@ uses
 
 type
   // A run of text with one color and style; RGB is $RRGGBB
+  TPrintToolRunner = function(const Exe: String; const Params: array of String;
+    out Output: String; CLocale: Boolean): Integer;
+
   TPrintSegment = record
     Text: String; // UTF-8, may contain tabs
     RGB: Cardinal;
@@ -54,10 +57,10 @@ type
 function WritePrintPDF(const Lines: TPrintLines; const Options: TPdfPrintOptions; const FileName: String): Integer;
 
 // The CUPS printers and the default one; empty when CUPS is not installed
-procedure GetPrinters(Printers: TStrings; out DefaultPrinter: String);
+procedure GetPrinters(Printers: TStrings; out DefaultPrinter: String; Runner: TPrintToolRunner = nil);
 
 // Sends a PDF to a CUPS printer. Error has lp's message when it fails.
-function PrintPDF(const FileName, Printer, Title: String; Copies: Integer; out Error: String): Boolean;
+function PrintPDF(const FileName, Printer, Title: String; Copies: Integer; out Error: String; Runner: TPrintToolRunner = nil): Boolean;
 
 implementation
 
@@ -139,24 +142,27 @@ begin
   end;
 end;
 
-procedure GetPrinters(Printers: TStrings; out DefaultPrinter: String);
+procedure GetPrinters(Printers: TStrings; out DefaultPrinter: String; Runner: TPrintToolRunner);
 var
   Output: String;
   Lines: TStringList;
-  I, P: Integer;
+  I, P, Code: Integer;
 begin
+  if not Assigned(Runner) then Runner := @RunTool;
   Printers.Clear;
   DefaultPrinter := '';
   Lines := TStringList.Create;
   try
-    if RunTool('lpstat', ['-e'], Output) = 0 then begin
+    Code := Runner('lpstat', ['-e'], Output, True);
+    if Code = -3 then Exit;
+    if Code = 0 then begin
       Lines.Text := Output;
       for I := 0 to Lines.Count - 1 do
         if Trim(Lines[I]) <> '' then
           Printers.Add(Trim(Lines[I]));
     end;
     // "system default destination: NAME"
-    if RunTool('lpstat', ['-d'], Output) = 0 then begin
+    if Runner('lpstat', ['-d'], Output, True) = 0 then begin
       P := Pos('destination:', Output);
       if P > 0 then
         DefaultPrinter := Trim(Copy(Output, P + Length('destination:'), MaxInt));
@@ -166,13 +172,14 @@ begin
   end;
 end;
 
-function PrintPDF(const FileName, Printer, Title: String; Copies: Integer; out Error: String): Boolean;
+function PrintPDF(const FileName, Printer, Title: String; Copies: Integer; out Error: String; Runner: TPrintToolRunner): Boolean;
 var
   Output: String;
   Code: Integer;
 begin
   // In the user's language: the message is shown as it comes
-  Code := RunTool('lp', ['-d', Printer, '-n', IntToStr(Copies), '-t', Title, FileName], Output, False);
+  if not Assigned(Runner) then Runner := @RunTool;
+  Code := Runner('lp', ['-d', Printer, '-n', IntToStr(Copies), '-t', Title, FileName], Output, False);
   Result := Code = 0;
   if Code = -1 then
     Error := 'lp (CUPS) is not installed'

@@ -1,10 +1,10 @@
-"""Regenerate the production-unit reading index from versioned Pascal sources."""
+"""Regenerate the production-unit reading index from tracked and new, non-ignored Pascal sources."""
 from pathlib import Path
 import re
 import subprocess
 
 root = Path(__file__).resolve().parents[2]
-paths = subprocess.check_output(["git", "ls-files", "-z", "Source"], cwd=root)
+paths = subprocess.check_output(["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z", "Source"], cwd=root)
 files = {Path(name.decode()) for name in paths.split(b"\0") if name}
 units = sorted(path for path in files if path.suffix in {".pas", ".lpr"}
                and not {"Tests", "Tools"}.intersection(path.parts))
@@ -20,7 +20,7 @@ for path in units:
     dependencies[path] = sorted({by_name[name] for name in names if name in by_name})
 
 rows = ["# Índice del código de producción", "",
-        f"{len(units)} archivos Pascal versionados del producto. Las dependencias son referencias internas en cláusulas uses, incluidas las condicionales. La lista no representa el orden de ejecución.",
+        f"{len(units)} archivos Pascal del producto. Las dependencias son referencias internas en cláusulas uses, incluidas las condicionales. La lista no representa el orden de ejecución.",
         "", "Regenerar desde el repositorio con `python3 docs/architecture/inventory.py`.",
         "", "| Unidad | Formulario | Unidades del producto que importa |",
         "|---|---|---|"]

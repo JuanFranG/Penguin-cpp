@@ -53,11 +53,11 @@
       <Verbosity>
         <ShowHints Value="False" />
       </Verbosity>
-      <CustomOptions Value="-vm6058 @&quot;$(ProjPath)../../platform.cfg&quot;" />
+      <CustomOptions Value="-gl -vm6058 @&quot;$(ProjPath)../../platform.cfg&quot;" />
     </Other>
     <Linking>
       <Debugging>
-        <GenerateDebugInfo Value="False" />
+        <GenerateDebugInfo Value="True" />
       </Debugging>
     </Linking>
   </CompilerOptions>

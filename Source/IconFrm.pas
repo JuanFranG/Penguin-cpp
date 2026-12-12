@@ -51,7 +51,7 @@ type
 
 implementation
 
-uses
+uses DialogLayout,
   Version, MultiLangSupport, devCFG, Utils;
 
 {$R *.lfm}
@@ -65,6 +65,7 @@ begin
   Caption:=             Lang[ID_IF];
   btnOk.Caption:=       Lang[ID_IF_USEICO];
   btnCancel.Caption:=   Lang[ID_BTN_CANCEL];
+	ScaleDialogForFont(Self);
 end;
 
 procedure TIconForm.btnOkClick(Sender: TObject);

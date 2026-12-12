@@ -33,7 +33,7 @@ type
   TLineOutputFunc = procedure(const Line: String) of object;
   TCheckAbortFunc = procedure(var AbortThread: boolean) of object;
   TProcessResult = record
-    Started, Cancelled: Boolean;
+    Started, Cancelled, OutputTruncated: Boolean;
     ExitCode: Integer;
     ErrorText: String;
   end;
@@ -84,7 +84,7 @@ procedure InstallDeveloperTools;
 // polled while the program runs and can stop it. EnglishMessages: see
 // PrepareProcessEnvironment.
 function RunAndGetOutput(const Cmd, WorkDir: String; LineOutputFunc: TLineOutputFunc;
-  CheckAbortFunc: TCheckAbortFunc; ShowReturnValue: Boolean = True; EnglishMessages: Boolean = False; Outcome: PProcessResult = nil; Arguments: TStrings = nil): String;
+  CheckAbortFunc: TCheckAbortFunc; ShowReturnValue: Boolean = True; EnglishMessages: Boolean = False; Outcome: PProcessResult = nil; Arguments: TStrings = nil; MaxOutputBytes: SizeInt = 0): String;
 
 // Directory for the IDE's settings, with trailing delimiter, e.g.
 // ~/.config/penguin-cpp/ ($XDG_CONFIG_HOME is honored). Not created here.
@@ -279,7 +279,7 @@ end;
 
 function RunAndGetOutput(const Cmd, WorkDir: String; LineOutputFunc: TLineOutputFunc;
   CheckAbortFunc: TCheckAbortFunc; ShowReturnValue: Boolean; EnglishMessages: Boolean;
-  Outcome: PProcessResult; Arguments: TStrings): String;
+  Outcome: PProcessResult; Arguments: TStrings; MaxOutputBytes: SizeInt): String;
 var
   P: TManagedProcess;
   Args: TStringList;
@@ -296,7 +296,11 @@ var
       if N <= 0 then Break;
       Inc(Batches);
       SetString(Chunk, PChar(@Buffer[0]), N);
-      Output := Output + Chunk;
+      if Assigned(Outcome) and (MaxOutputBytes > 0) and (Length(Output) + N > MaxOutputBytes) then
+        Outcome^.OutputTruncated := True;
+      if MaxOutputBytes = 0 then Output := Output + Chunk
+      else if Length(Output) < MaxOutputBytes then
+        Output := Output + Copy(Chunk, 1, MaxOutputBytes - Length(Output));
       if Assigned(LineOutputFunc) then begin
         CurrentLine := CurrentLine + Chunk;
         BreakAt := Pos(#10, CurrentLine);
@@ -313,7 +317,7 @@ var
 
 begin
   if Assigned(Outcome) then begin
-    Outcome^.Started := False; Outcome^.Cancelled := False;
+    Outcome^.Started := False; Outcome^.Cancelled := False; Outcome^.OutputTruncated := False;
     Outcome^.ExitCode := -1; Outcome^.ErrorText := '';
   end;
   Output := ''; CurrentLine := ''; Code := -1;

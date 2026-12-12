@@ -48,7 +48,7 @@ var
 
 implementation
 
-uses
+uses DialogLayout,
   devCFG, MacSupport;
 
 {$R *.lfm}
@@ -98,6 +98,7 @@ begin
   MainLabel.Width := 360;
   OKBtn.Caption := Lang[ID_BTN_OK];
   CancelBtn.Caption := Lang[ID_BTN_CANCEL];
+	ScaleDialogForFont(Self);
 end;
 
 end.

@@ -16,7 +16,7 @@ program gdbenginetest;
 
 uses
   {$IFDEF UNIX}cthreads,{$ENDIF}
-  Classes, SysUtils, Process, DebugEngine, GdbEngine, DebugTerminal;
+  Classes, SysUtils, Process, BaseUnix, DebugEngine, GdbEngine, DebugTerminal;
 
 const
   Source: array[0..11] of String = (
@@ -194,6 +194,32 @@ begin
   end;
   Check(not FileExists(Dir + 'pwned') and not FileExists(Dir + 'pwned2') and not FileExists(Dir + 'pwned3'),
     'nothing in them ran');
+end;
+
+procedure TestUnexpectedAdapterExit(const Dir: String);
+var
+  E: TGdbEngine;
+  Adapter, Error: String;
+  Script: TStringList;
+  Attempt: Integer;
+begin
+  Adapter := Dir + 'ending-adapter';
+  Script := TStringList.Create;
+  try
+    Script.Text := '#!/bin/sh' + LineEnding + 'sleep 0.1' + LineEnding + 'exit 7';
+    Script.SaveToFile(Adapter);
+    fpChmod(Adapter, &700);
+  finally Script.Free end;
+  E := TGdbEngine.Create(Adapter, False);
+  try
+    E.OnTerminated := R.OnTerminated;
+    for Attempt := 1 to 2 do begin
+      R.Terminated := False;
+      Check(E.Start(Error), 'adapter can start or restart', Error);
+      Check(Wait(R.Terminated, 5000), 'unexpected adapter exit reaches the controller');
+      Check(not E.Running, 'unexpected exit leaves no running debug session');
+    end;
+  finally E.Free; DeleteFile(Adapter) end;
 end;
 
 procedure TestDebugSession(const Dir: String);
@@ -507,8 +533,11 @@ begin
   Dir := IncludeTrailingPathDelimiter(GetTempDir) + 'penguin-gdbtest-' + IntToStr(GetProcessID) + PathDelim;
   ForceDirectories(Dir);
   try
+    if ParamStr(1)='--adapter-exit-only' then TestUnexpectedAdapterExit(Dir)
+    else begin
     TestShellArgument(Dir);
     if Found('gdb') and Found('gcc') then begin
+      TestUnexpectedAdapterExit(Dir);
       TestDebugSession(Dir);
       TestInterrupt(Dir);
       TestTerminal(Dir, True);
@@ -516,6 +545,7 @@ begin
     end else begin
       WriteLn('(the debugging part is skipped: gdb or gcc is not installed)');
       TestTerminal(Dir, False);
+    end;
     end;
   finally
     RemoveTree(Dir);

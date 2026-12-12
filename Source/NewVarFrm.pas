@@ -65,7 +65,7 @@ type
 
 implementation
 
-uses
+uses DialogLayout,
   Editor, main, CppParser, MultiLangSupport, devCFG;
 
 {$R *.lfm}
@@ -80,6 +80,8 @@ var
   sl: TStringList;
 begin
   LoadText;
+  cmbClass.Left := lblImplementIn.Left + lblImplementIn.Width + 12;
+  cmbClass.Width := ClientWidth - cmbClass.Left - 12;
 
   txtTypeChange(nil);
 
@@ -291,6 +293,7 @@ begin
   Label4.Caption := Lang[ID_NEWVAR_FUNCNAME];
   btnCreate.Caption := Lang[ID_NEWVAR_BTN_CREATE];
   btnCancel.Caption := Lang[ID_NEWVAR_BTN_CANCEL];
+  ScaleDialogForFont(Self);
 end;
 
 procedure TNewVarForm.txtReadFuncKeyUp(Sender: TObject; var Key: Word; Shift: TShiftState);

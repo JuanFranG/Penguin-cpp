@@ -41,7 +41,7 @@ type
 
 implementation
 
-uses
+uses DialogLayout,
   MultiLangSupport, devCFG;
 
 {$R *.lfm}
@@ -61,6 +61,7 @@ begin
   GotoLabel.Caption := Lang[ID_GOTO_TEXT];
   BtnOk.Caption := Lang[ID_BTN_OK];
   BtnCancel.Caption := Lang[ID_BTN_CANCEL];
+  ScaleDialogForFont(Self);
 end;
 
 procedure TGotoLineForm.FormKeyUp(Sender: TObject; var Key: Word; Shift: TShiftState);

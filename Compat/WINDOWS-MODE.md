@@ -5,6 +5,51 @@ The macOS runtime/dependency versions retain the reviewed 0.5.0 source archive;
 Penguin's current source is provided by the 0.5.5 tag. See the
 [redistribution report](REDISTRIBUTION.md) and [delivery evidence](../QA_STAGE_6.md).
 
+## Local 0.6.0 compatibility work
+
+The active scope and results are tracked in [PENDIENTES.md](../PENDIENTES.md#avance-w1--2026-12-12).
+The W1 regression compiles and executes a real Windows program through the IDE's
+compiler classes and generated Makefile, and also as a standalone source. It uses
+`GetCurrentProcessId`, `CreateEventA`, `SetEvent`, `WaitForSingleObject`,
+`CloseHandle`, `_kbhit`, `sqrt`, `fabs`, `malloc`, `free`, `std::vector` and
+`std::accumulate`. It verifies a marker written by the resulting executable.
+This verifies these calls, not the entire APIs exposed by their headers.
+
+Automatic-mode cases include a quoted local header and an angle-bracket header
+in a project include directory containing spaces. Comments between `#`, `include`
+and the header must behave as preprocessing whitespace. Portable `bits`, `math`
+and `stdlib` headers alone keep standalone compilation native. An explicit Native
+selection overrides detection. Shared headers must come from the selected
+configuration's `DataDirectory`, including a relocated resource tree.
+
+Run `Source/Tests/WindowsGameTest/build.sh --run` for the scanner/configuration
+regressions. For real IDE compiler/runtime integration, run
+`Source/Tests/SafetyTest/integration.sh` with `WS=cocoa` or `WS=qt5` and these
+variables pointing at an existing, reviewed environment:
+
+```sh
+export PENGUIN_TEST_WINDOWS_TOOLCHAIN=/path/to/toolchain
+export PENGUIN_TEST_WINDOWS_RUNNER=/path/to/runtime/bin/wine
+export PENGUIN_TEST_WINDOWS_MAKE=/path/to/make
+export PENGUIN_TEST_WINDOWS_PREFIX=/path/to/fresh/disposable-prefix
+sh Source/Tests/SafetyTest/integration.sh
+```
+
+Local verification on 12 December 2026: **422 integration checks passed on Cocoa
+and 422 on Qt5**, including actual Windows compilation and execution. macOS used
+the included ARM64 compiler and ARM64/FEX Wine runtime; Linux used the private
+LLVM-MinGW/UCRT and Wine 11 environment in an amd64 Docker container on Apple
+Silicon. This is not a physical Linux host validation. Scanner/configuration
+checks also passed (34 macOS, 33 Linux; one check is macOS-specific).
+
+Use a disposable prefix, never a user's existing Wine environment. The script
+isolates the IDE preferences and tests recovery of its temporary managed prefix.
+Without `PENGUIN_TEST_WINDOWS_TOOLCHAIN`, Windows integration is explicitly skipped;
+a passing native-only suite does not validate Windows. These integration tests
+call the compiler and runtime directly; the full F11 terminal interaction remains
+a separate check. Console display/input, graphics and Windows IDE services are
+tracked separately as W2, W3 and W4.
+
 ## User flow
 
 The macOS 26+ Apple Silicon package can include Penguin, LLVM-MinGW 20261104,

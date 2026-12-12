@@ -10,7 +10,7 @@ object AboutForm: TAboutForm
   Position = poMainFormCenter
   OnClose = FormClose
   OnCreate = FormCreate
-  OnShow = LayoutLinks
+  OnShow = FitLayout
   OnResize = LayoutLinks
   PixelsPerInch = 96
   object paBanner: TPanel

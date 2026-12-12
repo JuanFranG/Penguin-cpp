@@ -123,6 +123,9 @@ begin
  MainForm.Project.OpenUnit(2).Activate; Application.ProcessMessages; Save(MainForm,'header');
  MainForm.Project.OpenUnit(0).Activate;
  CaptureForm(TNewProjectForm,'new-project');
+ if GetEnvironmentVariable('PENGUIN_MANUAL_VIEWS')='new-project' then begin
+  MainForm.Close; Application.Terminate; Exit;
+ end;
  CaptureForm(TProjectOptionsFrm,'project-options');
  CaptureForm(TEditorOptForm,'editor-options');
  CaptureForm(TEnviroForm,'environment');
@@ -191,17 +194,20 @@ begin
  except on E:Exception do begin CaptureFailed:=True; MainForm.Debugger.Stop; WriteLn('FATAL ',E.ClassName,': ',E.Message) end end;
  Application.Terminate;
 end;
-var S:TStringList;
+var S:TStringList; Language:String; Dark:Boolean;
 begin
  if (GetEnvironmentVariable('PENGUIN_MANUAL_WORK')='') or (GetEnvironmentVariable('PENGUIN_MANUAL_OUTPUT')='') then begin
   WriteLn('Set PENGUIN_MANUAL_WORK to a disposable directory and PENGUIN_MANUAL_OUTPUT to the screenshot directory.'); Halt(1);
  end;
+ Language:=GetEnvironmentVariable('PENGUIN_MANUAL_LANGUAGE');
+ if Language='' then Language:='English.lng';
+ Dark:=GetEnvironmentVariable('PENGUIN_MANUAL_DARK')='1';
  Root:=GetCurrentDir; Work:=IncludeTrailingPathDelimiter(ExpandFileName(GetEnvironmentVariable('PENGUIN_MANUAL_WORK')));
  OutDir:=IncludeTrailingPathDelimiter(ExpandFileName(GetEnvironmentVariable('PENGUIN_MANUAL_OUTPUT')));
  ForceDirectories(Work); ForceDirectories(OutDir); Catalog:=TStringList.Create;
  S:=TStringList.Create;
  try
-  S.Text:='[Options]'+LineEnding+'First=0'+LineEnding+'Language=English.lng'+LineEnding+'ShowTipsOnStart=0'+LineEnding+
+  S.Text:='[Options]'+LineEnding+'First=0'+LineEnding+'Language='+Language+LineEnding+'ShowTipsOnStart=0'+LineEnding+
    '[Directories]'+LineEnding+'Lang='+Root+'/Lang/'+LineEnding+'Templates='+Root+'/Templates/'+LineEnding+
    '[Editor.Font]'+LineEnding+'Name=Menlo'+LineEnding+'Size=11'+LineEnding+
    '[FormatterAStyle]'+LineEnding+'AStyleDir=/Applications/Penguin cpp.app/Contents/MacOS/'+LineEnding+'AStyleFile=astyle'+LineEnding+
@@ -212,8 +218,10 @@ begin
   S.LoadFromFile(Root+'/Manual/examples/header-project/calculator.h'); S.SaveToFile(Work+'calculator.h');
   S.LoadFromFile(Root+'/Manual/examples/header-project/Tutorial.dev'); S.SaveToFile(Work+'Tutorial.dev');
  finally S.Free end;
- devData.INIFileName:=Work+'config.ini'; devData.ReadSelf; CreateOptions;
- RequireDerivedFormResource:=True; Application.Scaled:=True; Application.Initialize; NSApp.setActivationPolicy(NSApplicationActivationPolicyRegular); InstallMacViewCompatibility; ApplyApplicationPalette(False); Application.Title:='Penguin cpp'; Application.ShowMainForm:=False;
+ devData.INIFileName:=Work+'config.ini'; devData.ReadSelf;
+ devData.InterfaceFontSize:=StrToIntDef(GetEnvironmentVariable('PENGUIN_MANUAL_FONT_SIZE'),10);
+ CreateOptions;
+ RequireDerivedFormResource:=True; Application.Scaled:=True; Application.Initialize; NSApp.setActivationPolicy(NSApplicationActivationPolicyRegular); InstallMacViewCompatibility; ApplyApplicationPalette(Dark); SetDarkAppearance(Dark); Application.Title:='Penguin cpp'; Application.ShowMainForm:=False;
  Application.CreateForm(TMainForm,MainForm);
  Runner:=TCapture.Create; Application.QueueAsyncCall(Runner.Run,0); Application.Run;
  Runner.Free; Catalog.Free; if CaptureFailed then Halt(1);

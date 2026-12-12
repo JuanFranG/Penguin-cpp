@@ -52,7 +52,7 @@ type
 
 implementation
 
-uses
+uses DialogLayout,
   main, Editor, devCFG, MultiLangSupport, SynEditCompat;
 
 {$R *.lfm}
@@ -144,6 +144,7 @@ begin
   Label3.Caption := Lang[ID_ADDTODO_USER] + ':';
   btnOk.Caption := Lang[ID_BTN_OK];
   btnCancel.Caption := Lang[ID_BTN_CANCEL];
+  ScaleDialogForFont(Self);
 end;
 
 end.

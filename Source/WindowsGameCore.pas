@@ -44,6 +44,18 @@ var Seen: TStringList;
   function Scan(const Name: String; Depth: Integer): Boolean;
   var F: TFileStream; Text, Header, Delimiter, FullName, Candidate: String;
     I, J, K, Finish, Dir: Integer; StartOfLine: Boolean; Quote: Char;
+    // A preprocessing comment is whitespace, including between # and include.
+    procedure SkipDirectiveSpace(var Position: Integer);
+    begin
+      while Position <= Length(Text) do begin
+        if Text[Position] in [' ',#9] then Inc(Position)
+        else if Copy(Text,Position,2) = '/*' then begin
+          Inc(Position,2);
+          while (Position <= Length(Text)) and (Copy(Text,Position,2) <> '*/') do Inc(Position);
+          Inc(Position,2);
+        end else Break;
+      end;
+    end;
   begin
     Result := False; FullName := ExpandFileName(Name);
     if (Depth > 64) or (Seen.IndexOf(FullName) >= 0) or not FileExists(FullName) then Exit;
@@ -74,9 +86,9 @@ var Seen: TStringList;
         Inc(I,2); Continue;
       end;
       if StartOfLine and (Text[I] = '#') then begin
-        J := I + 1; while (J <= Length(Text)) and (Text[J] in [' ',#9]) do Inc(J);
+        J := I + 1; SkipDirectiveSpace(J);
         if Copy(Text,J,7) = 'include' then begin
-          Inc(J,7); while (J <= Length(Text)) and (Text[J] in [' ',#9]) do Inc(J);
+          Inc(J,7); SkipDirectiveSpace(J);
           if (J <= Length(Text)) and (Text[J] in ['<','"']) then begin
             Quote := Text[J]; Inc(J); K := J;
             while (J <= Length(Text)) and not (Text[J] in ['>', '"',#10,#13]) do Inc(J);

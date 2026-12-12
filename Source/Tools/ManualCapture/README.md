@@ -28,3 +28,6 @@ The first-use setup screenshots run a real Windows compiler/runtime smoke test a
 The expanded fixture comes from `Manual/examples/header-project/`. It compiles both source files, records a real LLDB breakpoint with watches, and captures the CPU registers/call stack. The helper uses the production Cocoa widgetset, not mocked window controls. Unexpected form or debugger failures return a nonzero exit code.
 
 For a targeted refresh, `PENGUIN_MANUAL_VIEWS=incremental-find,project-flags` limits which images are saved. `PENGUIN_MANUAL_SKIP_SETUP=1` skips the separate Windows-prefix smoke test; retain its existing provenance records when merging such a capture. Refresh all views for the default complete inventory.
+
+
+For development layout checks, PENGUIN_MANUAL_LANGUAGE selects a bundled language filename, PENGUIN_MANUAL_FONT_SIZE selects the interface size, and PENGUIN_MANUAL_DARK=1 selects the dark appearance in this disposable fixture. Defaults remain English, 10 points and light appearance. PENGUIN_MANUAL_VIEWS=new-project now captures that dialog and exits before the other views and debugger session. Use a separate output folder for each combination and inspect the native screenshot before recording visual coverage.

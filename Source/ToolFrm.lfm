@@ -29,7 +29,7 @@ object ToolForm: TToolForm
     TabOrder = 0
     object btnUp: TSpeedButton
       Tag = 1
-      Left = 245
+      Left = 231
       Top = 58
       Width = 26
       Height = 26
@@ -42,7 +42,7 @@ object ToolForm: TToolForm
     end
     object btnDown: TSpeedButton
       Tag = 2
-      Left = 245
+      Left = 231
       Top = 106
       Width = 26
       Height = 26
@@ -56,7 +56,7 @@ object ToolForm: TToolForm
     object ListBox: TListBox
       Left = 8
       Top = 2
-      Width = 232
+      Width = 214
       Height = 199
       Anchors = [akLeft, akTop, akRight, akBottom]
       ItemHeight = 15

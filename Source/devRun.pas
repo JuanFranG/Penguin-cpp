@@ -40,8 +40,11 @@ type
     Command: String;
     Directory: String;
     Output: String;
+    PlainOutput, UseUserLocale: Boolean;
+    MaxOutputBytes: SizeInt;
     CommandArgs: TStringList;
     RunResult: TProcessResult;
+    property Terminated;
     destructor Destroy; override;
     property OnLineOutput: TLineOutputEvent read FLineOutput write FLineOutput;
     property OnCheckAbort: TCheckAbortFunc read FCheckAbort write FCheckAbort;
@@ -68,7 +71,10 @@ procedure TDevRun.Execute;
 begin
   // The compiler, make and the linker speak English: their messages are parsed
   try
-    Output := devPlatform.RunAndGetOutput(Command, Directory, LineOutput, FCheckAbort, True, True, @RunResult, CommandArgs);
+    if Assigned(fLineOutput) then
+      Output := devPlatform.RunAndGetOutput(Command, Directory, LineOutput, FCheckAbort, not PlainOutput, not UseUserLocale, @RunResult, CommandArgs, MaxOutputBytes)
+    else
+      Output := devPlatform.RunAndGetOutput(Command, Directory, nil, FCheckAbort, not PlainOutput, not UseUserLocale, @RunResult, CommandArgs, MaxOutputBytes);
   except
     on E: Exception do begin
       RunResult.ExitCode := -1; RunResult.ErrorText := E.Message;

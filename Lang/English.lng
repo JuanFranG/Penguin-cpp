@@ -1292,7 +1292,7 @@ Ver=1
 79001=Format Current File
 79002=Formatting Options...
 79003=Formatting Options
-79004=Cannot find the astyle program. Install it with: sudo apt install astyle
+79004=Cannot find the astyle program.
 79005=Options
 79006=Bracket style:
 79007=Indent style:
@@ -1385,3 +1385,10 @@ Ver=1
 80026=About Penguin cpp
 
 80238=Line numbers use the editor font; zoom updates both together.
+
+80300=Waiting for the external tool. You can cancel this operation.
+80301=The external tool exceeded its time limit.
+
+80302=The tool exited with code %d.
+
+80303=The tool output exceeded the size limit.

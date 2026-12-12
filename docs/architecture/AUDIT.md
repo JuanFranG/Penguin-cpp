@@ -62,3 +62,52 @@ La revisión de preferencias y transacciones ejecutó sus suites existentes. LLD
 El selector de iconos se comprobó con un archivo válido y otro dañado y se inspeccionaron capturas reales en Cocoa y Qt5. Los formularios pasaron 9.394 comprobaciones estructurales en cada backend. El PDF de prueba tiene tres páginas A4 y fecha de creación explícita. Los validadores de la web y del manual pasan. La cobertura visual completa continúa abierta.
 
 Se consultaron las firmas del PKG público 0.5.7 y de su app extraída. La app pasa codesign y el paquete carece de firma de instalador. Gatekeeper rechaza el paquete con «no usable signature». La actualización QoL 0.5.8 se prepara en el código y requiere construir y verificar sus propios paquetes antes de publicar.
+
+
+## Primer avance local hacia 0.6.0
+
+La ejecución de herramientas del perfilador y CUPS tiene ahora un diálogo cancelable sobre el trabajador existente TDevRun. El resultado distingue cancelación, error del proceso, plazo y truncado de salida. Las pruebas de integración comprueban la respuesta del diálogo y un recuento real de siete llamadas desde la ventana del perfilador. Las pruebas de adaptador cubren fin inesperado y reinicio en GDB y LLDB; la sesión real LLDB pasa localmente.
+
+La matriz inicial contiene cuarenta combinaciones por backend para Acerca de, Nuevo proyecto, opciones del editor, entorno e iconos. Sus comprobaciones de geometría señalan que los controles caben, sin acreditar por sí solas legibilidad ni cobertura de todas las pestañas. La matriz detectó y motivó la corrección de las filas de Nuevo proyecto y de los créditos grandes en Qt5. La captura nativa final de Cocoa falló y sigue pendiente. El alcance restante se registra en PENDIENTES.md.
+
+La pasada final local terminó con 282 comprobaciones de integración en Cocoa y 282 en Qt5, con Windows omitido en ambas. El perfilador real contó siete llamadas en ambos backends. Se verificaron las ocho variantes de Nuevo proyecto y Acerca de; la corrección de Acerca de conserva un único OnShow, que redistribuye el contenido antes de centrar sus enlaces. Las 9.402 comprobaciones estructurales de cada backend, Cocoa y Qt5, terminaron sin problemas.
+
+
+## Cierre del primer bloque local de 0.6.0
+
+El 2026-12-07 se terminó la revisión local de los recorridos críticos de proyectos y procesos. Las suites completas del IDE terminaron con código 0 y 281 comprobaciones en Cocoa y otras 281 en Linux/Qt5. Son 24 regresiones adicionales respecto de la pasada sin matriz de 257 comprobaciones. No se activó la matriz visual ni el toolchain Windows en estas ejecuciones. Linux corre en un contenedor amd64 sobre Apple Silicon.
+
+| Recorrido revisado | Resultado y evidencia |
+|---|---|
+| Crear desde plantilla C/C++ | `NewUnit` resuelve nombres relativos respecto al proyecto. `AssignTemplate` conserva esa ruta en la unidad y el editor. Las pruebas crean y guardan `src/main.c` y `src/main.cpp` desde otra carpeta de trabajo y contrastan el contenido guardado. |
+| Fallo al cargar una plantilla | Una fuente de plantilla sin permiso de lectura hace fallar la asignación. El proyecto conserva la propiedad de su editor hasta ser liberado; la prueba comprueba que el número de editores se restaura. Se eliminó la liberación interna que dejaba una referencia colgante y ocultaba el fallo. |
+| Apertura, guardado y Guardar como | Se mantienen las pruebas de resolución de miembros, archivo ausente, solo lectura, cancelación, guardado vacío, nombre de destino y fallo de escritura. Guardar un miembro cerrado que falta ahora informa del error y conserva el proyecto pendiente; no crea un archivo vacío. Restaurar el archivo permite guardar de nuevo. Las unidades realmente nuevas siguen guardándose. |
+| Retirar y renombrar miembros o carpetas | Cancelar la retirada de una carpeta anidada propaga el fallo hasta sus antecesores y conserva la rama y las ediciones canceladas. El éxito se devuelve correctamente y no borra fuentes del disco. Los miembros retirados antes de una cancelación posterior no se restauran automáticamente; las carpetas restantes se vuelven a registrar. Se mantienen las pruebas de renombrado fallido, sustitución y pertenencia de pestañas. |
+| Compilar, reconstruir, limpiar y F11 | Se mantienen los casos de ejecutable ausente, salida no nula, diagnóstico sin salto final, compilación detenida, recursos no soportados, Makefile personalizado y limpieza selectiva. F11 fallido no ejecuta el binario anterior; F9 posterior no hereda Ejecutar. |
+| Cerrar durante F11 | El IDE borra la acción posterior y espera a que termine la cancelación antes de liberar el proyecto. La regresión arranca una compilación lenta, cierra el proyecto en menos de tres segundos y comprueba que la acción Abortar queda deshabilitada y el ejecutor no arranca. Cerrar sin proyecto es inocuo. |
+| Impresión y descubrimiento de impresoras | Las pruebas atraviesan `PrintPDF`/`GetPrinters` y el diálogo real con un ejecutable CUPS simulado. Cubren Cancelar ante SIGTERM ignorado, omitir la segunda consulta tras cancelar, salida truncada con código 0, error silencioso y reintento. `RunPrintTool` conserva el fallo por truncado en vez de convertirlo en éxito a partir del código 0. |
+
+Se consultó CUPS real con acceso al sistema. Se envió un PDF de prueba con `lp -H hold`, se comprobó `job-hold-until-specified` en la cola local y se canceló exclusivamente ese trabajo. La consulta posterior confirmó que ya no estaba activo. La prueba no imprimió hojas y no modificó otros trabajos ni la configuración de la impresora.
+
+El usuario informó de que la impresora estaba apagada y aceptó cerrar la comprobación del flujo. La salida física en papel queda expresamente **no verificada**, sin bloquear ese cierre acordado. El botón Cancelar del IDE detiene un envío CUPS en curso; no es una interfaz de administración de trabajos ya aceptados. Esos trabajos se cancelan desde la cola del sistema. No se publicaron ni instalaron estos cambios como nueva release.
+
+## Cierre local de los bloques 2 y 3 de 0.6.0
+
+El 2026-12-09 quedaron cerrados los tres primeros bloques locales para los recorridos y perfiles descritos. La versión pública sigue siendo 0.5.8; estos resultados corresponden a la copia de trabajo, sin publicación ni ejecución nueva de GitHub Actions.
+
+| Comprobación | Resultado final |
+|---|---|
+| Integración del IDE | 365 comprobaciones correctas en Cocoa y 365 en Qt5. Incluyen proyectos, guardado, cancelación, opciones, búsqueda, sustitución y recuperación del depurador. La integración del compilador Windows se omitió por no configurar su toolchain de prueba. |
+| Depuración nativa | LLDB/DAP real en macOS y GDB completo en Linux ARM64 nativo, con pausa, avance, variables, registros, salida y reinicio según cada suite. Ambas terminan sin bloques de memoria sin liberar. La integración del controlador mata dos veces su adaptador y comprueba flecha, CPU, variables, identificadores de puntos de parada y todas las acciones enlazadas. |
+| Formularios | 9.417 comprobaciones estructurales correctas por backend, 86 clases de componentes y 36 recursos de formularios. |
+| Matriz de interfaz | 33 clases de ventanas con pestañas y categorías, 32 idiomas, temas claro y oscuro, y fuentes de 10 y 14 puntos. Se ejecutó la matriz completa y se repitieron las ventanas corregidas; el resultado consolidado contiene 11.904 vistas Cocoa y 12.032 Qt5, sin incidencias pendientes. Son vistas de prueba, no ese número de capturas inspeccionadas manualmente. |
+| Ventanas pequeñas | Matriz en un área de 1024 × 768. Una regresión adicional comprueba en 640 × 480 que el desplazamiento alcanza el botón de aceptación y que reabrir no acumula escalados. |
+| Inspección nativa | Capturas inglesas de las 33 ventanas por defecto, más detalle de las ventanas corregidas. Se contrastaron especialmente Nuevo proyecto, opciones, grupos de acceso, categorías, formateador y búsqueda. Búsqueda se inspeccionó en claro y oscuro y con ambas fuentes. |
+
+Las correcciones de interfaz incluyen distribución medida, un área desplazable real cuando falta espacio y selectores nativos en lugar de los contenedores heredados problemáticos. Cocoa conserva la distribución propia de los grupos de botones de acceso; el auditor incluye ahora sus controles internos. Las opciones de archivo distribuyen sus filas según la altura real y ajustan las casillas al abrir su pestaña. Búsqueda utiliza un selector de operación y un panel, de modo que las etiquetas se dibujan con contraste correcto.
+
+La regresión funcional de búsqueda recorre sus cuatro operaciones y la repetición en ambos sentidos. Encontró y corrigió el caso de Qt que mantenía seleccionado «Todo el ámbito»: ahora se selecciona explícitamente «Desde el cursor» antes de repetir. También se corrigió el catálogo ruso que asignaba el texto de ligaduras al ID de tamaño de fuente y se aclararon dos etiquetas castellanas largas o ambiguas.
+
+El auditor Cocoa libera sus objetos temporales nativos entre ventanas; recorrer miles de vistas dentro de un solo evento de Lazarus ya no los retiene hasta terminar la matriz. Los workflows incorporan una comprobación de geometría en ambos temas y fuentes, con área pequeña. Esos pasos se verificaron localmente; su ejecución remota requiere publicar los cambios.
+
+Los comandos, el inventario y los límites están en [GUI-AUDIT.md](GUI-AUDIT.md). Linux/Qt5 se ejecuta en un contenedor amd64 sobre Apple Silicon; la sesión GDB completa utiliza Linux ARM64 nativo. La revisión no certifica todos los monitores, DPI, tamaños arbitrarios de fuente ni la calidad lingüística de cada traducción. La aceptación del flujo de impresión sin salida en papel se conserva en el cierre del bloque 1. No se generaron paquetes de release con estas modificaciones.

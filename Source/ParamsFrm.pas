@@ -46,7 +46,7 @@ type
 
 implementation
 
-uses
+uses DialogLayout,
   MultiLangSupport, devCFG;
 
 {$R *.lfm}
@@ -62,6 +62,7 @@ begin
   grpHost.Caption := Lang[ID_PARAM_HOST];
   OkBtn.Caption := Lang[ID_BTN_OK];
   CancelBtn.Caption := Lang[ID_BTN_CANCEL];
+	ScaleDialogForFont(Self);
 end;
 
 procedure TParamsForm.LoadBtnClick(Sender: TObject);

@@ -219,7 +219,7 @@ type
 
 implementation
 
-uses
+uses DialogLayout,
   Types, ExtDlgs, MultiLangSupport, devCFG, Version, Utils, MacSupport, math, DateUtils, CodeInsList, DataFrm,
   IniFiles, Editor, main, ColorSchemes;
 
@@ -708,6 +708,7 @@ begin
   tbCompletionDelayChange(nil);
   MinutesDelayChange(nil);
   NameOptionsClick(nil);
+  ScaleDialogForFont(Self);
 end;
 
 procedure TEditorOptForm.btnOkClick(Sender: TObject);

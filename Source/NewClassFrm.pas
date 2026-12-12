@@ -68,7 +68,7 @@ type
 
 implementation
 
-uses
+uses DialogLayout,
   main, CppParser, MultiLangSupport, Version, Editor, devCFG;
 
 {$R *.lfm}
@@ -359,6 +359,7 @@ begin
   chkAddToProject.Caption := Lang[ID_NEWCLASS_ADDTOPROJ];
   btnCreate.Caption := Lang[ID_NEWVAR_BTN_CREATE];
   btnCancel.Caption := Lang[ID_NEWVAR_BTN_CANCEL];
+  ScaleDialogForFont(Self);
 end;
 
 end.

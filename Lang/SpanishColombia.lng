@@ -859,7 +859,7 @@ Ver=1
 59004=Opciones de perfiles
 59005=Función ocultada
 59006=Ocultar funciones no llamadas lo suficiente
-59007=Ocultar funciones enlazadas estáticamente en archivos locales
+59007=Ocultar funciones estáticas locales
 59008=Ocultar la función menos llamada
 59009=Tiempos
 59010=Aplicar
@@ -1197,7 +1197,7 @@ Ver=1
 79001=Formatear el archivo actual
 79002=Opciones de formato...
 79003=Opciones de formato
-79004=No se encuentra el programa astyle. Instálelo con: sudo apt install astyle
+79004=No se encuentra el programa astyle.
 79005=Opciones
 79006=Estilo de llaves:
 79007=Estilo de sangría:
@@ -1287,3 +1287,10 @@ Ver=1
 80022=Créditos
 80023=Documentación
 80026=Acerca de Penguin cpp
+
+80300=Esperando la herramienta externa. Puedes cancelar esta operación.
+80301=La herramienta externa superó el tiempo límite.
+
+80302=La herramienta terminó con el código %d.
+
+80303=La salida de la herramienta superó el tamaño límite.

@@ -296,10 +296,12 @@ procedure TDebugger.Stop;
 var
   I: integer;
 begin
+  Application.RemoveAsyncCalls(Self);
   if not fExecuting then
     Exit;
   fExecuting := False;
   fPaused := False;
+  fActiveFile := '';
 
   if fWatchVarList.Count = 0 then // nothing worth showing, restore view
     MainForm.LeftPageControl.ActivePageIndex := LeftPageIndexBackup;
@@ -313,6 +315,7 @@ begin
   fTerminal.Close;
   fWatchQueue.Clear;
   fWatchPending := '';
+  DeleteWatchVars(False);
   for I := 0 to fBreakPointList.Count - 1 do
     PBreakPoint(fBreakPointList[I])^.id := -1;
   if fPartialOutput <> '' then

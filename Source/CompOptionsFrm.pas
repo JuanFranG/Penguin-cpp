@@ -34,7 +34,8 @@ type
     tabDirectories: TTabSheet;
     tabCompiler: TTabSheet;
     tabCodeGen: TTabSheet;
-    DirTabs: TTabControl;
+    DirTabs: TComboBox;
+    DirectoryPanel: TPanel;
     btnUp: TSpeedButton;
     btnDown: TSpeedButton;
     lstDirs: TListBox;
@@ -60,6 +61,7 @@ type
     cbLinkerAdd: TCheckBox;
     Linker: TMemo;
     OptionsTip: TLabel;
+    OptionsLink: TLabel;
     btnBrowse: TSpeedButton;
     btnBrowse2: TSpeedButton;
     btnBrowse3: TSpeedButton;
@@ -116,7 +118,7 @@ type
 
 implementation
 
-uses
+uses DialogLayout,
   main, FileCtrl, Version, devCFG, Utils, MultiLangSupport, DataFrm, devPlatform, MacSupport;
 
 {$R *.lfm}
@@ -232,7 +234,7 @@ end;
 
 procedure TCompOptForm.DirTabsChange(Sender: TObject);
 begin
-  case DirTabs.TabIndex of
+  case DirTabs.ItemIndex of
     0: lstDirs.Items.Assign(fBinDirCopy);
     1: lstDirs.Items.Assign(fLibDirCopy);
     2: lstDirs.Items.Assign(fCDirCopy);
@@ -286,7 +288,7 @@ begin
   end; { case }
   edEntry.Clear;
 
-  case DirTabs.TabIndex of
+  case DirTabs.ItemIndex of
     0: fBinDirCopy.Assign(lstDirs.Items);
     1: fLibDirCopy.Assign(lstDirs.Items);
     2: fCDirCopy.Assign(lstDIrs.Items);
@@ -310,7 +312,7 @@ begin
     end;
   end;
 
-  case DirTabs.TabIndex of
+  case DirTabs.ItemIndex of
     0: fBinDirCopy.Assign(lstDirs.Items);
     1: fLibDirCopy.Assign(lstDirs.Items);
     2: fCDirCopy.Assign(lstDIrs.Items);
@@ -349,6 +351,14 @@ begin
     ExpandMacDialog(Self, 140, 125);
   end;
   InterfaceSave(Sender);
+  OptionsLink.Top := tabCodeGen.ClientHeight - OptionsLink.Height - 8;
+  OptionsTip.Top := OptionsLink.Top - OptionsTip.Height - 8;
+  CompOptionsFrame1.Height := OptionsTip.Top - CompOptionsFrame1.Top - 8;
+  LayoutDirectoryEditor(Self, DirectoryPanel, DirTabs, lstDirs, edEntry, btnBrowse,
+    btnUp, btnDown, [btnReplace, btnAdd, btnDelete, btnDelInval]);
+  lblProgramsText.AutoSize := False;
+  lblProgramsText.Width := tabPrograms.ClientWidth - 2 * lblProgramsText.Left;
+  lblProgramsText.Height := Max(1, lblgcc.Top - lblProgramsText.Top - 8);
 end;
 
 procedure TCompOptForm.FormCreate(Sender: TObject);
@@ -399,11 +409,12 @@ begin
   tabPrograms.Caption := Lang[ID_COPT_PROGRAMSTAB];
 
   // Directories, subtabs
-  DirTabs.Tabs.Clear;
-  DirTabs.Tabs.Add(Lang[ID_COPT_BIN]);
-  DirTabs.Tabs.Add(Lang[ID_COPT_LIB]);
-  DirTabs.Tabs.Add(Lang[ID_COPT_INCC]);
-  DirTabs.Tabs.Add(Lang[ID_COPT_INCCPP]);
+  DirTabs.Items.Clear;
+  DirTabs.Items.Add(Lang[ID_COPT_BIN]);
+  DirTabs.Items.Add(Lang[ID_COPT_LIB]);
+  DirTabs.Items.Add(Lang[ID_COPT_INCC]);
+  DirTabs.Items.Add(Lang[ID_COPT_INCCPP]);
+  DirTabs.ItemIndex := 0;
 
   // Buttons for all tabs
   btnReplace.Caption := Lang[ID_BTN_REPLACE];
@@ -431,6 +442,7 @@ begin
   btnAddFilledCompilerSet.Hint := Lang[ID_COPT_ADDFOLDERCOMPHINT];
   btnDelCompilerSet.Hint := Lang[ID_COPT_DELCOMPHINT];
   btnRenameCompilerSet.Hint := Lang[ID_COPT_RENAMECOMPHINT];
+  ScaleDialogForFont(Self);
 end;
 
 procedure TCompOptForm.btnBrws1Click(Sender: TObject);

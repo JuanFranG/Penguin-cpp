@@ -29,11 +29,20 @@ type
   // for rows with a pick list; Lazarus' TValueListEditor shows a combo box
   // editor for those rows by itself.
   TCompOptionsList = class(TValueListEditor)
+  protected
+    procedure SetEditText(ACol, ARow: Longint; const Value: String); override;
   end;
 
 procedure Register;
 
 implementation
+
+procedure TCompOptionsList.SetEditText(ACol, ARow: Longint; const Value: String);
+begin
+  // LCL can finish the old cell editor after a category replaced its rows.
+  if (ARow < FixedRows) or (ARow - FixedRows >= Strings.Count) then Exit;
+  inherited SetEditText(ACol, ARow, Value);
+end;
 
 procedure Register;
 begin

@@ -58,7 +58,7 @@ type
 
 implementation
 
-uses
+uses DialogLayout,
   Editor, main, MultiLangSupport, devCFG;
 
 {$R *.lfm}
@@ -78,6 +78,8 @@ var
   sl: TStringList;
 begin
   LoadText;
+  cmbClass.Left := lblImplementIn.Left + lblImplementIn.Width + 12;
+  cmbClass.Width := ClientWidth - cmbClass.Left - 12;
 
   sl := TStringList.Create;
   try
@@ -227,6 +229,7 @@ begin
   chkToDo.Caption := Lang[ID_ADDTODO_MENUITEM];
   btnCreate.Caption := Lang[ID_NEWVAR_BTN_CREATE];
   btnCancel.Caption := Lang[ID_NEWVAR_BTN_CANCEL];
+  ScaleDialogForFont(Self);
 end;
 
 procedure TNewFunctionForm.chkStaticClick(Sender: TObject);

@@ -202,7 +202,7 @@ object NewTemplateForm: TNewTemplateForm
       end
       object cbInclude: TCheckBox
         Left = 16
-        Top = 192
+        Top = 180
         Width = 329
         Height = 17
         Caption = 'Use project'#39's Include directories'
@@ -210,7 +210,7 @@ object NewTemplateForm: TNewTemplateForm
       end
       object cbLibrary: TCheckBox
         Left = 16
-        Top = 208
+        Top = 204
         Width = 329
         Height = 17
         Caption = 'Use project'#39's Library directories'
@@ -218,7 +218,7 @@ object NewTemplateForm: TNewTemplateForm
       end
       object cbResource: TCheckBox
         Left = 16
-        Top = 224
+        Top = 228
         Width = 329
         Height = 17
         Caption = 'Use project'#39's Resource directories'

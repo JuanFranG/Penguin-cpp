@@ -1,8 +1,8 @@
 program integrationtest;
 {$mode delphi}
-uses cthreads, SafetyInterfaces, Forms, Classes, SysUtils, BaseUnix, Dialogs,
- InterfaceBase, LCLType, Controls, main, Editor, Project, devCFG, FileTransactions,
- MultiLangSupport, Version, Compiler, devExec, ProjectOptionsFrm, ProjectTypes, WindowsGameFrm, Types, WindowsGameCore, devPlatform, Process, LCLIntf, FileUtil, WindowsSetupFrm, ExtCtrls, StdCtrls, IniFiles, AboutFrm, UpdateCheckFrm, Graphics, Math, SynGutterLineNumber, SynEditCompat, DataFrm, EditorOptFrm, NewProjectFrm, NewTemplateFrm, IncrementalFrm, ClangFormatterOptionsFrm, RemoveUnitFrm, IconFrm;
+uses cthreads, SafetyInterfaces, GuiAudit, DialogLayout, FindFrm, Debugger, CPUFrm, CodeCompletion, Forms, Classes, SysUtils, BaseUnix, Dialogs, ComCtrls, ActnList,
+ InterfaceBase, LCLType, Controls, main, Editor, Project, Templates, devCFG, FileTransactions,
+ MultiLangSupport, Version, Compiler, devExec, ProjectOptionsFrm, ProjectTypes, WindowsGameFrm, Types, WindowsGameCore, devPlatform, Process, LCLIntf, FileUtil, WindowsSetupFrm, ExtCtrls, StdCtrls, IniFiles, AboutFrm, UpdateCheckFrm, Graphics, Math, SynGutterLineNumber, SynEditCompat, DataFrm, EditorOptFrm, NewProjectFrm, NewTemplateFrm, IncrementalFrm, ClangFormatterOptionsFrm, RemoveUnitFrm, IconFrm, PdfPrint, ToolRunner, EnviroFrm, PenguinTheme, MacSupport, ProfileAnalysisFrm;
 {$R ../../penguin-cpp.res}
 type TProbeCompiler=class(TCompiler)
  procedure BeginCommand(const Command:String);
@@ -19,6 +19,7 @@ TCallbacks=class
  UpdateLinksValid:Boolean;
  Successes,Ends,SetupTicks,LayoutStage:Integer; SetupFailureShown,LayoutValid:Boolean;
  procedure InspectUpdateDialog(Sender:TObject);
+ procedure CancelTool(Sender:TObject);
  procedure InspectCompatibilityDialog(Sender:TObject);
  procedure CancelSetupOnError(Sender:TObject);
  destructor Destroy; override;
@@ -45,13 +46,53 @@ begin
  end;
  Result:=True;
 end;
+{$IFDEF DARWIN}
+function objc_getClass(Name:PChar):Pointer; cdecl; external name 'objc_getClass';
+function sel_registerName(Name:PChar):Pointer; cdecl; external name 'sel_registerName';
+procedure objc_msgSend; cdecl; external name 'objc_msgSend';
+type TNativeIsKind = function(Obj,Selector,Arg:Pointer):Boolean; cdecl;
+ TNativeMessage = function(Obj,Selector:Pointer):Pointer; cdecl;
+ TNativeIntegerMessage = function(Obj,Selector:Pointer):PtrInt; cdecl;
+{$ENDIF}
 procedure SaveFormImage(Form:TCustomForm; const Name:String);
 var Image:TBitmap; PNG:TPortableNetworkGraphic; Folder:String;
+{$IFDEF DARWIN} Window:Pointer; Output:String; Number:PtrInt; WasVisible:Boolean; {$ENDIF}
 begin
  Folder:=GetEnvironmentVariable('PENGUIN_GUI_SCREENSHOTS'); if Folder='' then Exit;
- ForceDirectories(Folder); Image:=Form.GetFormImage; PNG:=TPortableNetworkGraphic.Create;
+ ForceDirectories(Folder);
+{$IFDEF DARWIN}
+ if GetEnvironmentVariable('PENGUIN_NATIVE_CAPTURE')='1' then begin
+  WasVisible:=Form.Visible;
+  if not WasVisible then Form.Show;
+  Form.BringToFront; Application.ProcessMessages; Application.ProcessMessages;
+  Window:=Pointer(Form.Handle);
+  if not TNativeIsKind(@objc_msgSend)(Window,sel_registerName('isKindOfClass:'),objc_getClass('NSWindow')) then
+   Window:=TNativeMessage(@objc_msgSend)(Window,sel_registerName('window'));
+  Number:=TNativeIntegerMessage(@objc_msgSend)(Window,sel_registerName('windowNumber'));
+  try
+   if not RunCommand('/usr/sbin/screencapture',['-x','-o','-l',IntToStr(Number),
+     IncludeTrailingPathDelimiter(Folder)+Name+'.png'],Output) then
+     raise Exception.Create('Native screenshot failed for '+Name+': '+Output);
+  finally if not WasVisible then Form.Hide end;
+  Exit;
+ end;
+{$ENDIF}
+ Image:=Form.GetFormImage; PNG:=TPortableNetworkGraphic.Create;
  try PNG.Assign(Image); PNG.SaveToFile(IncludeTrailingPathDelimiter(Folder)+Name+'.png');
  finally PNG.Free; Image.Free end;
+end;
+procedure TCallbacks.CancelTool(Sender:TObject);
+var Form:TCustomForm; Button:TComponent;
+begin
+ Inc(SetupTicks);
+ Form:=Screen.ActiveCustomForm;
+ if not Assigned(Form) or (Form.ClassName<>'TToolDialog') then Exit;
+ Button:=Form.FindComponent('CancelTool');
+ if Button is TButton then begin
+  SaveFormImage(Form,'cancel-external-tool');
+  TButton(Button).Click;
+  TTimer(Sender).Enabled:=False;
+ end;
 end;
 procedure TCallbacks.InspectUpdateDialog(Sender:TObject);
 var F:TCustomForm; Repo,Notes,Retry:TComponent;
@@ -127,7 +168,7 @@ procedure TCallbacks.Finish; begin Inc(Ends) end;
 procedure TCallbacks.Log(const Text:String); begin LogText:=LogText+Text+LineEnding; WriteLn(Text) end;
 procedure TCallbacks.Diagnostic(const Line,Col,Name,Message:String); begin WriteLn(Name,':',Line,':',Message) end;
 var C:TProbeCompiler; Hooks:TCallbacks;
-Dir,SourceRoot:String; E:TEditor; P:TProject; OptionsDialog:TProjectOptionsFrm; OriginalCompile:Boolean; Values:TCompilerOptionsValues;
+Dir,SourceRoot:String; E:TEditor; P:TProject; OptionsDialog:TProjectOptionsFrm; OriginalCompile:Boolean; Section:Integer; Values:TCompilerOptionsValues;
 procedure Check(Value:Boolean; const Name:String);
 begin if not Value then raise Exception.Create(Name); WriteLn('[OK] ',Name) end;
 procedure AllLanguagesTest;
@@ -155,6 +196,12 @@ begin
      Inc(Checked);
     end;
    Check(Checked>1000,'complete language and fallback coverage: '+Files[I]);
+   Check((Pos('Dev-Cpp',Lang[ID_FORMATTER_ASTYLE_NOTVALID])=0) and
+     (Pos('sudo apt',Lang[ID_FORMATTER_ASTYLE_NOTVALID])=0),
+     'formatter diagnostic has no obsolete platform installation path: '+Files[I]);
+   if SameText(Files[I],'Russian.lng') then
+    Check((Lang[ID_EOPT_SIZE]='Размер:') and (Lang[ID_EOPT_SIZE]<>Lang[ID_EOPT_LIGATURE]),
+      'Russian font size and font ligatures use distinct correct translation IDs');
   end;
  finally
   devData.Language:='English.lng'; Lang.Open(devData.Language);
@@ -256,6 +303,12 @@ begin
    'new project shows named templates in a native list with columns');
   Check(Assigned(NewProject.ProjView.Selected) and NewProject.btnOK.Enabled and Assigned(NewProject.GetTemplate),
    'selected project template can be used immediately');
+  Check(NewProject.CategorySelector.Items.Count>=2,'project categories are visible in the native selector');
+  NewProject.CategorySelector.ItemIndex:=1;
+  NewProject.CategoryChange(nil);
+  Check(Assigned(NewProject.GetTemplate) and
+    SameText(NewProject.GetTemplate.Category,NewProject.CategorySelector.Text),
+    'changing category updates the selected project template');
  finally NewProject.Free; devDirs.Templates:=OldTemplates end;
  Edit:=MainForm.EditorList.NewEditor(Dir+'search-sample.cpp',False,False);
  Edit.Text.Text:='int search_token = 1;';
@@ -484,6 +537,9 @@ begin
   PChar(Resources+'Compat/windows/tools/bin/make'));
  Check(CopyFile(Repo+'/Compat/windows/console-startup.c',Resources+'Compat/windows/console-startup.c'),'copy console support fixture');
  Check(CopyFile(Repo+'/Compat/windows/self-test.cpp',Resources+'Compat/windows/self-test.cpp'),'copy setup self-test fixture');
+ ForceDirectories(Resources+'Compat/common/include/bits');
+ Check(CopyFile(Repo+'/Compat/common/include/bits/stdc++.h',Resources+'Compat/common/include/bits/stdc++.h'),
+   'copy shared C++ header into the selected environment');
  DiscoverWindowsGameConfig(Resources,Config); Config.Mode:=cmWindows; Config.Enabled:=True;
  Config.Toolchain:=ExpandFileName(GetEnvironmentVariable('PENGUIN_TEST_WINDOWS_TOOLCHAIN'));
  Config.Runner:=ExpandFileName(GetEnvironmentVariable('PENGUIN_TEST_WINDOWS_RUNNER'));
@@ -544,8 +600,52 @@ begin
    ProjectCopy.Options.WindowsGame.ConsoleProfile:=wcProgram; Config.ConsoleProfile:=wcProgram;
    Check(C.Compile,'project program-controlled build starts'); WaitCompile;
    Check(C.Succeeded,'program-controlled project relinks without startup support'); RunProbe(ProjectCopy.Executable,'0');
+   Text.Text := '#include <windows.h>'+LineEnding+'#include <conio.h>'+LineEnding+
+     '#include <bits/stdc++.h>'+LineEnding+'#include <math.h>'+LineEnding+'#include <stdlib.h>'+LineEnding+
+     'int main(int n,char**v){if(n<2||!GetCurrentProcessId()||fabs(sqrt(81.)-9.)>1e-6)return 1;'+
+     'std::vector<int>a{1,2,3};if(std::accumulate(a.begin(),a.end(),0)!=6)return 2;'+
+     'void*p=malloc(8);if(!p)return 3;free(p);(void)_kbhit();'+
+     'HANDLE e=CreateEventA(0,TRUE,FALSE,0);if(!e)return 4;SetEvent(e);'+
+     'if(WaitForSingleObject(e,1000)!=WAIT_OBJECT_0)return 5;CloseHandle(e);'+
+     'FILE*f=fopen(v[1],"wb");if(!f)return 6;fputs("WINDOWS_HEADERS_OK",f);fclose(f);return 0;}';
+   ForceDirectories(Dir+'Windows headers');
+   AtomicWriteFile(Dir+'Windows headers/platform-api.h','#/**/include /* Windows API */ <windows.h>');
+   Text.Text:=StringReplace(Text.Text,'#include <windows.h>','#include <platform-api.h>',[]);
+   Text.SaveToFile(Probe);
+   ProjectCopy.Options.Includes.Add('Windows headers');
+   ProjectCopy.Options.WindowsGame.Mode:=cmAutomatic;
+   ProjectCopy.ResolveCompatibility;
+   Check(ProjectCopy.Options.WindowsGame.Enabled,'Automatic project detects Windows in a custom include directory');
+   Check(C.RebuildAll,'combined Windows and standard header project rebuild starts'); WaitCompile;
+   Check(C.Succeeded,'Windows project finds bits in its selected resource directory');
+   RunProbe(ProjectCopy.Executable,'0');
+   Check(Trim(ReadText(Marker))='WINDOWS_HEADERS_OK',
+     'Windows API, conio, bits, math and stdlib execute correctly together');
    C.Clean; WaitCompile;
    Check(not FileExists(ProjectCopy.Executable+'.penguin-console.win.o'),'Clean removes console support from an earlier profile');
+  finally C.Free end;
+  // A standalone source follows local headers without project include settings.
+  Text.Text:=StringReplace(Text.Text,'#include <platform-api.h>','#include "platform-api.h"',[]);
+  Text.SaveToFile(Probe);
+  AtomicWriteFile(Dir+'platform-api.h','#/**/include /* Windows API */ <windows.h>');
+  Config.Mode:=cmAutomatic; Config.ConsoleProfile:=wcProgram;
+  C:=TProbeCompiler.Create;
+  try
+   C.CompilerSet:=Native; C.StandaloneConfig:=Config; C.Target:=ctFile; C.SourceFile:=Probe;
+   C.OnCompSuccess:=Hooks.Success; C.OnCompEnd:=Hooks.Finish; C.OnLogEntry:=Hooks.Log; C.OnOutput:=Hooks.Diagnostic;
+   Check(C.SelectCompatibility and C.WindowsActive,'Automatic standalone follows a local Windows header');
+   Check(C.Compile,'Automatic standalone Windows compilation starts'); WaitCompile;
+   Check(C.Succeeded,'standalone finds shared bits in the selected environment');
+   RunProbe(ChangeFileExt(Probe,'.exe'),'0');
+   Check(Trim(ReadText(Marker))='WINDOWS_HEADERS_OK','Automatic standalone executes Windows and standard APIs');
+   // Each IDE build action supplies its selected base compiler profile again.
+   C.CompilerSet:=Native;
+   Config.Mode:=cmNative; C.StandaloneConfig:=Config;
+   Check(C.SelectCompatibility and not C.WindowsActive,'explicit Native overrides Windows header detection');
+   AtomicWriteFile(Probe,'#include <bits/stdc++.h>'+LineEnding+'#include <math.h>'+LineEnding+
+     '#include <stdlib.h>'+LineEnding+'int main(){return 0;}');
+   Config.Mode:=cmAutomatic; C.StandaloneConfig:=Config;
+   Check(C.SelectCompatibility and not C.WindowsActive,'portable standard headers keep Automatic standalone native');
   finally C.Free end;
  finally
   MainForm.Project:=nil; ProjectCopy.Free; Commands.Free; Text.Free; Hooks.Free;
@@ -794,9 +894,389 @@ begin
   Project.CloseUnit(Project.Units.IndexOf(FirstTab));
 end;
 
+procedure NativeProfilerTest;
+var
+  Source, ProgramPath, Output:String;
+  Edit:TEditor;
+  Profile:TProfileAnalysisForm;
+  I:Integer;
+  Found:Boolean;
+begin
+  Source:=Dir+'profile-main.cpp'; ProgramPath:=ChangeFileExt(Source, EXE_EXT);
+  AtomicWriteFile(Source,'__attribute__((noinline)) int counted(int x){return x+1;}'+LineEnding+
+    'int main(){volatile int n=0;for(int i=0;i<7;i++)n=counted(n);return 0;}');
+{$IFDEF DARWIN}
+  Check(RunCommand('/usr/bin/xcrun',['clang++','-O0','-fprofile-instr-generate',Source,'-o',ProgramPath],Output),
+    'LLVM compiles the profiler fixture');
+{$ELSE}
+  Check(RunCommand('/usr/bin/g++',['-O0','-pg',Source,'-o',ProgramPath],Output),
+    'GCC compiles the profiler fixture');
+{$ENDIF}
+  Check(RunCommandInDir(Dir,ProgramPath,[],Output),'profiler fixture runs and writes its profile');
+  Edit:=MainForm.EditorList.NewEditor(Source,False,False);
+  Profile:=TProfileAnalysisForm.Create(MainForm);
+  try
+    Profile.Show; Application.ProcessMessages;
+    Found:=False;
+    for I:=0 to Profile.lvFlat.Items.Count-1 do
+      if Pos('counted',Profile.lvFlat.Items[I].Caption)>0 then
+        Found:=Trim(Profile.lvFlat.Items[I].SubItems[3])='7';
+    Check(Found,'profiler window shows seven real calls after the external tool completes');
+  finally Profile.Free; MainForm.EditorList.ForceCloseEditor(Edit) end;
+end;
+
+procedure InterfaceMatrix;
+const Languages:array[0..1] of String=('English.lng','Spanish.lng');
+ FormClasses:array[0..4] of TFormClass=(TAboutForm,TNewProjectForm,TEditorOptForm,TEnviroForm,TIconForm);
+var L,Theme,Size,I,OldSize:Integer; Form:TForm; Rows:TStringList; Folder,Name,OldTemplates,OldIcons:String;
+begin
+ if GetEnvironmentVariable('PENGUIN_GUI_MATRIX')<>'1' then Exit;
+ Folder:=GetEnvironmentVariable('PENGUIN_GUI_SCREENSHOTS');
+ OldSize:=devData.InterfaceFontSize; Rows:=TStringList.Create;
+ OldTemplates:=devDirs.Templates; OldIcons:=devDirs.Icons;
+ devDirs.Templates:=SourceRoot+'/Templates/'; devDirs.Icons:=SourceRoot+'/Icons/';
+ try
+  Rows.Add('form'+#9+'language'+#9+'theme'+#9+'font_points'+#9+'width'+#9+'height'+#9+'root_controls_fit'+#9+'visual_review');
+  for L:=0 to 1 do
+   for Theme:=0 to 1 do
+    for Size:=0 to 1 do begin
+     Lang.Open(Languages[L]);
+     devData.InterfaceFontSize:=10+4*Size;
+     ApplyApplicationPalette(Theme=1); SetDarkAppearance(Theme=1);
+     for I:=0 to High(FormClasses) do begin
+      Form:=FormClasses[I].Create(MainForm);
+      try
+       Form.Show; Application.ProcessMessages;
+       Name:='matrix-'+Form.ClassName+'-'+IntToStr(L)+'-'+IntToStr(Theme)+'-'+IntToStr(Size);
+       if Form is TAboutForm then
+        Check(ControlsFit(Form), 'About controls fit with large fonts and translated captions');
+       if Form is TNewProjectForm then begin
+        Check(ControlsFit(Form), 'New Project rows fit at '+Languages[L]+' font '+IntToStr(devData.InterfaceFontSize));
+        Check(TNewProjectForm(Form).lblPrjName.Top+TNewProjectForm(Form).lblPrjName.Height<
+          TNewProjectForm(Form).edProjectName.Top, 'project name label is separate from its input');
+       end;
+       SaveFormImage(Form,Name);
+       Rows.Add(Form.ClassName+#9+Languages[L]+#9+IntToStr(Theme)+#9+
+         IntToStr(devData.InterfaceFontSize)+#9+IntToStr(Form.Width)+#9+IntToStr(Form.Height)+#9+
+         BoolToStr(ControlsFit(Form),True)+#9+'pending');
+      finally Form.Free end;
+     end;
+    end;
+  if Folder<>'' then Rows.SaveToFile(IncludeTrailingPathDelimiter(Folder)+'interface-matrix.tsv');
+  Check(Rows.Count=41,'interface matrix records five dialogs across two languages, themes and font sizes');
+ finally
+  devData.InterfaceFontSize:=OldSize; Lang.Open('English.lng');
+  devDirs.Templates:=OldTemplates; devDirs.Icons:=OldIcons;
+  ApplyApplicationPalette(False); SetDarkAppearance(False); Rows.Free;
+ end;
+end;
+
+procedure DialogViewportTest;
+var Form:TEditorOptForm; OldSize,WidthBefore,HeightBefore:Integer; Button:TControl; VisiblePoint:TPoint; Viewport:TScrollBox;
+begin
+ OldSize:=devData.InterfaceFontSize; devData.InterfaceFontSize:=14;
+ Form:=TEditorOptForm.Create(MainForm);
+ try
+  Form.Show; Application.ProcessMessages;
+  WidthBefore:=Form.Width; HeightBefore:=Form.Height; Form.Hide; Form.Show; Application.ProcessMessages;
+  Check((Form.Width=WidthBefore) and (Form.Height=HeightBefore),'reopening a dialog does not accumulate font scaling');
+  FitDialogToWorkArea(Form,Rect(0,0,640,480)); Application.ProcessMessages;
+  Check((Form.Width<=640) and (Form.Height<=480),'large-font dialog stays inside a small work area');
+  Viewport:=TScrollBox(Form.FindComponent('PenguinDialogViewport'));
+  Check(Assigned(Viewport) and (Viewport.VertScrollBar.Range>Viewport.ClientHeight),
+    'small work area retains a scrollable full dialog');
+  Viewport.VertScrollBar.Position:=Viewport.VertScrollBar.Range;
+  Viewport.HorzScrollBar.Position:=Viewport.HorzScrollBar.Range;
+  Application.ProcessMessages; Button:=Form.btnOk;
+  Viewport.ScrollInView(Button); Application.ProcessMessages;
+  VisiblePoint:=Button.ClientToParent(Point(0,0),Form);
+  WriteLn('Viewport position ',VisiblePoint.X,',',VisiblePoint.Y,' logical ',Button.Left,',',Button.Top,
+    ' scroll ',Viewport.HorzScrollBar.Position,',',Viewport.VertScrollBar.Position);
+  SaveFormImage(Form,'small-dialog-scrolled');
+  Check((VisiblePoint.Y>=0) and (VisiblePoint.Y+Button.Height<=Form.ClientHeight) and
+    (VisiblePoint.X>=0) and (VisiblePoint.X+Button.Width<=Form.ClientWidth),
+    'scrolling reaches the confirmation button instead of clipping it');
+  Viewport.VertScrollBar.Position:=0; Viewport.HorzScrollBar.Position:=0;
+ finally Form.Free; devData.InterfaceFontSize:=OldSize end;
+end;
+
+procedure DebuggerDisconnectTest;
+var Adapter,Source,OldDebugger,PidText:String; Edit:TEditor; Cpu:TCPUForm;
+ UntilTime:QWord; Attempt,I,CheckedActions:Integer; First,Second:TCodeCompletion; Popup:TForm;
+ Handler,CPUHandler:TNotifyEvent; Action:TAction;
+begin
+ First:=TCodeCompletion.Create(nil); Second:=TCodeCompletion.Create(nil);
+ try
+  Check((First.Components[0]<>Second.Components[0]),'completion instances own separate popup windows');
+  Second.Free; Second:=nil;
+  Popup:=TForm(First.Components[0]); Popup.Show; Application.ProcessMessages; Popup.Hide;
+  Check(not First.Visible,'closing another completion instance preserves the surviving popup');
+  Popup.Show; Application.ProcessMessages; First.Free; First:=nil;
+  Check(True,'visible completion popup can be destroyed safely');
+ finally Second.Free; First.Free end;
+ Source:=Dir+'debug-ui.cpp'; Adapter:=Dir+'debug-ui-adapter';
+ AtomicWriteFile(Source,'int main(){return 0;}');
+ AtomicWriteFile(Adapter,'#!/usr/bin/env python3'+LineEnding+
+  'import os,re,sys'+LineEnding+
+  'open('+QuotedStr(Dir+'debug-ui.pid')+',"w").write(str(os.getpid()))'+LineEnding+
+  'for line in sys.stdin:'+LineEnding+
+  ' m=re.match(r"(\d+)(.*)",line.strip())'+LineEnding+
+  ' if not m: continue'+LineEnding+
+  ' token,cmd=m.groups()'+LineEnding+
+  ' if cmd.startswith("-gdb-exit"): break'+LineEnding+
+  ' answer="done"'+LineEnding+
+  ' if cmd.startswith("-break-insert"): answer+=",bkpt={number=\"1\"}"'+LineEnding+
+  ' if cmd.startswith("-data-evaluate-expression"): answer+=",value=\"7\""'+LineEnding+
+  ' print(token+"^"+answer,flush=True)'+LineEnding+
+  ' if cmd.startswith("-target-attach"):'+LineEnding+
+  '  print('+QuotedStr('*stopped,reason="breakpoint-hit",frame={addr="0x1",func="main",file="debug-ui.cpp",fullname="'+Source+'",line="1"}')+',flush=True)'+LineEnding);
+ fpChmod(Adapter,&755); Edit:=MainForm.EditorList.NewEditor(Source,False,False);
+ OldDebugger:=devCompilerSets.CompilationSet.gdbName;
+ try
+  devCompilerSets.CompilationSet.gdbName:=Adapter;
+  MainForm.Debugger.AddBreakPoint(1,Edit); MainForm.Debugger.AddWatchVar('value');
+  for Attempt:=1 to 2 do begin
+   Check(MainForm.Debugger.Attach(Source,123),'IDE starts the controllable debugger adapter');
+   UntilTime:=GetTickCount64+5000;
+   repeat Application.ProcessMessages; Sleep(10) until MainForm.Debugger.Paused or (GetTickCount64>UntilTime);
+   Handler:=MainForm.actUpdateDebuggerRunning; CPUHandler:=MainForm.actUpdateDebuggerRunningCPU;
+   UntilTime:=GetTickCount64+2000;
+   while not PWatchVar(MainForm.Debugger.WatchVarList[0])^.Available and (GetTickCount64<UntilTime) do Application.ProcessMessages;
+   Check(PWatchVar(MainForm.Debugger.WatchVarList[0])^.Available,'paused debugger shows the evaluated watch');
+   MainForm.actUpdateDebuggerRunning(MainForm.actNextLine);
+   Check(MainForm.Debugger.Paused and MainForm.actNextLine.Enabled,'paused debugger enables stepping controls');
+   Cpu:=TCPUForm.Create(MainForm); CPUForm:=Cpu; Cpu.Show; Application.ProcessMessages;
+   SaveFormImage(MainForm,'debugger-before-disconnect');
+   PidText:=Trim(ReadText(Dir+'debug-ui.pid'));
+   fpKill(StrToInt(PidText),SIGKILL);
+   UntilTime:=GetTickCount64+5000;
+   repeat Application.ProcessMessages; Sleep(10) until not MainForm.Debugger.Executing or (GetTickCount64>UntilTime);
+   MainForm.actUpdateDebuggerRunning(MainForm.actNextLine);
+   Check(not MainForm.Debugger.Executing and not MainForm.Debugger.Paused and
+     not MainForm.actNextLine.Enabled,'adapter death disables stepping and clears paused state');
+   Check((MainForm.Debugger.BreakPointFile='') and
+     (PBreakPoint(MainForm.Debugger.BreakPointList[0])^.id=-1),
+     'adapter death clears the active location and session breakpoint ids');
+   Check(not Assigned(CPUForm),'adapter death closes the CPU window');
+   Check(not PWatchVar(MainForm.Debugger.WatchVarList[0])^.Available and
+    (Pos(Lang[ID_DEBUG_RUNTOEVALUATE],PWatchVar(MainForm.Debugger.WatchVarList[0])^.Node.Text)>0),
+    'adapter death removes stale watch values');
+   CheckedActions:=0;
+   for I:=0 to MainForm.ComponentCount-1 do if MainForm.Components[I] is TAction then begin
+    Action:=TAction(MainForm.Components[I]);
+    if (TMethod(Action.OnUpdate).Code=TMethod(Handler).Code) or
+      (TMethod(Action.OnUpdate).Code=TMethod(CPUHandler).Code) then begin
+     Action.OnUpdate(Action); Inc(CheckedActions);
+     Check(not Action.Enabled,'disconnected debug action disabled: '+Action.Name);
+    end;
+   end;
+   Check(CheckedActions>=5,'all actions bound to debugger state were checked');
+   SaveFormImage(MainForm,'debugger-after-disconnect');
+  end;
+ finally
+  MainForm.Debugger.Stop; MainForm.Debugger.DeleteWatchVars(True);
+  MainForm.Debugger.DeleteBreakPointsOf(Edit);
+  devCompilerSets.CompilationSet.gdbName:=OldDebugger;
+  MainForm.EditorList.ForceCloseEditor(Edit);
+ end;
+end;
+
+procedure SearchDialogTest;
+var Form,Previous:TFindForm; Edit:TEditor; Position:Integer;
+begin
+ Edit:=MainForm.EditorList.NewEditor(Dir+'search-dialog.cpp',False,False);
+ Edit.Text.Text:='alpha beta alpha'; MainForm.Show;
+ Previous:=FindForm; Form:=TFindForm.Create(MainForm); FindForm:=Form;
+ try
+  Form.Show; Form.cboFindText.Text:='alpha'; Form.cboReplaceText.Text:='omega';
+  Form.cbPrompt.Checked:=False; Form.cbWholeWord.Checked:=True;
+  Form.rbEntireScope.Checked:=True; Form.rbGlobal.Checked:=True;
+  Form.rbForward.Checked:=True; Form.rbCurFile.Checked:=True;
+  Form.FindMode.ItemIndex:=0; Form.FindModeChange(nil);
+  Check(not Form.lblReplace.Visible,'find operation hides replacement input');
+  Form.btnExecuteClick(nil);
+  Check(Edit.Text.SelText='alpha','find operation selects matching text');
+  Position:=Edit.Text.CaretX;
+  MainForm.actSearchAgainExecute(nil);
+  Check((Edit.Text.SelText='alpha') and (Edit.Text.CaretX>Position),
+    'repeat search uses the current find operation');
+  MainForm.actRevSearchAgainExecute(nil);
+  Check((Edit.Text.SelText='alpha') and (Edit.Text.CaretX<=Position),
+    'reverse repeat search uses the current find operation');
+  Form.FindMode.ItemIndex:=1; Form.FindModeChange(nil); Form.btnExecuteClick(nil);
+  Check(MainForm.FindOutput.Items.Count=2,'find in current file lists every match');
+  Edit.Text.CaretXY:=Point(1,1); Form.rbEntireScope.Checked:=True;
+  Form.rbForward.Checked:=True; Form.FindMode.ItemIndex:=2; Form.FindModeChange(nil);
+  Form.btnExecuteClick(nil);
+  Check(Form.lblReplace.Visible and (Trim(Edit.Text.Text)='omega beta alpha'),
+    'replace operation changes one match and exposes replacement input');
+  Form.FindMode.ItemIndex:=3; Form.FindModeChange(nil); Form.btnExecuteClick(nil);
+  Check(Trim(Edit.Text.Text)='omega beta omega','replace in current file changes all remaining matches');
+ finally
+  FindForm:=Previous; Form.Free; MainForm.EditorList.ForceCloseEditor(Edit);
+  MainForm.FindOutput.Clear;
+ end;
+end;
+
+procedure TemplateRecoveryTests;
+var Template:TTemplate; Proj:TProject; OldDir,Root,FileName,OldSaveName:String;
+ I,EditorsBefore:Integer; OldSaveAccepted:Boolean;
+begin
+ OldDir:=GetCurrentDir; OldSaveName:=SaveName; OldSaveAccepted:=SaveAccepted;
+ Root:=Dir+'template-project/'; ForceDirectories(Root+'src'); ForceDirectories(Dir+'template-caller');
+ AtomicWriteFile(Dir+'template-body.txt','int template_value = 7;');
+ AtomicWriteFile(Dir+'recovery.template','[Template]'+LineEnding+'Ver=2'+LineEnding+
+   'Name=Recovery'+LineEnding+'[Project]'+LineEnding+'UnitCount=1'+LineEnding+
+   '[Unit0]'+LineEnding+'CppName=src/main.cpp'+LineEnding+'CName=src/main.c'+LineEnding+
+   'Cpp=template-body.txt'+LineEnding+'C=template-body.txt');
+ Template:=TTemplate.Create;
+ try
+  Template.ReadTemplateFile(Dir+'recovery.template');
+  SetCurrentDir(Dir+'template-caller');
+  for I:=0 to 1 do begin
+   Template.Options.UseGPP:=I=1;
+   Proj:=TProject.Create(Root+'template.dev','Template'); MainForm.Project:=Proj;
+   try
+    Check(Proj.AssignTemplate(Proj.FileName,Template),'template creates a C/C++ project from another working directory');
+    if I=1 then FileName:=Root+'src/main.cpp' else FileName:=Root+'src/main.c';
+    Check((Proj.Units[0].FileName=FileName) and (Proj.Units[0].Editor.FileName=FileName),
+      'template source and editor retain their absolute project path');
+    SaveName:=FileName; SaveAccepted:=True;
+    Check(Proj.SaveAll and (Trim(ReadText(FileName))='int template_value = 7;') and
+      not FileExists(GetCurrentDir+'/src/'+ExtractFileName(FileName)),
+      'saving a template writes its source inside the project');
+   finally MainForm.Project:=nil; Proj.Free end;
+  end;
+  fpChmod(Dir+'template-body.txt',0); EditorsBefore:=MainForm.EditorList.PageCount;
+  Proj:=TProject.Create(Root+'failed.dev','Failed'); MainForm.Project:=Proj;
+  try
+   Check(not Proj.AssignTemplate(Proj.FileName,Template),'unreadable template source reports failure');
+  finally MainForm.Project:=nil; Proj.Free end;
+  Check(MainForm.EditorList.PageCount=EditorsBefore,'failed template releases its editors exactly once');
+ finally
+  fpChmod(Dir+'template-body.txt',&644); Template.Free; SetCurrentDir(OldDir);
+  SaveName:=OldSaveName; SaveAccepted:=OldSaveAccepted;
+ end;
+end;
+
+procedure ProjectRecoveryTests;
+var Proj:TProject; ParentFolder:TTreeNode; Edit:TEditor; Member:TProjUnit;
+  Path,OldCompiler:String; Started:QWord;
+begin
+ Proj:=TProject.Create(Dir+'recovery.dev','Recovery'); MainForm.Project:=Proj;
+ try
+  Proj.AddFolder('Group/Nested'); ParentFolder:=MainForm.ProjectView.Selected.Parent;
+  Path:=Dir+'recovery.cpp'; AtomicWriteFile(Path,'int recovery;');
+  Member:=Proj.AddUnit(Path,MainForm.ProjectView.Selected,False);
+  Edit:=Proj.OpenUnit(0); Edit.Text.Text:='unsaved recovery'; Edit.Text.Modified:=True;
+  SetReply(mrCancel);
+  Check(not Proj.RemoveFolder(ParentFolder),'cancel propagates out of nested folder removal');
+  Check((Proj.Units.Count=1) and (Member.Node.Parent.Parent=ParentFolder) and
+    (Member.Editor=Edit) and Edit.Text.Modified,'cancel retains ancestor folders, member and edits');
+  SetReply(mrNo);
+  Check(Proj.RemoveFolder(ParentFolder),'confirmed nested folder removal reports success');
+  Check((Proj.Units.Count=0) and FileExists(Path),'removing project folder preserves source files on disk');
+  Path:=Dir+'missing-recovery.cpp'; Proj.AddUnit(Path,Proj.Node,False);
+  Check(not Proj.SaveAll,'missing closed source prevents project save');
+  Check(not FileExists(Path) and not FileExists(Proj.FileName) and Proj.Modified,
+    'missing source is not silently recreated or committed');
+  AtomicWriteFile(Path,'int restored;');
+  Check(Proj.SaveAll,'restoring the missing source allows saving the same project');
+  Proj.NewUnit(False,Proj.Node,Dir+'new-recovery.cpp');
+  Check(Proj.SaveUnits and FileExists(Dir+'new-recovery.cpp'),'genuinely new units can still be saved');
+  Edit:=Proj.OpenUnit(0);
+  OldCompiler:=devCompilerSets.CompilationSet.gppName;
+  try
+   AtomicWriteFile(Dir+'slow-compiler','#!/bin/sh'+LineEnding+'sleep 30'+LineEnding);
+   fpChmod(Dir+'slow-compiler',&755);
+   devCompilerSets.CompilationSet.gppName:=Dir+'slow-compiler';
+   MainForm.actCompRunExecute(nil);
+   MainForm.actCompileUpdate(MainForm.actCompile);
+   Check(not MainForm.actCompile.Enabled,'F11 starts the slow project build');
+   Started:=GetTickCount64; Proj.Modified:=False;
+   MainForm.actCloseProjectExecute(nil);
+   if MainForm.Project=nil then Proj:=nil;
+   MainForm.actCompileUpdate(MainForm.actCompile);
+   MainForm.actAbortCompilationUpdate(MainForm.actAbortCompilation);
+   Check((MainForm.Project=nil) and not MainForm.actAbortCompilation.Enabled and not devExecutor.Running and
+     (GetTickCount64-Started<3000),'closing a project cancels F11 before releasing it and does not run');
+   Proj:=nil;
+   MainForm.actCloseProjectExecute(nil);
+   Check(MainForm.Project=nil,'closing an already closed project is harmless');
+  finally devCompilerSets.CompilationSet.gppName:=OldCompiler end;
+ finally
+  if Assigned(Proj) then begin MainForm.Project:=nil; Proj.Free end;
+ end;
+end;
+
+var PrintProbeScript:String; PrintProbeCalls:Integer;
+function PrintProbeRunner(const Exe:String; const Params:array of String;
+ out Output:String; CLocale:Boolean):Integer;
+begin
+ Inc(PrintProbeCalls);
+ Result:=RunPrintTool(PrintProbeScript,Params,Output,CLocale);
+end;
+procedure PrintCancellationTests;
+var Timer:TTimer; Hook:TCallbacks; Error,DefaultPrinter:String; Printers:TStringList;
+  Started:QWord;
+begin
+ Timer:=TTimer.Create(nil); Hook:=TCallbacks.Create; Printers:=TStringList.Create;
+ try
+  PrintProbeScript:=Dir+'print-probe';
+  AtomicWriteFile(PrintProbeScript,'#!/bin/sh'+LineEnding+'trap "" TERM'+LineEnding+'sleep 30');
+  fpChmod(PrintProbeScript,&755);
+  Timer.Interval:=50; Timer.OnTimer:=Hook.CancelTool; Timer.Enabled:=True;
+  Started:=GetTickCount64;
+  Check(not PrintPDF('test.pdf','test-printer','Test',1,Error,@PrintProbeRunner) and
+    (Error='') and (GetTickCount64-Started<3000),'Cancel stops a stubborn print submission without an error dialog');
+  PrintProbeCalls:=0; Printers.Add('stale'); Timer.Enabled:=True;
+  GetPrinters(Printers,DefaultPrinter,@PrintProbeRunner);
+  Check((PrintProbeCalls=1) and (Printers.Count=0) and (DefaultPrinter=''),
+    'cancelling printer discovery skips the second command and stale destinations');
+  AtomicWriteFile(PrintProbeScript,'#!/bin/sh'+LineEnding+'head -c 1100000 /dev/zero');
+  Check(not PrintPDF('test.pdf','test-printer','Test',1,Error,@PrintProbeRunner) and
+    (Error<>''),'truncated successful CUPS output is not reported as a sent print job');
+  AtomicWriteFile(PrintProbeScript,'#!/bin/sh'+LineEnding+'exit 7');
+  Check(not PrintPDF('test.pdf','test-printer','Test',1,Error,@PrintProbeRunner) and
+    (Error<>''),'silent print failure is visible');
+  AtomicWriteFile(PrintProbeScript,'#!/bin/sh'+LineEnding+'printf "request id is test-printer-1"');
+  Check(PrintPDF('test.pdf','test-printer','Test',1,Error,@PrintProbeRunner),
+    'printing can be retried after cancellation and failure');
+ finally Timer.Free; Hook.Free; Printers.Free end;
+end;
+
+procedure ExternalToolTests;
+var Outcome:TProcessResult; Output:String; Timer:TTimer; Hook:TCallbacks; Started:QWord;
+begin
+ Check(RunToolWithProgress('/bin/sh -c '+QuotedStr('printf tail'),'','Tool',Output,Outcome) and
+   (Output='tail'), 'external tool returns complete output without an appended status');
+ Check(not RunToolWithProgress('/bin/sh -c '+QuotedStr('exit 7'),'','Tool',Output,Outcome) and
+   (Outcome.ExitCode=7) and (Output<>''), 'silent external tool failure remains visible');
+ Check(not RunToolWithProgress('/bin/sh -c '+QuotedStr('head -c 1100000 /dev/zero'),'','Tool',Output,Outcome) and
+   Outcome.OutputTruncated and (Length(Output)<1000), 'oversized tool output fails visibly instead of showing partial results');
+ Started:=GetTickCount64;
+ Check(not RunToolWithProgress('/bin/sh -c '+QuotedStr('sleep 30'),'','Tool',Output,Outcome,100) and
+   Outcome.Cancelled and (Output<>'') and (GetTickCount64-Started<3000),
+   'external tool deadline stops the process and reports the timeout');
+ Timer:=TTimer.Create(nil); Hook:=TCallbacks.Create;
+ try
+  Timer.Interval:=50; Timer.OnTimer:=Hook.CancelTool; Timer.Enabled:=True;
+  Started:=GetTickCount64;
+  Check(not RunToolWithProgress('/bin/sh -c '+QuotedStr('sleep 30'),'','Tool',Output,Outcome) and
+    Outcome.Cancelled and (Output='') and (Hook.SetupTicks>0) and
+    (GetTickCount64-Started<3000), 'external tool remains responsive and Cancel stops it');
+ finally Timer.Free; Hook.Free end;
+end;
+
 procedure TRunner.Run(Data:PtrInt);
 begin
  try
+  if GetEnvironmentVariable('PENGUIN_GUI_AUDIT')='1' then begin
+   RunGuiAudit(SourceRoot,Dir); Application.Terminate; Exit;
+  end;
+  if GetEnvironmentVariable('PENGUIN_GUI_MATRIX_ONLY')='1' then begin
+   MainForm.Show; InterfaceMatrix; Application.Terminate; Exit;
+  end;
   C:=TProbeCompiler.Create; Hooks:=TCallbacks.Create;
   try
    C.OnCompSuccess:=Hooks.Success; C.OnCompEnd:=Hooks.Finish;
@@ -846,6 +1326,36 @@ begin
   OptionsDialog:=TProjectOptionsFrm.Create(MainForm);
   try
    OptionsDialog.SetInterface(P);
+   OptionsDialog.Show; OptionsDialog.PageControl.ActivePageIndex:=1;
+   Application.ProcessMessages;
+   {$IFDEF DARWIN}
+   OptionsDialog.Canvas.Font.Assign(OptionsDialog.chkCompile.Font);
+   Check(OptionsDialog.chkCompile.Width>=OptionsDialog.Canvas.TextWidth(
+     StringReplace(OptionsDialog.chkCompile.Caption,'&','',[rfReplaceAll]))+32,
+     'opening the files page leaves room for the full Cocoa compilation caption');
+   {$ELSE}
+   Check(OptionsDialog.chkCompile.Width>=OptionsDialog.chkCompileCpp.Width,
+     'a spinner on the previous row does not truncate the compilation checkbox');
+   {$ENDIF}
+   OptionsDialog.PageControl.ActivePage:=OptionsDialog.tabFilesDir;
+   Application.ProcessMessages;
+   Check((OptionsDialog.SubTabs.ItemIndex=0) and (OptionsDialog.SubTabs.Text<>''),
+     'project directory category is selected on opening');
+   OptionsDialog.lstDirList.Items.Add('edited-library');
+   OptionsDialog.SubTabs.ItemIndex:=1; OptionsDialog.SubTabsChange(nil);
+   Check(OptionsDialog.fProjectCopy.Options.Libs.IndexOf('edited-library')>=0,
+     'changing directory category preserves its pending list');
+   OptionsDialog.SubTabs.ItemIndex:=0; OptionsDialog.SubTabsChange(nil);
+   Check(OptionsDialog.lstDirList.Items.IndexOf('edited-library')>=0,
+     'returning to a directory category restores its edited list');
+   for Section:=0 to OptionsDialog.CompOptionsFrame1.tabs.Items.Count-1 do begin
+    OptionsDialog.CompOptionsFrame1.vle.Row:=OptionsDialog.CompOptionsFrame1.vle.RowCount-1;
+    OptionsDialog.CompOptionsFrame1.vle.EditorMode:=True;
+    OptionsDialog.CompOptionsFrame1.tabs.ItemIndex:=Section;
+    OptionsDialog.CompOptionsFrame1.tabsChange(nil); Application.ProcessMessages;
+   end;
+   Check(OptionsDialog.CompOptionsFrame1.vle.Strings.Count>0,
+     'compiler flag sections can change while the old row editor is active');
    OptionsDialog.fProjectCopy.Units[0].Compile:=not OriginalCompile;
    OptionsDialog.fProjectCopy.Units[0].BuildCmd:='temporary build command';
    OptionsDialog.fProjectCopy.Options.Libs.Add('temporary-directory');
@@ -896,6 +1406,12 @@ begin
   SetReply(mrNo); MainForm.actCloseProjectExecute(nil);
   Check(MainForm.Project=nil,'discard project closes without committing dirty project metadata');
   Check(not FileExists(Dir+'project.dev'),'discard does not autosave project in destructor');
+  DialogViewportTest;
+  DebuggerDisconnectTest;
+  SearchDialogTest;
+  TemplateRecoveryTests;
+  ProjectRecoveryTests;
+  PrintCancellationTests;
   LegacyResourceTests;
   LegacyResourceMigrationTest;
   AtomicWriteFile(Dir+'attempt.cpp','int main() { return 0; }');
@@ -924,6 +1440,9 @@ begin
   finally C.Free end;
 
   WelcomeLayoutTest;
+  InterfaceMatrix;
+  ExternalToolTests;
+  NativeProfilerTest;
   IconLibraryTest;
   DialogRegressionTest;
   ReleaseLinksTest;
@@ -955,6 +1474,7 @@ begin
  devData.First:=False;
  devData.ShowTipsOnStart:=False;
  Application.Initialize;
+ InstallMacViewCompatibility;
  Application.ShowMainForm:=False;
  Application.CreateForm(TMainForm,MainForm);
  MainForm.OnShow:=nil;

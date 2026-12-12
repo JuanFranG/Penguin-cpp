@@ -38,7 +38,7 @@ type
 
 implementation
 
-uses
+uses DialogLayout,
   MultiLangSupport, devCFG, main;
 
 {$R *.lfm}
@@ -56,6 +56,7 @@ begin
 
   Caption := Lang[ID_RU];
   DelBtn.Caption := Lang[ID_ITEM_DELETE];
+  ScaleDialogForFont(Self);
 end;
 
 procedure TRemoveUnitForm.FormClose(Sender: TObject; var Action: TCloseAction);

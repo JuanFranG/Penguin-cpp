@@ -43,9 +43,6 @@ type
     procedure CreateParams(var Params: TCreateParams); override;
   end;
 
-var
-  CodeComplForm: TCodeComplForm;
-
 implementation
 
 {$R *.lfm}

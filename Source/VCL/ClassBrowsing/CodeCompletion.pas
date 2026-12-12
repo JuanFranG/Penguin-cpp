@@ -29,6 +29,7 @@ type
   TCodeCompletion = class(TComponent)
   private
     fParser: TCppParser;
+    fPopup: TForm;
     fFullCompletionStatementList: TList;
     fCompletionStatementList: TList;
     fMinWidth: integer;
@@ -108,8 +109,8 @@ begin
   fCompletionStatementList := TList.Create;
   fFullCompletionStatementList := TList.Create;
 
-  CodeComplForm := TCodeComplForm.Create(Self);
-  CodeComplForm.OnResize := OnFormResize;
+  fPopup := TCodeComplForm.Create(Self);
+  fPopup.OnResize := OnFormResize;
 
   fWidth := 320;
   fHeight := 240;
@@ -125,7 +126,9 @@ end;
 
 destructor TCodeCompletion.Destroy;
 begin
-  FreeAndNil(CodeComplForm);
+  fPopup.OnDeactivate := nil;
+  fPopup.OnResize := nil;
+  FreeAndNil(fPopup);
   FreeAndNil(fCompletionStatementList);
   FreeAndNil(fFullCompletionStatementList);
   FreeAndNil(fIncludedFiles);
@@ -300,14 +303,14 @@ end;
 procedure TCodeCompletion.Hide;
 begin
   OnKeyPress := nil;
-  CodeComplForm.Hide;
+  fPopup.Hide;
 
   // Clear data, do not free pointed memory: data is owned by CppParser
   fCompletionStatementList.Clear;
   fFullCompletionStatementList.Clear;
-  CodeComplForm.lbCompletion.Items.BeginUpdate;
-  CodeComplForm.lbCompletion.Items.Clear;
-  CodeComplForm.lbCompletion.Items.EndUpdate;
+  TCodeComplForm(fPopup).lbCompletion.Items.BeginUpdate;
+  TCodeComplForm(fPopup).lbCompletion.Items.Clear;
+  TCodeComplForm(fPopup).lbCompletion.Items.EndUpdate;
   fIncludedFiles.Clear; // is recreated anyway on reshow, so save some memory when hiding
 end;
 
@@ -320,7 +323,7 @@ begin
     Screen.Cursor := crHourglass;
 
     // only perform full new search if just invoked
-    if not CodeComplForm.Showing then begin
+    if not fPopup.Showing then begin
       fParser.GetFileIncludes(Filename, fIncludedFiles);
       GetCompletionFor(Phrase);
     end;
@@ -334,25 +337,25 @@ begin
     FilterList(Copy(Phrase, I, MaxInt));
 
     if fCompletionStatementList.Count > 0 then begin
-      CodeComplForm.lbCompletion.Items.BeginUpdate;
+      TCodeComplForm(fPopup).lbCompletion.Items.BeginUpdate;
       try
-        CodeComplForm.lbCompletion.Items.Clear;
+        TCodeComplForm(fPopup).lbCompletion.Items.Clear;
 
         // Only slow one hundred statements...
         for I := 0 to min(fShowCount, fCompletionStatementList.Count - 1) do
-          CodeComplForm.lbCompletion.Items.AddObject('', fCompletionStatementList[I]);
+          TCodeComplForm(fPopup).lbCompletion.Items.AddObject('', fCompletionStatementList[I]);
       finally
-        CodeComplForm.lbCompletion.Items.EndUpdate;
+        TCodeComplForm(fPopup).lbCompletion.Items.EndUpdate;
       end;
 
-      CodeComplForm.Show;
-      CodeComplForm.lbCompletion.SetFocus;
-      if CodeComplForm.lbCompletion.Items.Count > 0 then
-        CodeComplForm.lbCompletion.ItemIndex := 0;
+      fPopup.Show;
+      TCodeComplForm(fPopup).lbCompletion.SetFocus;
+      if TCodeComplForm(fPopup).lbCompletion.Items.Count > 0 then
+        TCodeComplForm(fPopup).lbCompletion.ItemIndex := 0;
 
       fHideDelay := 0;
     end else if fHideDelay = 0 then begin
-      CodeComplForm.lbCompletion.Items.Clear;
+      TCodeComplForm(fPopup).lbCompletion.Items.Clear;
       fHideDelay := 1;
     end else begin
       Hide;
@@ -365,9 +368,9 @@ end;
 function TCodeCompletion.SelectedStatement: PStatement;
 begin
   if fEnabled then begin
-    if (fCompletionStatementList.Count > CodeComplForm.lbCompletion.ItemIndex) and (CodeComplForm.lbCompletion.ItemIndex
+    if (fCompletionStatementList.Count > TCodeComplForm(fPopup).lbCompletion.ItemIndex) and (TCodeComplForm(fPopup).lbCompletion.ItemIndex
       <> -1) then
-      Result := PStatement(fCompletionStatementList[CodeComplForm.lbCompletion.ItemIndex])
+      Result := PStatement(fCompletionStatementList[TCodeComplForm(fPopup).lbCompletion.ItemIndex])
     else begin
       if fCompletionStatementList.Count > 0 then
         Result := PStatement(fCompletionStatementList[0])
@@ -382,20 +385,20 @@ procedure TCodeCompletion.SetPosition(Value: TPoint);
 begin
   fPos := Value;
   if fPos.X + fWidth > Screen.Width then
-    CodeComplForm.Left := fPos.X - fWidth
+    fPopup.Left := fPos.X - fWidth
   else
-    CodeComplForm.Left := fPos.X;
+    fPopup.Left := fPos.X;
   if fPos.Y + fHeight > Screen.Height then
-    CodeComplForm.Top := fPos.Y - fHeight - 16
+    fPopup.Top := fPos.Y - fHeight - 16
   else
-    CodeComplForm.Top := fPos.Y;
+    fPopup.Top := fPos.Y;
 end;
 
 procedure TCodeCompletion.OnFormResize(Sender: TObject);
 begin
   if Enabled then begin
-    fWidth := CodeComplForm.Width;
-    fHeight := CodeComplForm.Height;
+    fWidth := fPopup.Width;
+    fHeight := fPopup.Height;
     if Assigned(fOnResize) then
       fOnResize(Self);
   end;
@@ -415,7 +418,7 @@ end;
 
 function TCodeCompletion.IsVisible: boolean;
 begin
-  Result := fEnabled and CodeComplForm.Visible;
+  Result := fEnabled and fPopup.Visible;
 end;
 
 end.

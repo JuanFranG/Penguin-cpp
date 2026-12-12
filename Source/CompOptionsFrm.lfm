@@ -144,32 +144,33 @@ object CompOptForm: TCompOptForm
         HorzScrollBar.Visible = False
         VertScrollBar.Visible = False
         TabOrder = 0
-        inherited tabs: TTabControl
-          Width = 476
-          Height = 333
-          inherited vle: TCompOptionsList
-            Width = 468
-            Height = 323
-          end
-        end
       end
     end
     object tabDirectories: TTabSheet
       Caption = 'Directories'
-      object DirTabs: TTabControl
+      object DirectoryPanel: TPanel
         Left = 0
         Top = 0
-        Width = 476
-        Height = 375
+        Width = 526
+        Height = 312
         Align = alClient
+        BevelOuter = bvNone
         TabOrder = 0
-        Tabs.Strings = (
+        object DirTabs: TComboBox
+          Left = 8
+          Top = 8
+          Width = 500
+          Height = 28
+          Style = csDropDownList
+          TabOrder = 0
+          Items.Strings = (
           'Binaries'
           'Libraries'
           'C Includes'
           'C++ Includes')
-        TabIndex = 0
-        OnChange = DirTabsChange
+          ItemIndex = 0
+          OnChange = DirTabsChange
+        end
         object btnUp: TSpeedButton
           Left = 445
           Top = 140

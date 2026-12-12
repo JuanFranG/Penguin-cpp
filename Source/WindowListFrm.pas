@@ -47,7 +47,7 @@ type
 
 implementation
 
-uses
+uses DialogLayout,
   MultiLangSupport, devCFG;
 
 {$R *.lfm}
@@ -61,6 +61,7 @@ begin
   Caption := Lang[ID_WL];
   OkBtn.Caption := Lang[ID_BTN_OK];
   CancelBtn.Caption := Lang[ID_BTN_CANCEL];
+  ScaleDialogForFont(Self);
 end;
 
 procedure TWindowListForm.UnitListDblClick(Sender: TObject);

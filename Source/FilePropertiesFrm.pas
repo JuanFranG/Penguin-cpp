@@ -92,7 +92,7 @@ type
 
 implementation
 
-uses
+uses DialogLayout,
   SynEditHighlighter, main, MultiLangSupport, DataFrm, Project, Editor, devCFG, SynEditCompat;
 
 {$R *.lfm}
@@ -201,6 +201,7 @@ begin
   RightAlign(edFileSize);
   RightAlign(edIncludes);
   RightAlign(edTimestamp);
+  ScaleDialogForFont(Self);
 end;
 
 procedure TFilePropertiesForm.RightAlign(window: TEdit);

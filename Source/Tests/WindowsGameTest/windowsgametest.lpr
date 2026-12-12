@@ -54,6 +54,10 @@ begin
       Check(not FileNeedsWindows(Temp + 'cycle.h'), 'cyclic includes terminate');
       Text := '#include <conio.h>'; SaveToFile(Temp + 'conio.c');
       Check(FileNeedsWindows(Temp + 'conio.c'), 'conio selects Windows');
+      Text := '#/**/include /* platform API */ <windows.h>'; SaveToFile(Temp + 'conio.c');
+      Check(FileNeedsWindows(Temp + 'conio.c'), 'comments between include tokens still select Windows');
+      Text := '#include <bits/stdc++.h>'; SaveToFile(Temp + 'native.cpp');
+      Check(not FileNeedsWindows(Temp + 'native.cpp'), 'portable convenience header does not force Windows');
       DeleteFile(Temp + 'native.cpp'); DeleteFile(Temp + 'platform.h'); DeleteFile(Temp + 'windows.cpp');
       DeleteFile(Temp + 'cycle.h'); DeleteFile(Temp + 'conio.c');
     finally Free end;

@@ -74,7 +74,7 @@ type
 
 implementation
 
-uses
+uses DialogLayout,
   main, FileCtrl, Version, devCFG, Utils, MultiLangSupport, DataFrm, devPlatform;
 
 {$R *.lfm}
@@ -329,28 +329,64 @@ begin
 end;
 
 procedure TClangFormatterOptionsForm.FitLayout(Sender: TObject);
-var ColumnWidth,RightColumn:Integer;
+const Gap=8; Margin=16;
+var ColumnWidth,RightColumn,Row,TextHeight,Y,ButtonWidth,NeededWidth,I:Integer;
 begin
-  ColumnWidth := (grpOptions.ClientWidth - 48) div 2;
-  RightColumn := ColumnWidth + 32;
-  lblBasedOnStyle.SetBounds(16, 8, ColumnWidth, 20);
-  lblBracketAlignmentStyle.SetBounds(RightColumn, 8, ColumnWidth, 20);
-  coBasedOnStyle.SetBounds(16, 30, ColumnWidth, 26);
-  cmbBracketAlignmentStyle.SetBounds(RightColumn, 30, ColumnWidth, 26);
+  AutoScroll := False;
+  DisableAlign;
+  try
+  for I:=0 to ControlCount-1 do Controls[I].Anchors:=[akLeft,akTop];
+  Canvas.Font.Assign(Font);
+  TextHeight := Canvas.TextHeight('Ag') + 4;
+  Row := Max(28, TextHeight + 8);
+  ButtonWidth := Max(96, Max(Canvas.TextWidth(btnExecute.Caption),
+    Max(Canvas.TextWidth(btnOk.Caption), Max(Canvas.TextWidth(btnCancel.Caption),
+      Canvas.TextWidth(btnHelp.Caption)))) + 32);
+  NeededWidth := 2 * Max(Canvas.TextWidth(lblBracketAlignmentStyle.Caption),
+    Canvas.TextWidth(lblBasedOnStyle.Caption)) + 3 * Margin;
+  NeededWidth := Max(NeededWidth, 2 * Max(Canvas.TextWidth(chkIndentWidth.Caption),
+    Canvas.TextWidth(chkColumnLimit.Caption)) + 2 * 76 + 3 * Margin);
+  ClientWidth := Max(ClientWidth, Max(NeededWidth, 4 * ButtonWidth + 3 * Gap + 2 * Margin));
+  grpOptions.SetBounds(8, 8, ClientWidth - 16, grpOptions.Height);
+  grpOptions.HandleNeeded;
+  ColumnWidth := (grpOptions.ClientWidth - 3 * Margin) div 2;
+  RightColumn := ColumnWidth + 2 * Margin;
+  lblBasedOnStyle.SetBounds(Margin, Gap, ColumnWidth, TextHeight);
+  lblBracketAlignmentStyle.SetBounds(RightColumn, Gap, ColumnWidth, TextHeight);
+  Y := Gap + TextHeight + Gap;
+  coBasedOnStyle.SetBounds(Margin, Y, ColumnWidth, Row);
+  cmbBracketAlignmentStyle.SetBounds(RightColumn, Y, ColumnWidth, Row);
+  Inc(Y, Row + Gap);
   chkIndentWidth.AutoSize := False;
   chkTabWidth.AutoSize := False;
   chkColumnLimit.AutoSize := False;
   chkBracedListStyle.AutoSize := False;
-  chkIndentWidth.SetBounds(16, 68, ColumnWidth - 76, 24);
-  spIndentWidth.SetBounds(16 + ColumnWidth - 64, 64, 64, 28);
-  chkBracedListStyle.SetBounds(RightColumn, 68, ColumnWidth, 24);
-  chkTabWidth.SetBounds(16, 102, ColumnWidth - 76, 24);
-  spTabWidth.SetBounds(16 + ColumnWidth - 64, 98, 64, 28);
-  chkColumnLimit.SetBounds(RightColumn, 102, ColumnWidth - 76, 24);
-  spColumnLimit.SetBounds(RightColumn + ColumnWidth - 64, 98, 64, 28);
-  bvCustom.Top := 134;
-  lblCommand.Top := 142;
-  memFullCommand.SetBounds(16, 164, grpOptions.ClientWidth - 32, 70);
+  chkIndentWidth.SetBounds(Margin, Y, ColumnWidth - 76, Row);
+  spIndentWidth.SetBounds(Margin + ColumnWidth - 64, Y, 64, Row);
+  chkBracedListStyle.SetBounds(RightColumn, Y, ColumnWidth, Row);
+  Inc(Y, Row + Gap);
+  chkTabWidth.SetBounds(Margin, Y, ColumnWidth - 76, Row);
+  spTabWidth.SetBounds(Margin + ColumnWidth - 64, Y, 64, Row);
+  chkColumnLimit.SetBounds(RightColumn, Y, ColumnWidth - 76, Row);
+  spColumnLimit.SetBounds(RightColumn + ColumnWidth - 64, Y, 64, Row);
+  Inc(Y, Row + Gap);
+  bvCustom.Top := Y; Inc(Y, Gap);
+  lblCommand.SetBounds(Margin, Y, grpOptions.ClientWidth - 2 * Margin, TextHeight);
+  Inc(Y, TextHeight + Gap);
+  memFullCommand.SetBounds(Margin, Y, grpOptions.ClientWidth - 2 * Margin, 2 * Row);
+  grpOptions.Height := Y + memFullCommand.Height + Gap + (grpOptions.Height - grpOptions.ClientHeight);
+  lblPreview.Top := grpOptions.Top + grpOptions.Height + Gap;
+  synExample.SetBounds(8, lblPreview.Top + lblPreview.Height + Gap, ClientWidth - 16, 200);
+  Y := synExample.Top + synExample.Height + Gap;
+  btnExecute.SetBounds(Margin, Y, ButtonWidth, Row);
+  btnOk.SetBounds(btnExecute.Left + ButtonWidth + Gap, Y, ButtonWidth, Row);
+  btnCancel.SetBounds(btnOk.Left + ButtonWidth + Gap, Y, ButtonWidth, Row);
+  btnHelp.SetBounds(btnCancel.Left + ButtonWidth + Gap, Y, ButtonWidth, Row);
+  lblPoweredBy.AutoSize := False; lblPoweredBy.WordWrap := True;
+  lblPoweredBy.SetBounds(Margin, Y + Row + Gap, ClientWidth - 2 * Margin, 2 * TextHeight);
+  ClientHeight := lblPoweredBy.Top + lblPoweredBy.Height + Margin;
+  finally EnableAlign end;
+  FitDialogToWorkArea(Self, Monitor.WorkAreaRect);
 end;
 
 procedure TClangFormatterOptionsForm.FormActivate(Sender: TObject);

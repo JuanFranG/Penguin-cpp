@@ -73,7 +73,7 @@ type
 
 implementation
 
-uses
+uses DialogLayout,
   main, Editor, Project, StrUtils, MultiLangSupport, devCFG;
 
 {$R *.lfm}
@@ -313,6 +313,7 @@ begin
   cmbFilter.Items[3] := Lang[ID_VIEWTODO_FILTERFOUR];
   cmbFilter.Items[4] := Lang[ID_VIEWTODO_FILTERFIVE];
   cmbFilter.Items[5] := Lang[ID_VIEWTODO_FILTERSIX];
+  ScaleDialogForFont(Self);
 end;
 
 procedure TViewToDoForm.lvMouseDown(Sender: TObject; Button: TMouseButton;

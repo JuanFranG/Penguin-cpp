@@ -111,6 +111,9 @@ jobs:
       - name: IDE failure paths and release links (Qt5)
         run: xvfb-run -a -s "-screen 0 1600x1000x24" env WS=qt5 sh Source/Tests/SafetyTest/integration.sh
 
+      - name: Dialog geometry in both themes and font sizes
+        run: xvfb-run -a -s "-screen 0 1600x1000x24" env WS=qt5 PENGUIN_GUI_AUDIT=1 PENGUIN_GUI_AUDIT_SMALL_SCREEN=1 sh Source/Tests/SafetyTest/integration.sh
+
       - name: Windows console contract on Linux (included LLVM-MinGW UCRT and Wine)
         run: |
           export PATH="/usr/lib/penguin-cpp/windows-runtime/bin:$PATH"

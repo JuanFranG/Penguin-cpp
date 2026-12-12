@@ -10,7 +10,7 @@ fi
 mkdir -p "$HERE/build"
 export PENGUIN_GUI_SCREENSHOTS="$HERE/build/screenshots"
 # The main project generates the icon resources used by the real main form.
-${LAZBUILD:-lazbuild} --ws="$WS" Source/penguin-cpp.lpi > "$HERE/build/main-build.log" 2>&1
+${LAZBUILD:-lazbuild} -B --ws="$WS" Source/penguin-cpp.lpi > "$HERE/build/main-build.log" 2>&1
 ${LAZBUILD:-lazbuild} -B --ws="$WS" "$HERE/integrationtest.lpi" > "$HERE/build/integration-build.log" 2>&1
 TEST_DIR=$(mktemp -d "${TMPDIR:-/tmp}/penguin-safety-integration.XXXXXX")
 trap 'rm -rf "$TEST_DIR"' EXIT HUP INT TERM

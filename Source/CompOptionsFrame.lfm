@@ -6,29 +6,31 @@ object CompOptionsFrame: TCompOptionsFrame
   HorzScrollBar.Visible = False
   VertScrollBar.Visible = False
   TabOrder = 0
-  object tabs: TTabControl
+  object tabs: TComboBox
     Left = 0
     Top = 0
     Width = 573
-    Height = 520
-    Align = alClient
+    Height = 32
+    Align = alTop
+    BorderSpacing.Bottom = 8
+    Style = csDropDownList
     TabOrder = 0
     OnChange = tabsChange
-    object vle: TCompOptionsList
-      Left = 4
-      Top = 6
-      Width = 565
-      Height = 510
-      Align = alClient
-      BorderStyle = bsNone
-      DefaultRowHeight = 22
-      DisplayOptions = [doKeyColFixed]
-      DropDownRows = 40
-      FixedCols = 1
-      Options = [goEditing, goAlwaysShowEditor]
-      ScrollBars = ssNone
-      TabOrder = 0
-      OnSetEditText = vleSetEditText
-    end
+  end
+  object vle: TCompOptionsList
+    Left = 4
+    Top = 6
+    Width = 565
+    Height = 510
+    Align = alClient
+    BorderStyle = bsNone
+    DefaultRowHeight = 22
+    DisplayOptions = [doKeyColFixed]
+    DropDownRows = 40
+    FixedCols = 1
+    Options = [goEditing, goAlwaysShowEditor]
+    ScrollBars = ssNone
+    TabOrder = 0
+    OnSetEditText = vleSetEditText
   end
 end

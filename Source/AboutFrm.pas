@@ -35,6 +35,7 @@ type
     procedure URLLabelClick(Sender: TObject);
     procedure FormCreate(Sender: TObject);
     procedure LayoutLinks(Sender: TObject);
+    procedure FitLayout(Sender: TObject);
     procedure btnAuthorsClick(Sender: TObject);
     procedure FormClose(Sender: TObject; var Action: TCloseAction);
     procedure btnUpdateCheckClick(Sender: TObject);
@@ -44,7 +45,7 @@ type
 implementation
 
 uses
-  devCFG, Utils, MultiLangSupport, main, UpdateCheckFrm, PenguinPalette;
+  devCFG, Utils, MultiLangSupport, main, UpdateCheckFrm, PenguinPalette, Math;
 
 {$R *.lfm}
 
@@ -83,6 +84,37 @@ begin
   btnUpdateCheck.Caption := Lang[80000];
   btnOk.Caption := Lang[80008];
   if FileExists(devData.Splash) then imgBanner.Picture.LoadFromFile(devData.Splash);
+end;
+
+procedure TAboutForm.FitLayout(Sender: TObject);
+var
+  TopPos: Integer;
+begin
+  AutoScroll := False;
+  DisableAlign;
+  try
+    btnUpdateCheck.Anchors := [akLeft, akTop];
+    btnAuthors.Anchors := [akLeft, akTop];
+    btnOk.Anchors := [akLeft, akTop];
+    btnUpdateCheck.AutoSize := True;
+    btnAuthors.AutoSize := True;
+    btnOk.AutoSize := True;
+    ClientWidth := Max(ClientWidth, Max(lblCreator.Width + 32,
+      Max(lblDescription.Width + 32, btnUpdateCheck.Width + btnAuthors.Width + btnOk.Width + 48)));
+    lblCreatorTitle.Top := lblVersion.Top + lblVersion.Height + 10;
+    lblCreator.Top := lblCreatorTitle.Top + lblCreatorTitle.Height + 8;
+    lblDescription.Top := lblCreator.Top + lblCreator.Height + 10;
+    grpLinks.Top := lblDescription.Top + lblDescription.Height + 12;
+    TopPos := grpLinks.Top + grpLinks.Height + 16;
+    btnUpdateCheck.SetBounds(16, TopPos, btnUpdateCheck.Width, btnUpdateCheck.Height);
+    btnAuthors.SetBounds(btnUpdateCheck.Left + btnUpdateCheck.Width + 8, TopPos,
+      btnAuthors.Width, btnAuthors.Height);
+    btnOk.SetBounds(btnAuthors.Left + btnAuthors.Width + 8, TopPos, btnOk.Width, btnOk.Height);
+    ClientHeight := TopPos + Max(btnUpdateCheck.Height, Max(btnAuthors.Height, btnOk.Height)) + 16;
+  finally
+    EnableAlign;
+  end;
+  LayoutLinks(Self);
 end;
 
 procedure TAboutForm.LayoutLinks(Sender: TObject);

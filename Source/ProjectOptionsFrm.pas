@@ -41,7 +41,8 @@ type
     edProjectName: TEdit;
     btnDirUp: TSpeedButton;
     btnDirDown: TSpeedButton;
-    SubTabs: TTabControl;
+    SubTabs: TComboBox;
+    DirectoryPanel: TPanel;
     lstDirList: TListBox;
     btnDirAdd: TButton;
     btnDirDelete: TButton;
@@ -119,8 +120,8 @@ type
     procedure UpDownClick(Sender: TObject);
     procedure BrowseClick(Sender: TObject);
     procedure SubTabsChange(Sender: TObject);
-    procedure SubTabsChanging(Sender: TObject; NewIndex: Integer; var AllowChange: Boolean);
     procedure FormCreate(Sender: TObject);
+    procedure FitLayout(Sender: TObject);
     procedure BrowseExecutableOutDirClick(Sender: TObject);
     procedure BrowseLogDirClick(Sender: TObject);
     procedure btnMakeBrowseClick(Sender: TObject);
@@ -155,6 +156,8 @@ type
     procedure SaveDirSettings;
   public
     fOldIndex: integer;
+    fDirectoryIndex: Integer;
+    fDirectoryLoaded: Boolean;
     fProjectCopy: TProject; // owned detached working copy
     destructor Destroy; override;
     procedure SetInterface(Source: TProject); // fProjectCopy -> UI
@@ -163,7 +166,7 @@ type
 
 implementation
 
-uses
+uses DialogLayout, MacSupport,
   FileCtrl, devCFG, IconFrm, Utils, MultiLangSupport, Version, Math, devPlatform, MakeNames;
 
 {$R *.lfm}
@@ -212,7 +215,7 @@ begin
   else
     newitem := fProjectCopy.Directory;
 
-  case SubTabs.TabIndex of
+  case SubTabs.ItemIndex of
     0: begin // Lib tab
         if NewSelectDirectory('Library Directory', '', NewItem) then
           edDirEntry.Text := NewItem;
@@ -238,7 +241,7 @@ begin
   case TComponent(Sender).Tag of
     1: begin
         lstDirList.Items[lstDirList.ItemIndex] := item;
-        case SubTabs.TabIndex of
+        case SubTabs.ItemIndex of
           0: fProjectCopy.Options.Libs[lstDirList.ItemIndex] := item;
           1: fProjectCopy.Options.Includes[lstDirList.ItemIndex] := item;
           2: fProjectCopy.Options.ResourceIncludes[lstDirList.ItemIndex] := item;
@@ -246,14 +249,14 @@ begin
       end;
     2: begin
         lstDirList.Items.Add(item);
-        case SubTabs.TabIndex of
+        case SubTabs.ItemIndex of
           0: fProjectCopy.Options.Libs.Add(item);
           1: fProjectCopy.Options.Includes.Add(item);
           2: fProjectCopy.Options.ResourceIncludes.Add(item);
         end;
       end;
     3: begin
-        case SubTabs.TabIndex of
+        case SubTabs.ItemIndex of
           0: fProjectCopy.Options.Libs.Delete(lstDirList.ItemIndex);
           1: fProjectCopy.Options.Includes.Delete(lstDirList.ItemIndex);
           2: fProjectCopy.Options.ResourceIncludes.Delete(lstDirList.ItemIndex);
@@ -264,7 +267,7 @@ begin
         if lstDirList.Items.Count > 0 then
           for idx := lstDirList.Items.Count - 1 downto 0 do
             if not SysUtils.DirectoryExists(lstDirList.Items[idx]) then begin
-              case SubTabs.TabIndex of
+              case SubTabs.ItemIndex of
                 0: fProjectCopy.Options.Libs.Delete(idx);
                 1: fProjectCopy.Options.Includes.Delete(idx);
                 2: fProjectCopy.Options.ResourceIncludes.Delete(idx);
@@ -382,6 +385,7 @@ procedure TProjectOptionsFrm.SetInterface(Source: TProject);
 var
   I, cntSrc, cntHdr, cntRes, cntOther: integer;
 begin
+  fDirectoryLoaded := False;
   FreeAndNil(fProjectCopy);
   fProjectCopy := Source.OptionsCopy;
   SetLength(fCompilerSnapshots, devCompilerSets.Count);
@@ -462,7 +466,7 @@ var
   sl: TStrings;
 begin
   sl := nil;
-  case SubTabs.TabIndex of
+  case fDirectoryIndex of
     0: sl := fProjectCopy.Options.Libs;
     1: sl := fProjectCopy.Options.Includes;
     2: sl := fProjectCopy.Options.ResourceIncludes;
@@ -473,14 +477,13 @@ begin
   end;
 end;
 
-procedure TProjectOptionsFrm.SubTabsChanging(Sender: TObject; NewIndex: Integer; var AllowChange: Boolean);
-begin
-  SaveDirSettings;
-end;
-
 procedure TProjectOptionsFrm.SubTabsChange(Sender: TObject);
 begin
-  case SubTabs.TabIndex of
+  if not Assigned(fProjectCopy) or (SubTabs.ItemIndex < 0) then Exit;
+  if fDirectoryLoaded then SaveDirSettings;
+  fDirectoryIndex := SubTabs.ItemIndex;
+  fDirectoryLoaded := True;
+  case SubTabs.ItemIndex of
     0: lstDirList.Items := fProjectCopy.Options.Libs;
     1: lstDirList.Items := fProjectCopy.Options.Includes;
     2: lstDirList.Items := fProjectCopy.Options.ResourceIncludes;
@@ -488,9 +491,37 @@ begin
   UpdateDirButtons;
 end;
 
+procedure TProjectOptionsFrm.FitLayout(Sender: TObject);
+begin
+  chkDefCpp.AutoSize := False;
+  chkDefCpp.Width := grpType.ClientWidth - chkDefCpp.Left - 8;
+  chkDefCpp.Height := 32;
+  OptionsLink.Top := tabCompiler.ClientHeight - OptionsLink.Height - 4;
+  OptionsTip.Top := OptionsLink.Top - OptionsTip.Height - 4;
+  CompOptionsFrame1.Height := OptionsTip.Top - CompOptionsFrame1.Top - 8;
+  LayoutDirectoryEditor(Self, DirectoryPanel, SubTabs, lstDirList, edDirEntry, btnBrowse,
+    btnDirUp, btnDirDown, [btnDirReplace, btnDirAdd, btnDirDelete, btnDirDelInval]);
+  btnMakReplace.Top := tabMakefile.ClientHeight - btnMakReplace.Height - 8;
+  btnMakAdd.Top := btnMakReplace.Top;
+  btnMakDelete.Top := btnMakReplace.Top;
+  btnMakDelInval.Top := btnMakReplace.Top;
+  edMakeInclude.Top := btnMakReplace.Top - edMakeInclude.Height - 8;
+  btnMakeBrowse.Top := edMakeInclude.Top;
+  lbMakeIncludes.Height := edMakeInclude.Top - lbMakeIncludes.Top - 8;
+  chkCompile.Top := Max(chkCompile.Top, spnPriority.Top + spnPriority.Height + 8);
+  chkLink.Top := chkCompile.Top + chkCompile.Height + 8;
+  chkCompileCpp.Top := chkLink.Top + chkLink.Height + 8;
+  chkOverrideBuildCmd.Top := chkCompileCpp.Top + chkCompileCpp.Height + 8;
+  txtOverrideBuildCmd.Top := chkOverrideBuildCmd.Top + chkOverrideBuildCmd.Height + 8;
+  txtOverrideBuildCmd.Height := Max(16, grpUnitOptions.ClientHeight - txtOverrideBuildCmd.Top - 8);
+  FitMacCheckBoxes(tabFiles);
+end;
+
 procedure TProjectOptionsFrm.FormCreate(Sender: TObject);
 begin
   LoadText;
+
+  PageControl.OnChange := FitLayout;
 
   // Set default compiler set selection
   fOldIndex := -1;
@@ -557,10 +588,11 @@ begin
   btnAddLib.ShowHint := True;
 
   // Directories tab
-  SubTabs.Tabs.Clear;
-  SubTabs.Tabs.Append(Lang[ID_POPT_LIBDIRS]);
-  SubTabs.Tabs.Append(Lang[ID_POPT_INCDIRS]);
-  SubTabs.Tabs.Append(Lang[ID_POPT_RESDIRS]);
+  SubTabs.Items.Clear;
+  SubTabs.Items.Append(Lang[ID_POPT_LIBDIRS]);
+  SubTabs.Items.Append(Lang[ID_POPT_INCDIRS]);
+  SubTabs.Items.Append(Lang[ID_POPT_RESDIRS]);
+  SubTabs.ItemIndex := 0;
   btnDirReplace.Caption := Lang[ID_BTN_REPLACE];
   btnDirAdd.Caption := Lang[ID_BTN_ADD];
   btnDirDelete.Caption := Lang[ID_BTN_DELETE];
@@ -585,6 +617,7 @@ begin
   btnOk.Caption := Lang[ID_BTN_OK];
   btnCancel.Caption := Lang[ID_BTN_CANCEL];
   btnHelp.Caption := Lang[ID_BTN_HELP];
+  ScaleDialogForFont(Self);
 end;
 
 procedure TProjectOptionsFrm.BrowseExecutableOutDirClick(Sender: TObject);

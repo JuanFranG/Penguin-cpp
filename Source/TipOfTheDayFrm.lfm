@@ -130,7 +130,7 @@ object TipOfTheDayForm: TTipOfTheDayForm
       Left = 52
       Top = 64
       Width = 253
-      Height = 153
+      Height = 144
       AutoSize = False
       Caption = 'lblTip'
       WordWrap = True

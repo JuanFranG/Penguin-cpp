@@ -9,11 +9,11 @@ funciona en Windows.
 Este documento explica de dónde viene, qué se ha hecho hasta ahora y qué
 falta.
 
-*Última actualización: 4 de diciembre de 2026. Publicación vigente: 0.5.8.*
+*Última actualización: 12 de diciembre de 2026. Entrega en preparación: 0.6.0.*
 
 ---
 
-## Estado actual: versiones 0.3 a 0.5
+## Estado actual: versión 0.6.0
 
 El IDE nativo se distribuye en Linux amd64 mediante `.deb`/APT y en macOS
 **26 o posterior, Apple Silicon**, mediante `.dmg`. El `.pkg` con todo el
@@ -27,6 +27,12 @@ el historial del port: los pendientes vigentes se resumen aquí.
 | 0.4.0 | Clipping de vistas LCL para corregir repintado Cocoa; barras adaptables observadas a 1440/1000 puntos; modos Automático/Nativo/Windows, objetos `.win.o`, LLVM-MinGW y Wine. | El análisis automático es heurístico; no garantiza compatibilidad con todas las APIs Windows. |
 | 0.5.0 | Diálogo compacto con estado del entorno; rutas avanzadas opcionales; `.pkg` completo por defecto; comprobación al arrancar desde Terminal; rechazo de un DMG nativo sobre una instalación completa. | PKG/DMG completos y fuentes publicados; canal completo probado con simulaciones. Instalación real, notarización y actualización futura pendientes. |
 | 0.5.5 | Guardado/ejecución recuperables, perfiles de consola, LLVM-MinGW/UCRT y Wine 11 privado en Linux, Acerca de compacto y adaptable, bienvenida Qt5 ordenada, CI y actualización APT desde 0.3.0; instalación PKG real. | Compatibilidad Windows experimental, WinBGIm y depuración Windows pendientes; Mac limpio y notarización pendientes. |
+
+### Versión 0.6.0
+
+Cierra los recorridos locales acordados de proyectos/procesos, depuración nativa e interfaz. Añade herramientas externas cancelables y con límites, recuperación al perder el adaptador del depurador, distribución de diálogos según la fuente y desplazamiento en pantallas pequeñas. La auditoría cubre 33 clases de formularios y 32 idiomas en los perfiles documentados.
+
+La prioridad pasa a Windows: detección Automática de cabeceras corregida y recursos compartidos resueltos desde el entorno seleccionado. Se añaden Pong y Tetris Win32/WGL con GLSL y música WinMM, y Snake de terminal para comparar ASCII, Unicode y CP437. Las pruebas locales pasan en macOS y Linux con los límites físicos documentados; esto no supone compatibilidad total de Windows ni implementa WinBGIm. Véanse las [notas de 0.6.0](RELEASE_NOTES_0.6.0.md).
 
 ### Versión 0.5.8 QoL
 
@@ -84,36 +90,18 @@ la lectura de preferencias malformadas y la cobertura visual general. El
 soporte de recursos Windows y un importador Code::Blocks válido quedan como
 funcionalidades futuras, no como funciones disponibles.
 
-### Próximos trabajos
+### Próximos trabajos: prioridad absoluta a Windows
 
-El [seguimiento de pendientes](PENDIENTES.md) recoge los avances de la revisión en curso y las pruebas que faltan por plataforma.
+El 2026-12-12 el usuario descartó los bloques propuestos de actualización e instalación del plan actual. Se conservan los hallazgos anteriores en [PENDIENTES.md](PENDIENTES.md); no se marcan como resueltos. Los tres primeros bloques locales de 0.6.0 —proyectos/procesos, depuración nativa e interfaz— están cerrados para los perfiles documentados.
 
-1. **Mantener el perfil redistribuible:** fuentes, recetas y revisión completadas para `penguin-windows-foss-1` de la 0.5.0; repetir la revisión si cambian versiones o dependencias. No se distribuye el archivo upstream completo: quedan fuera GPTK, conversor Apple, FMOD, instaladores Microsoft y `lib/linuxhost`. Ver [informe](Compat/REDISTRIBUTION.md).
-2. **Instalación:** el PKG completo se instaló con Installer en este Mac,
-   de 0.4.0 a 0.5.5; recibo, ejecutable y entorno preparado verificados.
-   Pendientes Mac limpio, usuario estándar y fallos durante Installer.
-   La copia con cuarentena fue rechazada por Gatekeeper; faltan Developer ID
-   y notarización. Las pruebas locales usan macOS 27.2.1; CI ejecuta Cocoa en 26.
-3. **Actualización:** ocho regresiones del instalador pasan. Con bundles reales,
-   una copia completa 0.5.0 actualiza a 0.5.5 y un DMG nativo se rechaza conservando
-   la app anterior; el transporte de esa prueba es local. Falta probar el recorrido
-   descargado directamente desde el botón. El nuevo helper pide permisos para
-   reemplazar apps root; las copias PKG anteriores necesitan instalar 0.5.5 encima
-   una vez, sin desinstalar ni borrar datos.
-4. **Compatibilidad:** ampliar y probar bibliotecas concretas. `graphics.h` y
-   WinBGIm siguen sin integrarse automáticamente; el prototipo SDL/Metal tiene
-   una API limitada. Depuración/perfilado Windows y autocompletado con sus
-   encabezados siguen pendientes. ARM64/FEX evita depender de Rosetta en la
-   integración probada; no acredita futuras versiones de macOS.
-5. **Cobertura visual:** completar formularios, idiomas, tamaños de fuente,
-   resoluciones y modo oscuro; impresión/PDF, exportaciones, perfilador y todas
-   las plantillas. Las 9.824 comprobaciones estructurales de 37 formularios
-   no equivalen a revisar visualmente todas esas combinaciones.
-6. **CI y Linux:** mantener verdes los flujos Qt5 y Cocoa. Linux prueba
-   compilación normal/Debug, funciones, empaquetado e instalación; la ejecución
-   Windows con cada biblioteca aún necesita cobertura específica. En Linux
-   amd64, el `.deb` incluye LLVM-MinGW/UCRT y APT instala Wine/Make y dependencias;
-   no se reutiliza el paquete ARM64/FEX preparado para macOS.
+El siguiente trabajo se concentra en compatibilidad Windows en macOS y Linux:
+
+1. **Compilar y ejecutar desde Penguin:** verificar programas con `windows.h`, `conio.h`, `bits/stdc++.h`, `math.h` y `stdlib.h`; cubrir selección automática del entorno, cabeceras, enlazado, errores y F11 sin modificar el código del usuario.
+2. **Consola:** ampliar las regresiones de caracteres, páginas de códigos, colores, teclado, cursor, cancelación y restauración del terminal.
+3. **Gráficos:** implementar y comprobar por función el alcance de `graphics.h`/WinBGIm, con ejemplos de dibujo, interacción y cierre. El prototipo nativo SDL/Metal y la ruta Windows tienen capacidades distintas y se documentarán por separado.
+4. **Integración:** autocompletado con cabeceras Windows y revisión de depuración/perfilado según lo que permita el motor. Registrar resultados independientes por plataforma y añadir las pruebas de CI correspondientes a cada capacidad.
+
+El criterio es una matriz de ejemplos y resultados verificables, no una promesa de compatibilidad total. Se conserva el objetivo ARM64/FEX sin dependencia de Rosetta en macOS. La revisión de dependencias, fuentes y redistribución se repite cuando cambien los componentes; el perfil actual y sus exclusiones están en [Compat/REDISTRIBUTION.md](Compat/REDISTRIBUTION.md). No se abre un trabajo independiente de instaladores o actualizador dentro de este plan.
 
 La preparación del paquete completo usa un prefix privado del usuario. Se
 activa al abrir la app desde Finder o desde Terminal y se vuelve a exigir al

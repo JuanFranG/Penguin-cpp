@@ -269,7 +269,7 @@ begin
     fGameCompilerSet.BinDir.Clear;
     fGameCompilerSet.BinDir.Add(ExtractFileDir(C));
     fGameCompilerSet.CDir.Clear; fGameCompilerSet.CppDir.Clear; fGameCompilerSet.LibDir.Clear;
-    fGameCompilerSet.CppDir.Add(GetDataDir(ExtractFilePath(Application.ExeName)) + 'Compat/common/include');
+    fGameCompilerSet.CppDir.Add(IncludeTrailingPathDelimiter(fActiveConfig.DataDirectory) + 'Compat/common/include');
     fGameCompilerSet.gccName := ExtractFileName(C);
     fGameCompilerSet.gppName := ExtractFileName(Cpp);
     // Native SDK flags must not leak into the Windows target.

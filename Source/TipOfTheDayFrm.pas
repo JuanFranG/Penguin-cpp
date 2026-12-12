@@ -62,7 +62,7 @@ type
 
 implementation
 
-uses
+uses DialogLayout,
   devCFG, MultiLangSupport, devPlatform;
 
 {$R *.lfm}
@@ -249,6 +249,7 @@ begin
   // Title uses a custom font
   lblTitle.Font.Style := [fsBold];
   lblTitle.Font.Size := 14;
+  ScaleDialogForFont(Self);
 end;
 
 end.

@@ -19,7 +19,7 @@ object EditorOptForm: TEditorOptForm
   object PagesMain: TPageControl
     Left = 0
     Top = 0
-    Width = 485
+    Width = 484
     Height = 455
     ActivePage = tabGeneral
     TabOrder = 0
@@ -230,7 +230,7 @@ object EditorOptForm: TEditorOptForm
         Left = 9
         Top = 235
         Width = 248
-        Height = 92
+        Height = 98
         Caption = '  Caret  '
         TabOrder = 1
         object lblInsertCaret: TLabel
@@ -390,7 +390,7 @@ object EditorOptForm: TEditorOptForm
           Top = 22
           Width = 89
           Height = 14
-          Anchors = [akLeft, akTop, akRight]
+          Anchors = [akLeft, akTop]
           AutoSize = False
           Caption = 'Gutter Width'
           WordWrap = True
@@ -650,7 +650,7 @@ object EditorOptForm: TEditorOptForm
         Left = 15
         Top = 275
         Width = 110
-        Height = 77
+        Height = 87
         Caption = '  Style:  '
         TabOrder = 2
         object cbBold: TCheckBox
@@ -664,7 +664,7 @@ object EditorOptForm: TEditorOptForm
         end
         object cbItalic: TCheckBox
           Left = 8
-          Top = 20
+          Top = 23
           Width = 100
           Height = 17
           Caption = 'Italic'
@@ -673,7 +673,7 @@ object EditorOptForm: TEditorOptForm
         end
         object cbUnderlined: TCheckBox
           Left = 8
-          Top = 39
+          Top = 44
           Width = 100
           Height = 17
           Caption = 'Underlined'

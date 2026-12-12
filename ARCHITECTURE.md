@@ -30,3 +30,17 @@ El [manual de usuario](Manual/es/index.html) explica qué hacer en el IDE. Esta 
 La [revisión técnica](docs/architecture/AUDIT.md) recoge los hallazgos y el alcance. El [índice de unidades](docs/architecture/UNITS.md) permite encontrar los componentes restantes y sus formularios.
 
 Para contrastar lo que has leído con el IDE, sigue la [revisión manual sobre una copia del proyecto](docs/architecture/REVISION-MANUAL.md).
+
+
+## Herramientas externas cancelables en el desarrollo 0.6.0
+
+[ToolRunner](Source/ToolRunner.pas) presenta un diálogo modal y ejecuta TDevRun en un hilo. El temporizador solo comprueba su finalización. Cancelar solicita la terminación y el trabajador usa StopTree para detener su grupo de procesos. El diálogo permanece vivo hasta recoger al trabajador. Un plazo agotado o una salida truncada devuelve un diagnóstico visible. Los consumidores anteriores de TDevRun conservan la salida y los límites que tenían por defecto.
+
+PrintFrm inyecta este ejecutor en GetPrinters y main lo usa con PrintPDF. El módulo PdfPrint conserva su ejecutor sin interfaz para los consumidores de consola y sus pruebas. ProfileAnalysisFrm usa el mismo diálogo para gprof, llvm-profdata y c++filt y analiza únicamente una ejecución correcta.
+
+La suite de integración incluye un perfil generado por un programa con siete llamadas y comprueba el recuento desde la ventana del perfilador. La matriz de interfaz y su alcance están en [PENDIENTES.md](PENDIENTES.md).
+
+
+## Distribución y comprobación de diálogos
+
+[DialogLayout](Source/DialogLayout.pas) concentra el ajuste del espaciado a la fuente y el área desplazable para ventanas que no caben. Los formularios conservan sus eventos y sus datos; los selectores de directorios guardan la categoría anterior antes de cargar la siguiente. Las [instrucciones de la auditoría visual](docs/architecture/GUI-AUDIT.md) explican el inventario, los perfiles y los informes reproducibles.

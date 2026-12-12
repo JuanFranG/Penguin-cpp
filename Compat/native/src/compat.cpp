@@ -6,6 +6,7 @@
 #include <cctype>
 #include <cstdio>
 #include <deque>
+#include <limits>
 #include <poll.h>
 #include <string>
 #include <termios.h>
@@ -55,11 +56,13 @@ bool color(int c) {
 }
 void events() {
     SDL_Event event;
+    const SDL_WindowID id = SDL_GetWindowID(window);
     while (SDL_PollEvent(&event)) {
-        if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
+        if (event.type == SDL_EVENT_QUIT ||
+            (event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED && event.window.windowID == id)) {
             closed = true;
         }
-        if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
+        if (event.type == SDL_EVENT_KEY_DOWN && event.key.windowID == id && !event.key.repeat) {
             int key = event.key.key;
             if (key >= 32 && key <= 126) {
                 if (event.key.mod & SDL_KMOD_SHIFT) {
@@ -113,6 +116,16 @@ struct TerminalMode {
 int ansi_color(int c) {
     static const int map[] = {0, 4, 2, 6, 1, 5, 3, 7};
     return map[c % 8];
+}
+bool valid_rectangle(int l, int t, int r, int b) {
+    // Validate before subtracting: user coordinates can span the entire int range.
+    if (r < l || b < t ||
+        static_cast<long long>(r) - l + 1 > std::numeric_limits<int>::max() ||
+        static_cast<long long>(b) - t + 1 > std::numeric_limits<int>::max()) {
+        error_code = grInvalidArgument;
+        return false;
+    }
+    return true;
 }
 }
 extern "C" {
@@ -180,6 +193,10 @@ extern "C" {
         fill = WHITE;
         pattern = SOLID_FILL;
         cleardevice();
+        if (error_code != grOk) {
+            closegraph();
+            return -1;
+        }
         return 1;
     }
     void initgraph(int *driver, int *mode, const char *) {
@@ -266,8 +283,7 @@ extern "C" {
         if (!ready()) {
             return;
         }
-        if (r < l || b < t) {
-            error_code = grInvalidArgument;
+        if (!valid_rectangle(l, t, r, b)) {
             return;
         }
         SDL_FRect rect{float(l), float(t), float(r - l + 1), float(b - t + 1)};
@@ -280,8 +296,7 @@ extern "C" {
         if (!ready()) {
             return;
         }
-        if (r < l || b < t) {
-            error_code = grInvalidArgument;
+        if (!valid_rectangle(l, t, r, b)) {
             return;
         }
         SDL_FRect rect{float(l), float(t), float(r - l + 1), float(b - t + 1)};
@@ -294,7 +309,11 @@ extern "C" {
         if (!ready()) {
             return;
         }
-        if (radius < 0 || radius > 32767) {
+        if (radius < 0 || radius > 32767 ||
+            static_cast<long long>(cx) + radius > std::numeric_limits<int>::max() ||
+            static_cast<long long>(cx) - radius < std::numeric_limits<int>::min() ||
+            static_cast<long long>(cy) + radius > std::numeric_limits<int>::max() ||
+            static_cast<long long>(cy) - radius < std::numeric_limits<int>::min()) {
             error_code = grInvalidArgument;
             return;
         }

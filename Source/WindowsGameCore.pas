@@ -94,7 +94,7 @@ var Seen: TStringList;
             while (J <= Length(Text)) and not (Text[J] in ['>', '"',#10,#13]) do Inc(J);
             Header := Copy(Text,K,J-K);
             case LowerCase(Header) of
-              'windows.h','conio.h','graphics.h','winbgim.h','winsock.h','winsock2.h',
+              'windows.h','conio.h','conio2.h','graphics.h','winbgim.h','winsock.h','winsock2.h',
               'ws2tcpip.h','tchar.h','direct.h','io.h','process.h','dos.h','winuser.h',
               'd3d9.h','d3d11.h','d3d12.h','shellapi.h','mmsystem.h': Exit(True);
             end;
@@ -392,6 +392,8 @@ begin
   Result := WindowsRuntimeCommand(Config, Prefix, Command);
   if Result <> wgOK then Exit;
   if WindowsPEMachine(ProgramFile) = 0 then begin Command.Clear; Exit(wgInvalidPE) end;
+  // Opt in only target programs, not setup/runtime administration commands.
+  Command.Insert(Command.Count - 1, 'PENGUIN_MANAGED_RUN=1');
   // No shell: project arguments remain individual strings.
   Command.Add(ExpandFileName(ProgramFile)); CommandToList(Parameters, Command);
 end;

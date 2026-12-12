@@ -82,6 +82,24 @@ launcher restores Unix keyboard mode and terminal style on exit. Program-control
 mode links no startup object. The 0.5.5 packages include the startup source;
 see [stage 3/4 validation and limits](../QA_STAGES_3_4.md).
 
+`system("pause")` workaround (December 2026): under Wine's `conhost --unix`, a
+wait on the console input handle (`WaitForSingleObject`) is never signalled by
+terminal keys, and `cmd.exe`'s `pause` waits on it, so it hangs. Other reads
+(`_getch`, `ReadConsole`, `ReadConsoleInput`, `fgets`/`cin`) work. The startup
+object therefore defines `__wrap_system`, and the IDE links it with
+`-Wl,--wrap=system` for standalone files and console project Makefiles.
+`pause`, `pause>nul` and `pause > nul` (any case or spacing) are answered by
+the program: the prompt (none for `>nul`), then a key press read with
+`ReadConsoleInputW`. Every other command, or input that is not a console, goes
+to `cmd.exe` unchanged. `__real_system` is a weak C reference, so links
+without the wrap (the first-run self-test builds this file as C++) still
+resolve; there `__wrap_system` is unused. This is a workaround, not a Wine fix. It covers only
+programs Penguin builds with the startup object, so not program-controlled
+mode, GUI projects, `.bat` files, `_wsystem`, `CreateProcess("cmd /c pause")`
+or `"cls & pause"`. The reproducible case matrix is
+`Source/Tests/WindowsCompatMatrix/run.py`; results and limits are in
+[PENDIENTES.md](../PENDIENTES.md).
+
 Version 0.5.5 explicitly rejects active `.rc`/`.res` inputs in generated
 builds, including resource files listed as extra linker inputs. Windows builds
 also reject requested private resources, icons, version information and XP
@@ -155,3 +173,15 @@ support. A manually selected legacy MSVCRT compiler can still corrupt UTF-8
 even when `WriteConsoleA/W` work. Console code pages alone cannot fix that CRT.
 Use the included UCRT compiler or an appropriately configured toolchain.
 OEM 437/ANSI 1252 profiles are validated separately. See the phase 6 evidence.
+
+## Local review after 0.6.0: process ownership and common libraries
+
+The Windows profile now includes GDI, WinMM and Winsock import libraries, including standalone sources. Target launch commands opt rebuilt console programs into an anonymous kill-on-close Windows job through `PENGUIN_MANAGED_RUN=1`. Abrupt termination retires Windows children even when Wine detached them from the Unix process tree; normal CRT exit disarms this job to preserve intentional background processes. Existing job membership is preserved. This never requires killing the whole prefix server.
+
+The process regression checks an unrelated program in the same prefix, a cmd child and Windows grandchild, forced parent/group termination and normal return. GUI/program-controlled profiles and old/precompiled root binaries without the console object are outside this guard; their children can still inherit membership from a managed root. Explicit ExitProcess/abort paths bypass CRT cleanup. See `Source/Tests/WindowsCompatMatrix/README.md` and PENDIENTES.md for current results. These source changes are local, not part of the published 0.6.0 installers.
+
+### Local Windows conio extension
+
+The Windows target includes an MIT-licensed, opt-in `<conio2.h>` (the name Dev-C++'s historical conio2 package used): `clrscr`, `gotoxy`, `wherex`, `wherey`, `textcolor`, `textbackground`, and the 16 Borland-style `COLORS` names. `<conio.h>` stays MinGW's own, plus the `cputs`/`cgets` link aliases, so classroom programs that define their own `gotoxy`/`clrscr` or use names such as `RED` keep compiling; an earlier local version that put these functions in `<conio.h>` broke them. Automatic mode treats `conio2.h` as a Windows header. Coordinates are 1-based relative to the visible console viewport. Clearing preserves scrollback; invalid coordinates and colors are ignored. This does not implement all of Borland conio (`window`, `textmode`, video memory and blinking are outside the implemented scope), and it does not add `graphics.h`/WinBGIm. The directory is selected only for the Windows compiler profile, for both C and C++. These are local changes awaiting a rebuilt release.
+
+The BGI/conio review is recorded in [API-AUDIT.md](API-AUDIT.md), with the per-function [inventory](API-COVERAGE.json). The thin `conio.h` wrapper forwards the old `cputs` and `cgets` names to their CRT implementations. `cscanf` remains unsupported by the shipped Wine engines: their `__conio_common_vcscanf` entry aborts at runtime. Native SDL graphics testing does not supply `graphics.h` to the Windows compiler.

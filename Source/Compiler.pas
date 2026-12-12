@@ -269,13 +269,16 @@ begin
     fGameCompilerSet.BinDir.Clear;
     fGameCompilerSet.BinDir.Add(ExtractFileDir(C));
     fGameCompilerSet.CDir.Clear; fGameCompilerSet.CppDir.Clear; fGameCompilerSet.LibDir.Clear;
+    fGameCompilerSet.CDir.Add(IncludeTrailingPathDelimiter(fActiveConfig.DataDirectory) + 'Compat/windows/include');
+    fGameCompilerSet.CppDir.Add(IncludeTrailingPathDelimiter(fActiveConfig.DataDirectory) + 'Compat/windows/include');
     fGameCompilerSet.CppDir.Add(IncludeTrailingPathDelimiter(fActiveConfig.DataDirectory) + 'Compat/common/include');
     fGameCompilerSet.gccName := ExtractFileName(C);
     fGameCompilerSet.gppName := ExtractFileName(Cpp);
     // Native SDK flags must not leak into the Windows target.
     fGameCompilerSet.AddtoComp := False;
     fGameCompilerSet.AddtoLink := True;
-    fGameCompilerSet.LinkOpts := '-static';
+    // Standard Windows import libraries also support standalone programs.
+    fGameCompilerSet.LinkOpts := '-static -lgdi32 -lwinmm -lws2_32';
     if Assigned(fProject) and (fProject.Options.typ = dptGUI) then
       fGameCompilerSet.LinkOpts := fGameCompilerSet.LinkOpts + ' -mwindows';
     fGameCompilerSet.Name := 'Windows x64 (MinGW-w64)';
@@ -1450,7 +1453,8 @@ begin
 
   fLibrariesParams := Trim(fLibrariesParams);
   if HasConsoleSupport then
-    fLibrariesParams := fLibrariesParams + ' ' + Quote(ConsoleObject(Assigned(fProject)));
+    // The console object provides __wrap_system: Wine's cmd pause never sees terminal keys.
+    fLibrariesParams := fLibrariesParams + ' ' + Quote(ConsoleObject(Assigned(fProject))) + ' -Wl,--wrap=system';
 end;
 
 procedure TCompiler.GetIncludesParams(Quote: TArgQuote = nil); // see GetLibrariesParams

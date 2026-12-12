@@ -81,7 +81,9 @@ heaptrc.log
 Source/Tests/UpdateTest/build/
 
 Source/Tests/WindowsGameTest/build/
+Source/Tests/WindowsCompatMatrix/build/
 
 Source/Tests/SafetyTest/build/
 
 Source/Tools/ManualCapture/build/
+__pycache__/

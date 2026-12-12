@@ -2,7 +2,8 @@
 
 Código nuevo con licencia MIT. SDL3 conserva su propia licencia zlib. El
 prototipo no instala encabezados en el sistema, no modifica el código del
-alumno y no está activado automáticamente en Penguin cpp 0.3.0.
+alumno y no está conectado automáticamente al perfil de compilación del IDE en la
+versión publicada 0.6.0. La auditoría actual está en [API-AUDIT.md](../API-AUDIT.md).
 
 En macOS compila como ARM64 y exige el renderer Metal de SDL3. Si Metal no
 está disponible informa un error: no cambia silenciosamente a OpenGL.
@@ -79,3 +80,18 @@ GCC en Ubuntu 24.04 ARM64 pasó dibujo con renderer software/dummy y teclado;
 no se inspeccionó una ventana Linux real. La ventana macOS fue inspeccionada
 y se cerró al recibir una tecla mediante getch. Estos resultados no cubren
 funciones fuera del contrato descrito arriba.
+
+## Auditoría del 12 de diciembre de 2026
+
+La suite `tests/graphics_audit.cpp` cubre las 21 funciones gráficas declaradas
+y el diagnóstico del backend. Pasan 83 comprobaciones en Metal/macOS ARM64
+y en SDL3 software/dummy con GCC/Linux ARM64 nativo; se corrigieron tres
+desbordamientos de enteros y la aceptación de teclado/cierre de ventanas
+ajenas. UBSan estricto no detecta errores en la suite final.
+
+La prueba de terminal cubre todas las funciones de conio nativas, eco, ANSI
+y restauración normal. Los colores se comparten con la cabecera Windows y
+conio puede incluirse sola. Se corrigió también el reenvío circular de bits
+bajo GCC. El [inventario](../API-COVERAGE.json) distingue las funciones
+disponibles, parciales y ausentes. Este prototipo sigue sin proporcionar
+WinBGIm al perfil Windows de F11.

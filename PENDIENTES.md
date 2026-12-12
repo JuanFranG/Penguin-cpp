@@ -40,7 +40,94 @@ El **bloque 6, Compatibilidad Windows**, pasa a ser la prioridad absoluta en mac
 | Selección Automática | Corregida; regresión unitaria correcta | Se reconocen comentarios entre los tokens de `#include`. Las cabeceras portables `bits`, `math` y `stdlib` no fuerzan Windows por sí solas. Se conservan las exclusiones de comentarios y cadenas. Pasan 34 comprobaciones unitarias macOS y 33 Linux; la diferencia corresponde a una aserción específica de macOS. |
 | Cabecera compartida `bits/stdc++.h` | Corregida | El compilador usa `DataDirectory` del entorno seleccionado, en vez de deducir otro directorio desde el ejecutable del IDE. Prueba con recursos reubicados, tanto en proyecto como en archivo suelto. |
 | Compilar y ejecutar Windows | 422 comprobaciones correctas en Cocoa y 422 en Qt5 | Regresión real con Win32, conio, STL, math y stdlib; selección Automática mediante cabeceras locales y directorios del proyecto con espacios. Cocoa usa el compilador incluido y Wine ARM64/FEX; Linux amd64 usa LLVM-MinGW/UCRT y Wine 11 privados, en Docker sobre Apple Silicon. Se comprueban UTF-8, OEM 437, modo controlado por el programa, reenlazado y limpieza de objetos de consola. |
-| F11, consola interactiva y capacidades adicionales | Abierto | Esta pasada llama al compilador real del IDE y al motor Windows, pero no acredita el recorrido completo del botón F11 ni la interacción del terminal. W2, W3 y W4 siguen abiertos. |
+| F11, consola interactiva y capacidades adicionales | Parcial | Recorrido F11 en la app 0.6.0 real: ver [matriz y `system("pause")`](#matriz-de-compatibilidad-y-systempause--2026-12-12). Falta que el usuario confirme en Terminal real `pausa.cpp` con el arreglo y la entrada de `entrada.cpp`. W2, W3 y W4 siguen abiertos. |
+
+### Matriz de compatibilidad y `system("pause")` — 2026-12-12
+
+[`Source/Tests/WindowsCompatMatrix/run.py`](Source/Tests/WindowsCompatMatrix/run.py) compila cada caso como el IDE compila un archivo suelto: objeto de consola, `-static`, `-Wl,--wrap=system` y sin bibliotecas de Windows. Después lo ejecuta con el envoltorio de terminal del IDE en una PTY de 120x40 y con un prefijo desechable. Un caso que solo enlaza con bibliotecas extra se registra como tal y se vuelve a compilar con ellas para comprobar también su ejecución. Los recuentos de cada pasada no se suman entre sí.
+
+| Caso | macOS ARM64 (entorno incluido) | Linux amd64 (Docker + Xvfb) |
+|---|---|---|
+| stdlib, conio, time, files, threads, registry | Correctos: 11, 7, 11, 12, 13 y 6 comprobaciones | Correctos: mismos recuentos |
+| console | 18/18. Antes del arreglo: 17/17 y TIMEOUT en `system("pause")` | 18/18. Antes del arreglo: 17/17 y TIMEOUT en `system("pause")` |
+| system_cmd (nuevo) | 6/6: `%OS%` lo expande `cmd`, `exit 7` devuelve 7, `pausex` no se intercepta, `PAUSE > nul` no imprime nada | 6/6 |
+| gui, sound, winsock | Correctos (8, 2 y 7). En esta pasada necesitaban `-lgdi32`, `-lwinmm` y `-lws2_32`; después el perfil Windows los añade siempre (ver «Revisión posterior a Claude»). | Correctos (8, 2 y 7) con las mismas bibliotecas. `gui` necesita una pantalla X: sin Xvfb falla `CreateWindowExA`. El sonido no acredita audio audible: el contenedor no tiene dispositivo físico |
+| graphics (`graphics.h`) | No compila: la cabecera no existe en el entorno incluido, aunque el modo Automático envía `graphics.h` a Windows | Igual |
+| borland_conio (`clrscr`, `gotoxy`, `textcolor`) | En esta pasada no compilaba. Después se añadió la extensión, hoy opcional en `<conio2.h>` (ver «Conio de Borland en `conio2.h`»). | Igual |
+
+macOS usó el compilador y el runtime de la app 0.5.6 instalada, que es el mismo entorno que trae la 0.6.0. Linux corrió en Docker (amd64 emulado por Docker Desktop sobre Apple Silicon), con Wine 11.0 privado, el LLVM-MinGW del paquete y Xvfb: no es hardware Linux físico.
+
+**Causa del cuelgue de `system("pause")`.** En Wine `conhost --unix` (consola sobre terminal Unix), `WaitForSingleObject` sobre el handle de entrada de la consola nunca se activa con las teclas de la terminal: devuelve `WAIT_TIMEOUT` aunque las teclas lleguen. El `pause` de `cmd.exe` pone la entrada en modo `0x1f5`, vacía el búfer y espera sobre ese handle, así que no termina nunca. Se reprodujo en macOS, en una PTY y en Terminal real, con `cmd /c pause` directo, y también en Linux amd64. El resto de lecturas funciona en la misma consola: `_getch`, `ReadConsoleA/W`, `ReadConsoleInputW`, `ReadFile`, `fgets`/`cin` y `set /p` de `cmd`, también desde un hijo lanzado con `system`.
+
+**Arreglo (rodeo, no corrección de fondo).** `Compat/windows/console-startup.c` define `__wrap_system`, y el IDE enlaza el objeto de consola con `-Wl,--wrap=system`, tanto en archivos sueltos como en el Makefile de proyectos de consola. `pause`, `pause>nul` y `pause > nul` (sin importar mayúsculas ni espacios) escriben "Press any key to continue . . ." (nada en la variante `>nul`), vacían la entrada pendiente como hace `cmd` y esperan una pulsación con `ReadConsoleInputW`, ignorando Mayús, Control, Alt y Bloq Mayús. Cualquier otro comando, o una entrada que no sea consola, va a `__real_system`, es decir, a `cmd.exe`. Se comprobó antes que `lld` de LLVM-MinGW acepta y aplica `--wrap=system`. Como la autoprueba de la configuración inicial compila ese archivo como C++ y lo enlaza sin el wrap (igual que `console_test.py` y el script de release de macOS), `__real_system` es una referencia débil con enlace C: sin `--wrap` se resuelve sola y `__wrap_system` no se usa. La primera pasada de integración, sin la referencia débil, falló justo ahí (`undefined symbol: __real_system(char const*)`). Con el código final: `lazbuild -B` (Cocoa) correcto, integración Cocoa con compilación Windows real de archivos y proyectos por Makefile 422/422, regresión de consola `console_test.py` en macOS correcta (UTF-8, 437 y 1252 en C y C++, más la autoprueba del entorno incluido) y 34 comprobaciones del detector. Qt5 no se repitió en esta pasada.
+
+**Límites.** Solo cubre programas compilados por Penguin con el objeto de consola. No cubre el perfil «controlado por el programa» ni los proyectos GUI, que no enlazan ese objeto. Tampoco cubre `.bat`, `_wsystem`, `CreateProcess("cmd /c pause")`, `"cls & pause"`, bibliotecas precompiladas que llamen a `system` por su cuenta ni el `pause` dentro de un `cmd` interactivo. Sigue pendiente la corrección en Wine.
+
+**Recorrido F11 en la app 0.6.0 real** (HOME y prefijo aislados, carpeta con espacios), antes del arreglo:
+- Correcto: preparación del entorno en el primer uso, compilación, salida continua en Terminal, Detener (`killed`, sin procesos restantes), cerrar Terminal con el programa en marcha (macOS pide confirmar y no quedan huérfanos) y salto de un error de compilación a su línea.
+- `system("pause")`: se cuelga en Terminal real, confirmado por el usuario.
+- `MessageBox` en un archivo suelto: compiló y se ejecutó, pero la ventana no se llegó a observar.
+- Modo Automático: `#include <windows.h>` dentro de `#ifdef _WIN32` envía a Windows código portable, porque el detector no evalúa condicionales (comprobado en la app con el arreglo: `portable.cpp` imprime `modo WINDOWS`). `system("pause")`/`system("cls")` sin cabecera Windows se queda en modo nativo y muestra `sh: pause: command not found` (comprobado con clang directo, no desde la app).
+
+**Pendiente, fuera de este cambio:**
+- Hallazgo original: Detener dejaba huérfano el `cmd.exe` hijo, porque el árbol de procesos Unix no incluye todos los procesos de Wine. La revisión local posterior añade gestión por Job Object para los programas que enlazan el objeto de consola; los límites y pruebas se registran abajo.
+- Reportar a Wine el fallo de `WaitForSingleObject` sobre la entrada de `conhost --unix`.
+- Decidir si el modo Automático debe tratar `system("pause")`/`system("cls")`, o un `windows.h` bajo `#ifdef`, de otra forma.
+- Las bibliotecas comunes de GDI/WinMM/Winsock se incorporan en la revisión local posterior. Las bibliotecas externas continúan siendo explícitas.
+- `graphics.h`/WinBGIm (W3).
+
+### Revisión posterior a Claude — cambios locales del 2026-12-12
+
+Se conservaron el arreglo de `system("pause")` y los casos de Claude. La matriz se repitió con prefijos nuevos en ambos sistemas. Se reprodujo que matar al padre Unix deja vivo un hijo Windows; no se intenta resolverlo apagando todo el prefijo.
+
+| Pendiente revisado | Cambio local | Verificación |
+|---|---|---|
+| Hijos Windows huérfanos | `WindowsGameCommand` activa `PENGUIN_MANAGED_RUN=1` solo para programas de destino. El objeto de consola crea un Job Object anónimo con kill-on-close; la salida normal por CRT desarma el job para conservar hijos intencionales. | Caso base reproducido y prueba real de padre, cmd, nieto y programa ajeno del mismo prefijo. 19 comprobaciones de ciclo de vida correctas por plataforma, incluidas señales al padre/grupo y conservación del programa ajeno. |
+| Bibliotecas comunes de archivos sueltos | El perfil Windows añade GDI, WinMM y Winsock: `-lgdi32 -lwinmm -lws2_32`, también para proyectos. No modifica el perfil nativo ni enlaza bibliotecas de terceros. | Regresión del IDE ampliada con llamadas reales de GDI, temporizadores WinMM y sockets, sin banderas manuales. 422 comprobaciones de integración correctas en Cocoa y 422 en Qt5, con las llamadas de las tres bibliotecas desde proyecto y archivo suelto. |
+| Matriz de pruebas | Se rechazan etiquetas con rutas y prefijos ajenos no vacíos/simbólicos; los prefijos propios llevan una marca. | Etiqueta fuera de build, carpeta con datos, enlace simbólico y raíz rechazados antes de compilar/borrar; archivo testigo conservado. |
+| Detección indirecta | La regresión combinada guarda todas las cabeceras Windows en la cabecera auxiliar; evita que un include Windows directo oculte un fallo del recorrido indirecto. | Incluye directorio de proyecto con espacios y cabecera local en archivo independiente. |
+
+El Job Object cubre programas reconstruidos con el objeto de consola y ejecutados con el indicador de gestión. No cubre automáticamente el perfil controlado por el programa, GUI ni ejecutables principales antiguos/precompilados sin ese objeto; los hijos precompilados sí quedan incluidos cuando heredan el job de una raíz gestionada. Si el proceso ya pertenece a un job se conserva su gestión. No se ha repetido todavía el botón Detener/cierre de Terminal real con estos cambios: las regresiones fuerzan la terminación real del padre/grupo y consultan los procesos Windows restantes. El F11 completo sigue parcial. Los programas que gestionan sus propios Job Objects o solicitan breakaway requieren comprobaciones específicas; esta revisión no promete esa compatibilidad.
+
+**Resultados y límite del entorno.** La matriz final ejecuta 11 casos con 101 comprobaciones y no necesita bibliotecas adicionales en `gui`, `sound` o `winsock`; `graphics.h` y la conio Borland conservan fallos de compilación esperados. Hubo pasadas completas correctas en macOS y Linux Docker. Una repetición Linux posterior abortó `winsock` tras 2/7 comprobaciones, con código 133 y `assertion failed [x86_avx_state_ptr->xsave_header.xfeatures == kSupportedXFeatureBits]` en `ThreadContextSignals.cpp:414 rt_sigreturn`. El diagnóstico aparece en el entorno x86 emulado de Docker sobre Apple Silicon; queda por confirmar su causa en Linux amd64 nativo. Se conserva como fallo y no se reclasifica como correcto ni se atribuye sin esa comprobación al IDE. Falta confirmar estabilidad en Linux amd64 nativo/CI. Las regresiones de proceso separadas pasan 19/19 en macOS y Linux; la integración final pasa 422/422 en ambos backends. Detector/configuración: 34 comprobaciones macOS y 33 Linux correctas. Los resultados quedan en `Source/Tests/WindowsCompatMatrix/build/*/results.json`; la repetición Linux fallida se conserva en `linux-reviewed-confirmed` dentro del contenedor de pruebas.
+
+Se preparó la regresión en el workflow Windows, pero estos cambios **no están publicados** y no se han ejecutado en Actions. La release y los instaladores públicos siguen siendo la 0.6.0 ya entregada. El informe a Wine y las decisiones del detector Automático (condicionales o comandos sin cabecera Windows) permanecen pendientes; no se enviaron mensajes a terceros.
+
+### Continuación W2 — extensión conio Windows, 2026-12-12
+
+| Capacidad | Estado local | Evidencia / límite |
+|---|---|---|
+| Conio de Borland: operaciones básicas | Implementación local de `clrscr`, `gotoxy`, `wherex`, `wherey`, `textcolor`, `textbackground` y los 16 nombres de `COLORS`. | Cabecera MIT propia sobre la conio original de MinGW; usa Win32, sin descargar dependencias nuevas. El perfil Windows incorpora su carpeta tanto en C como en C++; el perfil nativo no cambia. No equivale a toda la API de Borland. |
+| Posición, colores y borrado | 9 comprobaciones C++ y 9 C correctas en macOS y Linux Docker; se conservan 7 de teclado MinGW por plataforma. | Coordenadas desde 1 en el área visible, colores 0–15, límites inválidos ignorados, borrado con atributos actuales y teclado original. `clrscr` conserva scrollback; `window`, `textmode`, parpadeo y vídeo directo quedan fuera. Compilación estricta adicional con conio antes de Winsock, windows.h, PlaySound y STL. |
+| Integración IDE y distribución | 429 comprobaciones correctas en Cocoa y 429 en Qt5. | La integración añade el archivo a los recursos reubicados y compila/ejecuta C++, proyectos y un archivo C independiente. DMG/DEB copian el directorio completo; el ensamblado PKG incorpora explícitamente la nueva cabecera y su verificador contrasta sus bytes. No se generaron instaladores nuevos. |
+
+La primera integración macOS falló al inicializar un prefijo de prueba inexistente directamente bajo `/tmp`, cuyo propietario no era el usuario de Wine; se creó la carpeta privada antes de repetir. Linux alcanzó el límite de cinco segundos del arnés al compilar SDK/STL en emulación; el plazo de espera de compilación de las pruebas pasa a 30 segundos, sin alterar la cancelación del IDE. Los resultados anteriores se conservan como historial. Esta continuación no resuelve `graphics.h`, el detector condicional, la depuración Windows ni la comprobación F11 manual. Tampoco acredita Linux físico o estabilidad de la matriz Winsock que falló en la repetición anterior.
+
+### Conio de Borland en `conio2.h` — 2026-12-12
+
+La primera versión de la extensión, en `Compat/windows/include/conio.h`, rompía código que compilaba antes. Con el compilador incluido, `error: redefinition of 'gotoxy'` aparecía en un programa con su propio `gotoxy` (el patrón habitual en Dev-C++, cuya conio nunca lo trajo), y `redefinition of enumerator 'RED'` en un `enum` propio con `RED`/`GREEN`. Ahora:
+
+| Cabecera | Contenido |
+|---|---|
+| `<conio.h>` | La de MinGW (`include_next`), más los alias `cputs`/`cgets` que la UCRT no exporta. Sin funciones de Borland ni colores. |
+| `<conio2.h>` (opcional) | `clrscr`, `gotoxy`, `wherex`, `wherey`, `textcolor`, `textbackground` y los 16 `COLORS`, sobre la `<conio.h>` anterior. Es el nombre del antiguo paquete conio2 de Dev-C++. El modo Automático lo envía a Windows. |
+
+Pruebas: el caso nuevo `conio_user_code` (un `gotoxy`/`clrscr` propio y un `enum` con `RED` usando `conio.h`); `borland_conio` y `borland_conio_c` incluyen ahora `conio2.h`; la integración compila el ejemplo C con `conio2.h`, y una regresión unitaria cubre la detección. Resultados: matriz completa correcta en macOS ARM64 y en Linux amd64 (Docker con Xvfb, no hardware físico): `conio_user_code` 2/2, `borland_conio` 9/9 en C++ y 9/9 en C, y el resto con los mismos recuentos. Integración Cocoa 430/430 (con `conio2.h` en la cabecera auxiliar y en el ejemplo C) y 35 comprobaciones del detector. Qt5 no se repitió. En Linux, `conio_scan` acababa en TIMEOUT porque Wine abre `winedbg` tras el aviso de `__conio_common_vcscanf`; `run.py` acepta ahora también ese caso como hueco conocido cuando aparece el aviso (comprobado en los dos sistemas).
+
+### Auditoría W3 y API Borland/conio — 2026-12-12
+
+Informe completo: [Compat/API-AUDIT.md](Compat/API-AUDIT.md). Inventario por función: [Compat/API-COVERAGE.json](Compat/API-COVERAGE.json). Se revisa BGI/conio, no todo el SDK histórico de Borland. La implementación existente es propia y MIT, sobre SDL3; WinBGIm no está integrado en el perfil Windows.
+
+| Área revisada | Resultado local | Qué sigue abierto |
+|---|---|---|
+| Inventario BGI | Comparadas 114 funciones de una referencia WinBGIm con huella SHA-256 registrada. El prototipo declara 21 gráficas y ofrece otras dos de teclado al incluir conio. | El inventario no certifica firma/ABI completos, macros, estructuras ni todas las versiones de BGI. Las entradas ausentes quedan individualizadas en el JSON. |
+| Todas las funciones gráficas del prototipo | 83 comprobaciones correctas en Metal/macOS ARM64 y otras 83 en Linux ARM64 nativo con SDL3 software/dummy. UBSan estricto sin errores. Pasan también el ejemplo, la API C y todas las funciones de conio nativas mediante PTY/ANSI/eco/restauración normal. | GPU física Linux, teclado físico completo, Unicode/IME, fuentes BGI y errores reales de agotamiento del renderer. El prototipo sigue siendo optativo; no habilita graphics en F11. |
+| Errores de dibujo y eventos | Reproducidos y corregidos tres desbordamientos de enteros y la aceptación de teclado/cierre ajenos. La inicialización devuelve fallo si el primer borrado/presentación deja un error. | La suite inicial produjo 9 fallos (cuatro de teclado eran consecuencia del cierre ajeno). El fallo real del renderer durante la inicialización no se inyectó. La cola SDL sigue siendo global; no se ofrece integración embebida con otras aplicaciones SDL. |
+| Cabeceras libres | Paleta única compartida; conio nativa puede incluirse sola, en C/C++, y ambos órdenes funcionan. Corregido el reenvío circular de bits que dejaba vacía la biblioteca estándar bajo GCC 13.3. | La API nativa no es toda la conio DOS; estilos, ventanas, vídeo directo y modos siguen ausentes. |
+| Conio Windows/UCRT | Inventariados 30 nombres habituales: 15 declarados. Corregidos los alias antiguos cputs/cgets sin símbolos enlazables. La ejecución cubre 30 comprobaciones compatibles por plataforma (11 base, 1 cgets, 9 extensión C++ y 9 C). | cscanf aborta en los dos motores al llegar a `ucrtbase.dll.__conio_common_vcscanf`, sin implementar en Wine. Se conserva como `known_runtime_gap`, nunca como pass; solo se reconoce ese diagnóstico exacto con salida no nula, sin timeout, sin finalización ni aserciones fallidas. No se añadió una emulación incompleta de scanf. |
+| IDE y distribución | 430 comprobaciones de integración correctas en Cocoa y 430 en Qt5, con la paleta y cabeceras en recursos reubicados, proyectos y archivos C/C++. | No se construyeron nuevos DMG/PKG/DEB ni se publicaron cambios. El perfil Windows sigue fallando al incluir graphics.h por cabecera ausente; integrar un backend BGI revisado y comprobarlo desde F11 es el siguiente trabajo W3. |
+
+SDL3 3.4.20 se compiló solo en el contenedor de prueba Linux, con fuente y huella registradas; no se añadió una dependencia al producto. Se conserva el fallo anterior de Winsock en amd64 emulado: la pasada gráfica ARM64 nativa no lo resuelve ni lo reclasifica. Los abortos originales de entrada conio se conservaron antes de separar los casos de prueba. Los cambios siguen locales sobre la release pública 0.6.0.
 
 ### Ejemplos jugables Windows — 2026-12-12
 
@@ -62,6 +149,10 @@ Petición adicional del usuario del 2026-12-12: actualizar GitHub Pages, cuyo hi
 ## Formato de las notas 0.6.0
 
 Corrección del 2026-12-12 tras la captura del usuario: se eliminan los saltos manuales dentro de párrafos y elementos de lista de las notas, manteniendo el contenido y las tablas. GitHub Releases ajusta ahora las líneas al espacio disponible. Las notas publicadas usan enlaces absolutos a los documentos del repositorio. No se cambian los instaladores ni sus hashes.
+
+## Ficha de transferencia a Claude
+
+El 2026-12-12 se generó localmente [la ficha técnica para Claude](FICHA_TECNICA_PENGUIN_CPP_PARA_CLAUDE_0.6.0.md): arquitectura, evolución, decisiones, evidencias, distribución, ejemplos y pendientes. Es una instantánea para adjuntar al otro asistente; no se ha enviado ni se ha modificado su memoria. La ficha no cambia el código ni los instaladores publicados.
 
 ## Trabajo abierto
 

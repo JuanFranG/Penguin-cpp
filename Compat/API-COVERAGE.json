@@ -1,0 +1,938 @@
+{
+  "review_date": "2026-12-12",
+  "scope": "Function-level comparison to this WinBGIm 6.0 reference; not every historical Borland SDK function, overload, type or macro.",
+  "reference": {
+    "url": "https://raw.githubusercontent.com/dbautsch/winbgim/main/graphics.h",
+    "sha256": "61122e90493c2cb9f55c6a96c5c44698eb51486907b4ac2614875da1c16577e6",
+    "function_count": 114,
+    "upstream_declarations_not_equivalent_to_runtime_support": true
+  },
+  "native_graphics_declarations": [
+    "bar",
+    "circle",
+    "cleardevice",
+    "closegraph",
+    "delay",
+    "getbkcolor",
+    "getcolor",
+    "getmaxx",
+    "getmaxy",
+    "getpixel",
+    "grapherrormsg",
+    "graphresult",
+    "initgraph",
+    "initwindow",
+    "line",
+    "outtextxy",
+    "putpixel",
+    "rectangle",
+    "setbkcolor",
+    "setcolor",
+    "setfillstyle"
+  ],
+  "graphics": [
+    {
+      "name": "COLOR",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "arc",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "bar",
+      "native": "available_subset",
+      "windows_graphics": "header_missing",
+      "note": "Verified for the prototype contract; not full BGI ABI/behavior equivalence."
+    },
+    {
+      "name": "bar3d",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "circle",
+      "native": "available_subset",
+      "windows_graphics": "header_missing",
+      "note": "Verified for the prototype contract; not full BGI ABI/behavior equivalence."
+    },
+    {
+      "name": "cleardevice",
+      "native": "available_subset",
+      "windows_graphics": "header_missing",
+      "note": "Verified for the prototype contract; not full BGI ABI/behavior equivalence."
+    },
+    {
+      "name": "clearmouseclick",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "clearresizeevent",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "clearviewport",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "closegraph",
+      "native": "available_subset",
+      "windows_graphics": "header_missing",
+      "note": "No window ID parameter; closes the single prototype window."
+    },
+    {
+      "name": "converttorgb",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "delay",
+      "native": "available_subset",
+      "windows_graphics": "header_missing",
+      "note": "Unsigned milliseconds; pumps events while a graphics window exists."
+    },
+    {
+      "name": "detectgraph",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "drawpoly",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "ellipse",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "fillellipse",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "fillpoly",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "floodfill",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "getactivepage",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "getarccoords",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "getaspectratio",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "getbkcolor",
+      "native": "available_subset",
+      "windows_graphics": "header_missing",
+      "note": "16 indexed colors only."
+    },
+    {
+      "name": "getch",
+      "native": "requires_conio_header",
+      "windows_graphics": "header_missing",
+      "note": "Provided through conio.h, not graphics.h alone; limited ASCII/keyboard semantics."
+    },
+    {
+      "name": "getcolor",
+      "native": "available_subset",
+      "windows_graphics": "header_missing",
+      "note": "16 indexed colors only."
+    },
+    {
+      "name": "getcurrentwindow",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "getdefaultpalette",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "getdisplaycolor",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "getdrivername",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "getfillpattern",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "getfillsettings",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "getgraphmode",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "getimage",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "getlinesettings",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "getmaxcolor",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "getmaxheight",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "getmaxmode",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "getmaxwidth",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "getmaxx",
+      "native": "available_subset",
+      "windows_graphics": "header_missing",
+      "note": "Verified for the prototype contract; not full BGI ABI/behavior equivalence."
+    },
+    {
+      "name": "getmaxy",
+      "native": "available_subset",
+      "windows_graphics": "header_missing",
+      "note": "Verified for the prototype contract; not full BGI ABI/behavior equivalence."
+    },
+    {
+      "name": "getmodename",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "getmoderange",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "getmouseclick",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "getpalette",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "getpalettesize",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "getpixel",
+      "native": "available_subset",
+      "windows_graphics": "header_missing",
+      "note": "Palette index only, no arbitrary RGB result."
+    },
+    {
+      "name": "getrefreshingbgi",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "gettextsettings",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "getviewsettings",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "getvisualpage",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "getwindowheight",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "getwindowwidth",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "getx",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "gety",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "graphdefaults",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "grapherrormsg",
+      "native": "available_subset",
+      "windows_graphics": "header_missing",
+      "note": "Returns const char*, custom argument/backend errors; not identical BGI error enumeration."
+    },
+    {
+      "name": "graphresult",
+      "native": "available_subset",
+      "windows_graphics": "header_missing",
+      "note": "Verified for the prototype contract; not full BGI ABI/behavior equivalence."
+    },
+    {
+      "name": "imagesize",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "initgraph",
+      "native": "available_subset",
+      "windows_graphics": "header_missing",
+      "note": "Fixed 640x480 VGA; ignores requested driver/mode/path, no external BGI drivers."
+    },
+    {
+      "name": "initwindow",
+      "native": "available_subset",
+      "windows_graphics": "header_missing",
+      "note": "Single window, only width/height/title, constant success ID; no WinBGIm window positioning or flags."
+    },
+    {
+      "name": "installuserdriver",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "installuserfont",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "ismouseclick",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "isresizeevent",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "kbhit",
+      "native": "requires_conio_header",
+      "windows_graphics": "header_missing",
+      "note": "Provided through conio.h, not graphics.h alone; limited ASCII/keyboard semantics."
+    },
+    {
+      "name": "line",
+      "native": "available_subset",
+      "windows_graphics": "header_missing",
+      "note": "Verified for the prototype contract; not full BGI ABI/behavior equivalence."
+    },
+    {
+      "name": "linerel",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "lineto",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "mousex",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "mousey",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "moverel",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "moveto",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "outstream",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "outstreamxy",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "outtext",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "outtextxy",
+      "native": "available_subset",
+      "windows_graphics": "header_missing",
+      "note": "SDL debug font; no BGI font, justification or Unicode equivalence."
+    },
+    {
+      "name": "pieslice",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "printimage",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "putimage",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "putpixel",
+      "native": "available_subset",
+      "windows_graphics": "header_missing",
+      "note": "Verified for the prototype contract; not full BGI ABI/behavior equivalence."
+    },
+    {
+      "name": "readimagefile",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "rectangle",
+      "native": "available_subset",
+      "windows_graphics": "header_missing",
+      "note": "Verified for the prototype contract; not full BGI ABI/behavior equivalence."
+    },
+    {
+      "name": "refreshallbgi",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "refreshbgi",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "registerbgidriver",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "registerbgifont",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "registermousehandler",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "restorecrtmode",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "sector",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "setactivepage",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "setallpalette",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "setaspectratio",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "setbkcolor",
+      "native": "available_subset",
+      "windows_graphics": "header_missing",
+      "note": "Changes the color used for the next clear; no palette replacement."
+    },
+    {
+      "name": "setcolor",
+      "native": "available_subset",
+      "windows_graphics": "header_missing",
+      "note": "16 indexed colors only; no RGB COLOR value."
+    },
+    {
+      "name": "setcurrentwindow",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "setfillpattern",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "setfillstyle",
+      "native": "available_subset",
+      "windows_graphics": "header_missing",
+      "note": "EMPTY_FILL/SOLID_FILL only."
+    },
+    {
+      "name": "setgraphbufsize",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "setgraphmode",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "setlinestyle",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "setmousequeuestatus",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "setpalette",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "setrefreshingbgi",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "setrgbpalette",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "settextjustify",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "settextstyle",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "setusercharsize",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "setviewport",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "setvisualpage",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "setwritemode",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "showerrorbox",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "swapbuffers",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "textheight",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "textwidth",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    },
+    {
+      "name": "writeimagefile",
+      "native": "absent",
+      "windows_graphics": "header_missing",
+      "note": ""
+    }
+  ],
+  "conio_declaration_probes": [
+    {
+      "name": "cgets",
+      "native": "absent",
+      "windows": "declared",
+      "native_runtime": "absent",
+      "windows_runtime": "verified_subset"
+    },
+    {
+      "name": "cprintf",
+      "native": "absent",
+      "windows": "declared",
+      "native_runtime": "absent",
+      "windows_runtime": "verified_subset"
+    },
+    {
+      "name": "cputs",
+      "native": "absent",
+      "windows": "declared",
+      "native_runtime": "absent",
+      "windows_runtime": "verified_subset"
+    },
+    {
+      "name": "cscanf",
+      "native": "absent",
+      "windows": "declared",
+      "native_runtime": "absent",
+      "windows_runtime": "known_wine_abort"
+    },
+    {
+      "name": "clreol",
+      "native": "absent",
+      "windows": "absent",
+      "native_runtime": "absent",
+      "windows_runtime": "absent"
+    },
+    {
+      "name": "clrscr",
+      "native": "declared",
+      "windows": "declared",
+      "native_runtime": "verified_subset",
+      "windows_runtime": "verified_subset"
+    },
+    {
+      "name": "delline",
+      "native": "absent",
+      "windows": "absent",
+      "native_runtime": "absent",
+      "windows_runtime": "absent"
+    },
+    {
+      "name": "getch",
+      "native": "declared",
+      "windows": "declared",
+      "native_runtime": "verified_subset",
+      "windows_runtime": "verified_subset"
+    },
+    {
+      "name": "getche",
+      "native": "declared",
+      "windows": "declared",
+      "native_runtime": "verified_subset",
+      "windows_runtime": "verified_subset"
+    },
+    {
+      "name": "getpass",
+      "native": "absent",
+      "windows": "absent",
+      "native_runtime": "absent",
+      "windows_runtime": "absent"
+    },
+    {
+      "name": "gettext",
+      "native": "absent",
+      "windows": "absent",
+      "native_runtime": "absent",
+      "windows_runtime": "absent"
+    },
+    {
+      "name": "gettextinfo",
+      "native": "absent",
+      "windows": "absent",
+      "native_runtime": "absent",
+      "windows_runtime": "absent"
+    },
+    {
+      "name": "gotoxy",
+      "native": "declared",
+      "windows": "declared",
+      "native_runtime": "verified_subset",
+      "windows_runtime": "verified_subset"
+    },
+    {
+      "name": "highvideo",
+      "native": "absent",
+      "windows": "absent",
+      "native_runtime": "absent",
+      "windows_runtime": "absent"
+    },
+    {
+      "name": "insline",
+      "native": "absent",
+      "windows": "absent",
+      "native_runtime": "absent",
+      "windows_runtime": "absent"
+    },
+    {
+      "name": "kbhit",
+      "native": "declared",
+      "windows": "declared",
+      "native_runtime": "verified_subset",
+      "windows_runtime": "verified_subset"
+    },
+    {
+      "name": "lowvideo",
+      "native": "absent",
+      "windows": "absent",
+      "native_runtime": "absent",
+      "windows_runtime": "absent"
+    },
+    {
+      "name": "movetext",
+      "native": "absent",
+      "windows": "absent",
+      "native_runtime": "absent",
+      "windows_runtime": "absent"
+    },
+    {
+      "name": "normvideo",
+      "native": "absent",
+      "windows": "absent",
+      "native_runtime": "absent",
+      "windows_runtime": "absent"
+    },
+    {
+      "name": "putch",
+      "native": "absent",
+      "windows": "declared",
+      "native_runtime": "absent",
+      "windows_runtime": "verified_subset"
+    },
+    {
+      "name": "puttext",
+      "native": "absent",
+      "windows": "absent",
+      "native_runtime": "absent",
+      "windows_runtime": "absent"
+    },
+    {
+      "name": "textattr",
+      "native": "absent",
+      "windows": "absent",
+      "native_runtime": "absent",
+      "windows_runtime": "absent"
+    },
+    {
+      "name": "textbackground",
+      "native": "declared",
+      "windows": "declared",
+      "native_runtime": "verified_subset",
+      "windows_runtime": "verified_subset"
+    },
+    {
+      "name": "textcolor",
+      "native": "declared",
+      "windows": "declared",
+      "native_runtime": "verified_subset",
+      "windows_runtime": "verified_subset"
+    },
+    {
+      "name": "textmode",
+      "native": "absent",
+      "windows": "absent",
+      "native_runtime": "absent",
+      "windows_runtime": "absent"
+    },
+    {
+      "name": "ungetch",
+      "native": "absent",
+      "windows": "declared",
+      "native_runtime": "absent",
+      "windows_runtime": "verified_subset"
+    },
+    {
+      "name": "wherex",
+      "native": "absent",
+      "windows": "declared",
+      "native_runtime": "absent",
+      "windows_runtime": "verified_subset"
+    },
+    {
+      "name": "wherey",
+      "native": "absent",
+      "windows": "declared",
+      "native_runtime": "absent",
+      "windows_runtime": "verified_subset"
+    },
+    {
+      "name": "window",
+      "native": "absent",
+      "windows": "absent",
+      "native_runtime": "absent",
+      "windows_runtime": "absent"
+    },
+    {
+      "name": "_setcursortype",
+      "native": "absent",
+      "windows": "absent",
+      "native_runtime": "absent",
+      "windows_runtime": "absent"
+    }
+  ],
+  "windows_header_note": "Since the local 2026-12-12 split, clrscr, gotoxy, wherex, wherey, textcolor, textbackground and the COLORS names are declared only by the opt-in <conio2.h>; <conio.h> keeps MinGW declarations plus the cputs/cgets aliases. Earlier probes counted them under conio.h.",
+  "probe_scope": "conio declaration probes: Clang C++17 native headers and bundled LLVM-MinGW Windows headers. Declaration presence alone does not certify behavior.",
+  "evidence": {
+    "native_graphics": "83 checks on Metal/macOS ARM64 and SDL software/dummy Linux ARM64, strict undefined-behavior sanitizer; full native suite also passes C API and terminal tests.",
+    "windows_conio": "30 supported checks per platform (11 base, 1 cgets, 9 C++ extension, 9 C extension); cscanf known Wine/UCRT abort remains unsupported; graphics header remains absent.",
+    "ide_integration": "430 checks each on Cocoa and Qt5 with relocated palette/conio resources."
+  }
+}

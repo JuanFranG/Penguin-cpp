@@ -38,7 +38,8 @@ else:
     except (FileNotFoundError, subprocess.CalledProcessError):
         parser.error('SDL3 development files and pkg-config are required')
 for name, source in [('legacy_demo', 'examples/legacy_demo.cpp'),
-                     ('console_test', 'tests/console.cpp')]:
+                     ('console_test', 'tests/console.cpp'),
+                     ('graphics_audit', 'tests/graphics_audit.cpp')]:
     subprocess.run(compiler + flags + [str(root / 'src/compat.cpp'),
                    str(root / source), '-o', str(out / name)] + libraries,
                    check=True)
@@ -53,5 +54,6 @@ print('Built', out / 'c_api', flush=True)
 if args.run_tests:
     subprocess.run([str(out / 'legacy_demo'), '--verify'], check=True)
     subprocess.run([str(out / 'c_api')], check=True)
+    subprocess.run([str(out / 'graphics_audit')], check=True)
     subprocess.run([sys.executable, str(root / 'tests/terminal_test.py'),
                     str(out / 'console_test')], check=True)

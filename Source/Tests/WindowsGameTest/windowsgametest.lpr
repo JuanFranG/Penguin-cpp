@@ -54,6 +54,8 @@ begin
       Check(not FileNeedsWindows(Temp + 'cycle.h'), 'cyclic includes terminate');
       Text := '#include <conio.h>'; SaveToFile(Temp + 'conio.c');
       Check(FileNeedsWindows(Temp + 'conio.c'), 'conio selects Windows');
+      Text := '#include <conio2.h>'; SaveToFile(Temp + 'conio.c');
+      Check(FileNeedsWindows(Temp + 'conio.c'), 'opt-in Borland conio2 selects Windows');
       Text := '#/**/include /* platform API */ <windows.h>'; SaveToFile(Temp + 'conio.c');
       Check(FileNeedsWindows(Temp + 'conio.c'), 'comments between include tokens still select Windows');
       Text := '#include <bits/stdc++.h>'; SaveToFile(Temp + 'native.cpp');
@@ -74,9 +76,9 @@ begin
     Check(HasArm64MachO(Config.Runner), 'test host is ARM64');
 {$ENDIF}
     Check(WindowsGameCommand(Config, PEFile, '"hello world" "$(touch injected)"', '', Args) = wgOK, 'runtime command assembled');
-    Check((Args.Count = 8) and (Args[0] = '/usr/bin/env') and
-      (Args[1] = 'WINEPREFIX=' + Config.Prefix) and (Args[4] = ParamStr(0)) and
-      (Args[5] = PEFile) and (Args[6] = 'hello world') and (Args[7] = '$(touch injected)'),
+    Check((Args.Count = 9) and (Args[0] = '/usr/bin/env') and
+      (Args[1] = 'WINEPREFIX=' + Config.Prefix) and (Args[4] = 'PENGUIN_MANAGED_RUN=1') and (Args[5] = ParamStr(0)) and
+      (Args[6] = PEFile) and (Args[7] = 'hello world') and (Args[8] = '$(touch injected)'),
       'spaces and shell syntax remain literal arguments');
     Config.Prefix := GetUserDir;
     Check(WindowsGameCommand(Config, PEFile, '', '', Args) = wgPrefixInvalid, 'home is not a runtime prefix');

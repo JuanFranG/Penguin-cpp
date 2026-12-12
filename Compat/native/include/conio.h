@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 #ifndef PENGUIN_CONIO_H
 #define PENGUIN_CONIO_H
+#include "../../common/include/penguin/colors.h"
 #ifdef __cplusplus
 extern "C" {
 #endif

@@ -53,6 +53,22 @@ jobs:
               --cxx "$RUNNER_TEMP/compiler-stage/usr/lib/penguin-cpp/windows-toolchain/bin/x86_64-w64-mingw32-clang++" \
               --runner /opt/wine-stable/bin/wine --prefix "$WINEPREFIX"
           '
+      - name: Windows compatibility matrix and scoped process cancellation
+        timeout-minutes: 8
+        run: |
+          export PATH="/opt/wine-stable/bin:$PATH"
+          export WINEPREFIX="$RUNNER_TEMP/windows-matrix-prefix" WINEARCH=win64 WINEDEBUG=-all
+          export WINEDLLOVERRIDES="mscoree,mshtml="
+          xvfb-run -a -s "-screen 0 1280x1024x24" sh -ec '
+            trap "wineserver -k || :; wineserver -w || :" EXIT
+            python3 Source/Tests/WindowsCompatMatrix/run.py \
+              --toolchain "$RUNNER_TEMP/compiler-stage/usr/lib/penguin-cpp/windows-toolchain" \
+              --runner /opt/wine-stable/bin/wine --prefix "$WINEPREFIX" --label linux-ci
+            python3 Source/Tests/WindowsCompatMatrix/process_lifetime.py \
+              --toolchain "$RUNNER_TEMP/compiler-stage/usr/lib/penguin-cpp/windows-toolchain" \
+              --runner /opt/wine-stable/bin/wine \
+              --output Source/Tests/WindowsCompatMatrix/build/linux-ci/process-lifetime-results.json
+          '
       - name: Windows shader games, WinMM and keyboard-driven matrices
         timeout-minutes: 8
         run: |
@@ -99,6 +115,8 @@ jobs:
           path: |
             Source/Tests/WindowsGameTest/build/console*.log
             Source/Tests/WindowsGameTest/build/console-results.json
+            Source/Tests/WindowsCompatMatrix/build/linux-ci/*.json
+            Source/Tests/WindowsCompatMatrix/build/linux-ci/*.log
             ${{ runner.temp }}/windows-examples/*-test.txt
             ${{ runner.temp }}/windows-examples/*-frame.bmp
             ${{ runner.temp }}/windows-examples/Matrix-terminal.log

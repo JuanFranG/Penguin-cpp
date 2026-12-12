@@ -212,7 +212,9 @@ procedure WaitCompile;
 var Start:QWord;
 begin
  Start:=GetTickCount64;
- while C.Compiling and (GetTickCount64-Start<5000) do CheckSynchronize(10);
+ // Windows SDK + STL compilation can exceed five seconds under CI emulation.
+ // Keep a finite deadline; this is a build wait, not the cancellation deadline.
+ while C.Compiling and (GetTickCount64-Start<30000) do CheckSynchronize(10);
  Check(not C.Compiling,'compiler completes');
 end;
 procedure WaitMainCompile;
@@ -516,6 +518,9 @@ begin
 end;
 
 procedure WindowsBuildTests;
+const PlatformHeader = '#include <winsock2.h>'+#10+
+  '#/**/include /* Windows API */ <windows.h>'+#10+
+  '#include <conio.h>'+#10+'#include <conio2.h>'+#10+'#include <mmsystem.h>';
 var Config:TWindowsGameConfig; ProjectCopy:TProject; Commands,Text:TStringList;
   Repo,Resources,Probe,Marker,Output,OldDir,ManagedPrefix,Server:String; Recovery:TSearchRec; Monitor:TTimer; Watcher:TCallbacks; Native:TdevCompilerSet;
   procedure RunProbe(const Executable,Page:String);
@@ -537,6 +542,13 @@ begin
   PChar(Resources+'Compat/windows/tools/bin/make'));
  Check(CopyFile(Repo+'/Compat/windows/console-startup.c',Resources+'Compat/windows/console-startup.c'),'copy console support fixture');
  Check(CopyFile(Repo+'/Compat/windows/self-test.cpp',Resources+'Compat/windows/self-test.cpp'),'copy setup self-test fixture');
+ ForceDirectories(Resources+'Compat/windows/include');
+ Check(CopyFile(Repo+'/Compat/windows/include/conio.h',Resources+'Compat/windows/include/conio.h') and
+   CopyFile(Repo+'/Compat/windows/include/conio2.h',Resources+'Compat/windows/include/conio2.h'),
+   'copy Windows conio extension into the selected environment');
+ ForceDirectories(Resources+'Compat/common/include/penguin');
+ Check(CopyFile(Repo+'/Compat/common/include/penguin/colors.h',Resources+'Compat/common/include/penguin/colors.h'),
+   'copy shared palette names into the selected environment');
  ForceDirectories(Resources+'Compat/common/include/bits');
  Check(CopyFile(Repo+'/Compat/common/include/bits/stdc++.h',Resources+'Compat/common/include/bits/stdc++.h'),
    'copy shared C++ header into the selected environment');
@@ -600,16 +612,22 @@ begin
    ProjectCopy.Options.WindowsGame.ConsoleProfile:=wcProgram; Config.ConsoleProfile:=wcProgram;
    Check(C.Compile,'project program-controlled build starts'); WaitCompile;
    Check(C.Succeeded,'program-controlled project relinks without startup support'); RunProbe(ProjectCopy.Executable,'0');
-   Text.Text := '#include <windows.h>'+LineEnding+'#include <conio.h>'+LineEnding+
+   Text.Text := '#include <windows.h>'+LineEnding+
      '#include <bits/stdc++.h>'+LineEnding+'#include <math.h>'+LineEnding+'#include <stdlib.h>'+LineEnding+
      'int main(int n,char**v){if(n<2||!GetCurrentProcessId()||fabs(sqrt(81.)-9.)>1e-6)return 1;'+
      'std::vector<int>a{1,2,3};if(std::accumulate(a.begin(),a.end(),0)!=6)return 2;'+
      'void*p=malloc(8);if(!p)return 3;free(p);(void)_kbhit();'+
+     'clrscr();gotoxy(1,1);textcolor(7);textbackground(0);(void)wherex();(void)wherey();'+
      'HANDLE e=CreateEventA(0,TRUE,FALSE,0);if(!e)return 4;SetEvent(e);'+
      'if(WaitForSingleObject(e,1000)!=WAIT_OBJECT_0)return 5;CloseHandle(e);'+
+     'HDC dc=CreateCompatibleDC(0);if(!dc)return 7;DeleteDC(dc);'+
+     'TIMECAPS tc;if(timeGetDevCaps(&tc,sizeof(tc))!=TIMERR_NOERROR)return 8;'+
+     'WSADATA wd;if(WSAStartup(MAKEWORD(2,2),&wd))return 9;'+
+     'SOCKET s=socket(AF_INET,SOCK_DGRAM,IPPROTO_UDP);if(s==INVALID_SOCKET)return 10;'+
+     'closesocket(s);WSACleanup();'+
      'FILE*f=fopen(v[1],"wb");if(!f)return 6;fputs("WINDOWS_HEADERS_OK",f);fclose(f);return 0;}';
    ForceDirectories(Dir+'Windows headers');
-   AtomicWriteFile(Dir+'Windows headers/platform-api.h','#/**/include /* Windows API */ <windows.h>');
+   AtomicWriteFile(Dir+'Windows headers/platform-api.h',PlatformHeader);
    Text.Text:=StringReplace(Text.Text,'#include <windows.h>','#include <platform-api.h>',[]);
    Text.SaveToFile(Probe);
    ProjectCopy.Options.Includes.Add('Windows headers');
@@ -620,14 +638,14 @@ begin
    Check(C.Succeeded,'Windows project finds bits in its selected resource directory');
    RunProbe(ProjectCopy.Executable,'0');
    Check(Trim(ReadText(Marker))='WINDOWS_HEADERS_OK',
-     'Windows API, conio, bits, math and stdlib execute correctly together');
+     'Windows API, GDI, WinMM, Winsock and standard libraries execute together');
    C.Clean; WaitCompile;
    Check(not FileExists(ProjectCopy.Executable+'.penguin-console.win.o'),'Clean removes console support from an earlier profile');
   finally C.Free end;
   // A standalone source follows local headers without project include settings.
   Text.Text:=StringReplace(Text.Text,'#include <platform-api.h>','#include "platform-api.h"',[]);
   Text.SaveToFile(Probe);
-  AtomicWriteFile(Dir+'platform-api.h','#/**/include /* Windows API */ <windows.h>');
+  AtomicWriteFile(Dir+'platform-api.h',PlatformHeader);
   Config.Mode:=cmAutomatic; Config.ConsoleProfile:=wcProgram;
   C:=TProbeCompiler.Create;
   try
@@ -638,6 +656,16 @@ begin
    Check(C.Succeeded,'standalone finds shared bits in the selected environment');
    RunProbe(ChangeFileExt(Probe,'.exe'),'0');
    Check(Trim(ReadText(Marker))='WINDOWS_HEADERS_OK','Automatic standalone executes Windows and standard APIs');
+   C.CompilerSet:=Native; C.SourceFile:=Dir+'conio c.c';
+   AtomicWriteFile(C.SourceFile,'#include <conio2.h>'+LineEnding+'#include <stdio.h>'+LineEnding+
+     'int main(int n,char**v){if(n<2)return 1;clrscr();gotoxy(2,2);'+
+     'textcolor(YELLOW);textbackground(BLUE);(void)wherex();(void)wherey();'+
+     'FILE*f=fopen(v[1],"wb");if(!f)return 2;fputs("CONIO_C_OK",f);fclose(f);return 0;}');
+   Check(C.Compile,'C standalone selects Windows from conio2 and starts compilation'); WaitCompile;
+   Check(C.Succeeded,'C compiler finds the Windows conio extension');
+   RunProbe(ChangeFileExt(C.SourceFile,'.exe'),'0');
+   Check(Trim(ReadText(Marker))='CONIO_C_OK','C standalone executes with the conio extension');
+   C.SourceFile:=Probe;
    // Each IDE build action supplies its selected base compiler profile again.
    C.CompilerSet:=Native;
    Config.Mode:=cmNative; C.StandaloneConfig:=Config;

@@ -2,12 +2,10 @@
  * Penguin native compatibility prototype. See ../README.md for coverage. */
 #ifndef PENGUIN_GRAPHICS_H
 #define PENGUIN_GRAPHICS_H
+#include "../../common/include/penguin/colors.h"
 #ifdef __cplusplus
 extern "C" {
 #endif
-enum { BLACK, BLUE, GREEN, CYAN, RED, MAGENTA, BROWN, LIGHTGRAY,
-       DARKGRAY, LIGHTBLUE, LIGHTGREEN, LIGHTCYAN, LIGHTRED, LIGHTMAGENTA, YELLOW, WHITE
-     };
 enum { DETECT = 0, VGA = 9, VGAHI = 2, EMPTY_FILL = 0, SOLID_FILL = 1,
        grOk = 0, grNoInitGraph = -1, grInvalidArgument = -11, grBackendError = -100
      };

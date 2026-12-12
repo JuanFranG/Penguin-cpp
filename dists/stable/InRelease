@@ -4,31 +4,31 @@ Hash: SHA512
 Architectures: amd64
 Codename: stable
 Components: main
-Date: Sat, 05 Dec 2026 03:58:49 +0000
+Date: Sat, 12 Dec 2026 16:18:46 +0000
 Description: Penguin cpp, a C and C++ IDE for learning
 Label: Penguin cpp
 Origin: Penguin cpp
 Suite: stable
 MD5Sum:
- 7d46b3d3e50d724f7b310180e2221ada              201 Release
- 2ac7f39c51c306fcfa71ba421a15684b            18412 main/binary-amd64/Packages
- dd23689238859e63b163feb8d7423c26             3886 main/binary-amd64/Packages.gz
+ c281d922b11f7dc33fb67325ffc306a7              201 Release
+ 9f71f5511857f1fce5c82d54dfd9b957            20082 main/binary-amd64/Packages
+ 2e80437c70d161143c9d27032c98fa39             4117 main/binary-amd64/Packages.gz
 SHA1:
- 48da7cc35874553775fbfc068ce92ca30585f075              201 Release
- 07a7cb50066ecc952b7ba05d25d3800374c1434b            18412 main/binary-amd64/Packages
- fcb61b8f19cd1693ff0b99378cb3cd3d96e098de             3886 main/binary-amd64/Packages.gz
+ 9867c168e3a9ec1358e85407b235acef4e810f56              201 Release
+ 5cd9bda35e347abdafdf99eec6e30715b790f678            20082 main/binary-amd64/Packages
+ a6d5ede1fc98a260cc39537ce8233c0e385b242b             4117 main/binary-amd64/Packages.gz
 SHA256:
- 31e485ca63df6e14881c58c80f6be6dfdca5a0518b4cd2883c8cb3c3d0575e3a              201 Release
- 43fcc92c13aa74a666e312804da9310f49622813073c76c27736e7d7be0876a9            18412 main/binary-amd64/Packages
- fa31ac564c88ec041c002ff676fa52224555825d4d3807cf8def9514bd7ced65             3886 main/binary-amd64/Packages.gz
+ 80ae744cd15232bf01f5b7f080031adbadeb9933744f382ddf4cd0d6e51c529b              201 Release
+ 37a04789b50140b084d5c5eef8d6f415a3d192254a268f41fa7ea20fc4bffaea            20082 main/binary-amd64/Packages
+ e5da2fd834fbb0fa3bb3da9269fbaa6197ce1c6b54edf5189a80dd4a1baf3c6a             4117 main/binary-amd64/Packages.gz
 SHA512:
- 3c289acfb84bdd184b86f7d828ac5a472b668f31a88e3f01ad4b2cc0715c247c9cd812d10965b28ef99e54713d73c2c43b5b555463df06de6b003fab3d32de50              201 Release
- e9ecb6634711f2af10511fee50c66295b5a552944367b4c92134590da40c99b05816d3473f11fd1b77dc304697d4e64ead7128ed408160fd3e09403361fdbb31            18412 main/binary-amd64/Packages
- 1022229b4029a2279b6cba12f620de90acc7f261c4624bb520b389efc96a9e360d65c67e4fd58ae95470f1ed210b8c027e7fac56e14c6f4bc7a2eb3034cd274c             3886 main/binary-amd64/Packages.gz
+ a4c6da86b572972db207a96300cd5632c08d254af32f2af1f4d51405ca181199e95ac5f4e0c9de4c3ba55bf81f96a3dee2c91f4bb5cf574b2657d24df6c4cee7              201 Release
+ d7abbdaaf3f0a31291235af926fc1cdf6d6660534ff69091553f91c19d251885fc1bdc385fea67eace37712f5687c32ca17c51642fc7d7e2b44e6dc01dc50d66            20082 main/binary-amd64/Packages
+ 8278ad5d2d812a64be2f4be9a609e272d70773be852120aa791e53f2fc563f0741bb5c5f8dd59e98b7763157bb1ed8798f709d657aef8cff3a786c5fedb2ad8f             4117 main/binary-amd64/Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-iHUEARYKAB0WIQSwWx48kpg/9nSfnA0Y2SB+qTK1oQUCaxOL+QAKCRAY2SB+qTK1
-obmEAP9+WX06WPAXlaumbWPyfTMx02QTsCDJCYcgk+H3ERN3GgEAyQdSUc5sOD7Q
-uHJBZBoXsNF/ZhxaLdGiSBjUeec64w4=
-=A47x
+iHUEARYKAB0WIQSwWx48kpg/9nSfnA0Y2SB+qTK1oQUCax1z5gAKCRAY2SB+qTK1
+ofHqAP49CC65Bx4nVHnP5ORN8mPoT2LU8eV74edDwNHu+g98dQEAlm0hAiodie+2
+HAqIdR4GxFzln2zcmJWGRITBdc6q9AY=
+=c+Kl
 -----END PGP SIGNATURE-----

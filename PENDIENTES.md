@@ -55,6 +55,10 @@ Son ejemplos locales; no se ha publicado una nueva versión. Las compilaciones d
 
 La prioridad no implica que las bibliotecas o todas las APIs de `windows.h` ya estén soportadas. La matriz identificará lo verificado, lo que falla y lo que requiere implementación; compilar por sí solo no acredita ejecución correcta. En macOS se conserva el objetivo de motor ARM64/FEX sin dependencia de Rosetta. Los cambios de dependencias deben conservar la revisión de fuentes y redistribución existente.
 
+## Página de la 0.6.0
+
+Petición adicional del usuario del 2026-12-12: actualizar GitHub Pages, cuyo historial visible terminaba en 0.5.7. Se añaden 0.5.8 y 0.6.0, un indicador de versión actual, descarga de ejemplos y capturas reales de Pong/Tetris. Las capturas antiguas del IDE conservan su versión real. `check-site.py` contrasta ahora la versión visible y su enlace con `Source/Version.pas` para detectar una página desactualizada. Despliegue público y comprobación final pendientes de la publicación en curso.
+
 ## Trabajo abierto
 
 El inventario siguiente conserva el historial de la auditoría; su numeración no define el orden de ejecución. El trabajo activo se rige por la prioridad Windows indicada arriba. «Por revisar» identifica una pregunta de auditoría. «Por verificar» indica que falta una prueba en el entorno indicado.

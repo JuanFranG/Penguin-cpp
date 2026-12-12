@@ -1,6 +1,18 @@
 # Seguimiento de Penguin cpp
 
-Última revisión: 2026-12-12. La versión publicada es 0.6.0. La etiqueta v0.6.0 corresponde al commit 5de57198d9f0db5a88d1b9be9a3d17182ead931a. La anterior 0.5.8 QoL queda conservada en el historial.
+Última revisión: 2026-12-12. Se prepara la 0.6.1 (corrección de compatibilidad Windows); su estado de publicación y evidencia están en [QA 0.6.1](packaging/QA-0.6.1.md). La 0.6.0 sigue documentada abajo; su etiqueta v0.6.0 corresponde al commit 5de57198d9f0db5a88d1b9be9a3d17182ead931a. La anterior 0.5.8 QoL queda conservada en el historial.
+
+## Entrega 0.6.1 — 2026-12-12
+
+Petición del usuario: publicar como 0.6.1 el arreglo de `system("pause")`, `conio2.h`, las bibliotecas por defecto, la propiedad de procesos y la matriz, con una página aparte sobre la compatibilidad Windows (capturas reales y `.cpp` descargables de los ejemplos básicos, Pong, Tetris con sus shaders y el Snake de terminal).
+
+| Punto | Estado | Evidencia / qué falta |
+|---|---|---|
+| Código y pruebas | Listo en local | Matriz macOS y Linux amd64 (Docker), integración Cocoa 430, detector 35, procesos 19. Qt5 no repetido. |
+| Guía `Manual/es/windows.html` | Lista en local | Capturas reales de la app 0.6.1 de prueba en macOS: compilación con LLVM-MinGW, `pause` esperando, `conio2.h` con colores, `gotoxy` propio y Snake Unicode. Pong/Tetris reutilizan las capturas de la 0.6.0. Solo en español. |
+| Prueba de `pause` con tecla real | Pendiente del usuario | Las capturas muestran la espera; la tecla no se pudo enviar desde la automatización (Terminal solo admite clics). |
+| Observado al capturar | Por revisar | Abrir `Matrix.dev` pasándolo por línea de órdenes mostró «¿Cerrar el proyecto…?» al arrancar; se respondió No y el proyecto quedó abierto. No investigado. |
+| Publicación | Ver QA 0.6.1 | Etiqueta, CI, adjuntos y página. |
 
 ## Entrega 0.6.0
 

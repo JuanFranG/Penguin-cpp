@@ -18,7 +18,7 @@ class Page(HTMLParser):
             if key in a:self.refs.append(a[key])
         if tag=='img':self.images.append(a)
 pages={}
-for relative, language in [('index.html', 'en'), ('en/index.html', 'en'), ('es/index.html', 'es')]:
+for relative, language in [('index.html', 'en'), ('en/index.html', 'en'), ('es/index.html', 'es'), ('es/windows.html', 'es')]:
     f=manual/relative
     p=Page();p.feed(f.read_text());assert p.lang==language;pages[f.resolve()]=p
 for f,p in pages.items():

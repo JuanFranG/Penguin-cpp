@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Compatibilidad Windows en Penguin cpp: cómo ejecutar ejercicios con windows.h, conio y system(&quot;pause&quot;) en Linux y macOS, qué funciona, qué falta y ejemplos descargables.">
+<title>Penguin cpp — Programas Windows en Linux y macOS</title>
+<link rel="stylesheet" href="../manual.css"><script src="../manual.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Ir al contenido</a>
+<header class="site-header"><a class="brand" href="https://juanfrang.github.io/Penguin-cpp/"><img src="../assets/penguin.png" alt="" width="44" height="44"><span>Penguin cpp<small>COMPATIBILIDAD WINDOWS</small></span></a><nav aria-label="Proyecto"><a href="https://juanfrang.github.io/Penguin-cpp/">Proyecto</a><a href="index.html">Manual</a><a href="https://github.com/JuanFranG/Penguin-cpp/releases">Descargas y versiones</a><a href="https://github.com/JuanFranG/Penguin-cpp/issues">Informar de un problema</a></nav></header>
+<div class="manual-shell">
+<aside><details class="contents" open><summary>En esta página</summary><nav aria-label="Índice de la página"><a href="#start">01 · Qué es</a><a href="#use">02 · Cómo usarlo</a><a href="#pause">03 · <span translate="no">system("pause")</span></a><a href="#conio">04 · conio y conio2</a><a href="#games">05 · Pong y Tetris</a><a href="#snake">06 · Snake de terminal</a><a href="#status">07 · Qué funciona y qué falta</a><a href="#next">08 · Lo siguiente</a></nav><p class="sidebar-note">Penguin cpp 0.6.1<br>Linux y macOS<br>Capturas reales</p></details></aside>
+<main id="main">
+
+<section class="intro" id="start"><p class="eyebrow">COMPATIBILIDAD WINDOWS · EXPERIMENTAL</p><h1>Ejercicios de Windows,<br>en Linux y macOS.</h1><p class="lead">Muchos ejercicios de clase usan <code translate="no">windows.h</code>, <code translate="no">conio.h</code> o <code translate="no">system("pause")</code>. Penguin los compila como programas Windows y los ejecuta en tu equipo, sin instalar Windows.</p><div class="intro-links"><a class="button" href="#use">Empieza aquí</a><a href="#status">Qué funciona y qué falta →</a></div>
+<p class="edition">Para la versión <a href="https://github.com/JuanFranG/Penguin-cpp/releases/tag/v0.6.1">0.6.1</a>. Las capturas son reales: Penguin cpp 0.6.1 en macOS 26 con Apple Silicon, compilando con F11 y ejecutando en la Terminal.</p>
+<p class="note">Es una compatibilidad <strong>experimental</strong>: compila con LLVM-MinGW (software libre) y ejecuta con un motor Wine privado que no toca el Wine de tu sistema. No garantiza que cualquier programa Windows funcione igual que en Windows.</p>
+</section>
+
+<section id="use"><p class="eyebrow">02 / EMPIEZA AQUÍ</p><h2>Cómo usarlo</h2>
+<ol class="steps">
+<li><strong>Instala el entorno completo.</strong> En Linux, el paquete del repositorio APT, que trae el compilador y el motor. En macOS, el PKG o DMG <code translate="no">COMPLETE-UNSIGNED</code>. <a href="https://juanfrang.github.io/Penguin-cpp/#descargas">Instrucciones de instalación →</a></li>
+<li><strong>Deja el modo en Automatic.</strong> Está en <span class="ui" translate="no">Tools → Windows compatibility</span>. Si tu programa incluye una cabecera Windows (<code translate="no">windows.h</code>, <code translate="no">conio.h</code>, <code translate="no">conio2.h</code>, <code translate="no">winsock2.h</code>…), Penguin elige el compilador Windows solo. Usa <span class="ui" translate="no">Windows</span> si quieres forzarlo.</li>
+<li><strong>Pulsa <kbd>F11</kbd>.</strong> La primera vez el entorno se prepara; espera a que termine. Después, los programas de consola se abren en una terminal y los de ventanas, en su propia ventana.</li>
+</ol>
+<figure class="screenshot"><a href="../assets/compat/ide-pausa.png" data-viewer><img src="../assets/compat/ide-pausa.png" width="1100" height="591" loading="lazy" decoding="async" alt="Penguin cpp 0.6.1 con pausa.cpp abierto. El registro de compilación muestra x86_64-w64-mingw32-clang++ con 0 errores y 0 advertencias."></a><figcaption>El registro confirma el compilador Windows (<code translate="no">x86_64-w64-mingw32-clang++</code>): 0 errores, 0 advertencias.</figcaption></figure>
+</section>
+
+<section id="pause"><p class="eyebrow">03 / EL CLÁSICO DE CLASE</p><h2><code translate="no">system("pause")</code> ya espera tu tecla</h2>
+<p>En la 0.6.0, un programa con <code translate="no">system("pause")</code> se quedaba colgado: el motor Wine nunca avisaba de la tecla pulsada. Desde la 0.6.1, Penguin atiende <code translate="no">pause</code> (también <code translate="no">pause&gt;nul</code>) leyendo la tecla directamente. Cualquier otra orden, como <code translate="no">system("cls")</code>, sigue yendo a <code translate="no">cmd</code>.</p>
+<pre><code translate="no">#include &lt;windows.h&gt;
+#include &lt;iostream&gt;
+#include &lt;cstdlib&gt;
+using namespace std;
+
+int main()
+{
+    SetConsoleTitleA("Mi primer programa Windows");
+    cout &lt;&lt; "Hola desde un programa Windows en Penguin cpp" &lt;&lt; endl;
+    cout &lt;&lt; "La suma de 2 + 3 es " &lt;&lt; 2 + 3 &lt;&lt; endl;
+    system("pause");
+    return 0;
+}</code></pre>
+<figure class="screenshot"><a href="../assets/compat/consola-pausa.png" data-viewer><img src="../assets/compat/consola-pausa.png" width="860" height="140" loading="lazy" decoding="async" alt="Terminal con la salida del programa y el aviso Press any key to continue esperando una tecla."></a><figcaption>El programa espera en <q>Press any key to continue . . .</q> hasta que pulses una tecla.</figcaption></figure>
+<p><a href="../examples/windows-basics/pausa.cpp" download>Descargar pausa.cpp</a></p>
+</section>
+
+<section id="conio"><p class="eyebrow">04 / COLORES Y POSICIONES</p><h2><code translate="no">conio.h</code> y <code translate="no">conio2.h</code></h2>
+<div class="table-wrap"><table><thead><tr><th>Cabecera</th><th>Qué trae</th></tr></thead><tbody>
+<tr><td translate="no">&lt;conio.h&gt;</td><td>La de MinGW: <code translate="no">_getch</code>, <code translate="no">_kbhit</code>, <code translate="no">cputs</code>, <code translate="no">cprintf</code>, <code translate="no">cgets</code>… Sin funciones de Borland, así que <strong>tu propio <code translate="no">gotoxy</code> compila</strong>.</td></tr>
+<tr><td translate="no">&lt;conio2.h&gt;</td><td>Opcional, como el antiguo paquete conio2 de Dev-C++: <code translate="no">clrscr</code>, <code translate="no">gotoxy</code>, <code translate="no">wherex</code>, <code translate="no">wherey</code>, <code translate="no">textcolor</code>, <code translate="no">textbackground</code> y los 16 colores (<code translate="no">BLACK</code> … <code translate="no">WHITE</code>).</td></tr>
+</tbody></table></div>
+<h3>Con <code translate="no">conio2.h</code></h3>
+<pre><code translate="no">#include &lt;conio2.h&gt;
+#include &lt;cstdlib&gt;
+
+int main()
+{
+    clrscr();
+    textcolor(WHITE); textbackground(BLUE);
+    gotoxy(4, 2); cputs("  Penguin cpp  -  conio2.h  ");
+    textbackground(BLACK);
+    const int colores[] = {LIGHTRED, YELLOW, LIGHTGREEN, LIGHTCYAN, LIGHTMAGENTA};
+    const char *nombres[] = {"LIGHTRED", "YELLOW", "LIGHTGREEN", "LIGHTCYAN", "LIGHTMAGENTA"};
+    for (int i = 0; i &lt; 5; i++) {
+        textcolor(colores[i]);
+        gotoxy(6 + i * 2, 4 + i); cputs(nombres[i]);
+    }
+    textcolor(LIGHTGRAY);
+    gotoxy(4, 10); system("pause");
+    return 0;
+}</code></pre>
+<figure class="screenshot"><a href="../assets/compat/consola-conio2.png" data-viewer><img src="../assets/compat/consola-conio2.png" width="860" height="150" loading="lazy" decoding="async" alt="Terminal con un título blanco sobre azul y cinco nombres de colores escritos en diagonal con su color."></a><figcaption>Colores de texto y fondo, y posiciones con <code translate="no">gotoxy</code>.</figcaption></figure>
+<p><a href="../examples/windows-basics/colores.cpp" download>Descargar colores.cpp</a></p>
+<h3>Con tu propio <code translate="no">gotoxy</code></h3>
+<p>Es el patrón habitual en clase: <code translate="no">windows.h</code>, <code translate="no">conio.h</code> y una función <code translate="no">gotoxy</code> escrita por el alumno, incluso con un <code translate="no">enum</code> que usa <code translate="no">RED</code> o <code translate="no">GREEN</code>.</p>
+<figure class="screenshot"><a href="../assets/compat/consola-gotoxy.png" data-viewer><img src="../assets/compat/consola-gotoxy.png" width="860" height="145" loading="lazy" decoding="async" alt="Terminal con tres líneas Semaforo en ROJO, AMARILLO y VERDE colocadas con gotoxy, y el aviso Pulsa una tecla para salir."></a><figcaption>Un <code translate="no">gotoxy</code> propio con <code translate="no">SetConsoleCursorPosition</code> y un <code translate="no">enum Semaforo { RED, YELLOW, GREEN }</code>.</figcaption></figure>
+<p><a href="../examples/windows-basics/mi_gotoxy.cpp" download>Descargar mi_gotoxy.cpp</a></p>
+</section>
+
+<section id="games"><p class="eyebrow">05 / VENTANAS, SHADERS Y MÚSICA</p><h2>Pong y Tetris</h2>
+<p>Dos juegos completos hechos solo con lo que trae Windows: ventanas <strong>Win32</strong>, <strong>OpenGL/WGL</strong> con <strong>shaders GLSL</strong> para los efectos, y música original sintetizada con <strong>WinMM</strong>. No usan SDL, <code translate="no">graphics.h</code> ni SDK de pago. Abre <code translate="no">Pong.dev</code> o <code translate="no">Tetris.dev</code> y pulsa <kbd>F11</kbd>; deja los <code translate="no">.frag</code> junto al ejecutable.</p>
+<div class="platforms">
+<article><figure class="screenshot"><a href="../assets/compat/pong.png" data-viewer><img src="../assets/compat/pong.png" width="1034" height="776" loading="lazy" decoding="async" alt="Pong de Penguin cpp en ejecución con fondo animado por shader."></a><figcaption>Pong: fondo y brillo calculados en <code translate="no">pong.frag</code>.</figcaption></figure>
+<p><a href="../examples/windows-games/pong.cpp" download>pong.cpp</a> · <a href="../examples/windows-games/pong.frag" download>pong.frag</a> · <a href="../examples/windows-games/Pong.dev" download>Pong.dev</a></p></article>
+<article><figure class="screenshot"><a href="../assets/compat/tetris.png" data-viewer><img src="../assets/compat/tetris.png" width="1034" height="776" loading="lazy" decoding="async" alt="Tetris de Penguin cpp en ejecución con piezas iluminadas por shader."></a><figcaption>Tetris: piezas y efectos en <code translate="no">tetris.frag</code>.</figcaption></figure>
+<p><a href="../examples/windows-games/tetris.cpp" download>tetris.cpp</a> · <a href="../examples/windows-games/tetris.frag" download>tetris.frag</a> · <a href="../examples/windows-games/Tetris.dev" download>Tetris.dev</a></p></article>
+</div>
+<p>Los dos comparten <a href="../examples/windows-games/win32_game.h" download>win32_game.h</a> (ventana, OpenGL, shaders y sonido). Las instrucciones y controles están en el <a href="../examples/windows-games/README.md">README de los juegos</a>. Todo junto, en el ZIP de ejemplos de cada <a href="https://github.com/JuanFranG/Penguin-cpp/releases/latest">versión publicada</a>.</p>
+<p class="note">Estas capturas de Pong y Tetris son de la versión 0.6.0. En macOS se probaron con el renderizado Metal del motor; en Linux, en contenedor con renderizado por software. Faltan pruebas con GPU y audio en Linux físico.</p>
+</section>
+
+<section id="snake"><p class="eyebrow">06 / CARACTERES EN LA TERMINAL</p><h2>Snake de terminal</h2>
+<p>Un Snake en una matriz de 40 × 14 con <code translate="no">windows.h</code> y <code translate="no">conio.h</code>. Sirve para comprobar cómo se ven en tu terminal los caracteres <strong>ASCII</strong>, <strong>Unicode</strong> y los bordes de la antigua página <strong>CP437</strong> de DOS. Abre <code translate="no">Matrix.dev</code> y pulsa <kbd>F11</kbd>; <kbd>Espacio</kbd> empieza, <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> cambian el modo y <kbd>Q</kbd> sale.</p>
+<figure class="screenshot"><a href="../assets/compat/consola-snake.png" data-viewer><img src="../assets/compat/consola-snake.png" width="860" height="305" loading="lazy" decoding="async" alt="Snake en modo Unicode: tablero con borde de líneas, serpiente, fruta y textos de referencia con acentos."></a><figcaption>Modo Unicode con bordes de línea, acentos (<q>Español: áéíóú ñ</q>) y colores, en pausa antes de empezar.</figcaption></figure>
+<p><a href="../examples/windows-console-matrix/matrix.cpp" download>Descargar matrix.cpp</a> · <a href="../examples/windows-console-matrix/Matrix.dev" download>Matrix.dev</a> · <a href="../examples/windows-console-matrix/README.md">README</a></p>
+</section>
+
+<section id="status"><p class="eyebrow">07 / CON HONESTIDAD</p><h2>Qué funciona y qué falta</h2>
+<p>Una matriz de 17 casos lo comprueba en <strong>macOS ARM64</strong> y en <strong>Linux amd64</strong> (Ubuntu 24.04 en contenedor, no en hardware real).</p>
+<div class="table-wrap"><table><thead><tr><th>Área</th><th>Estado</th></tr></thead><tbody>
+<tr><td>Biblioteca estándar, <code translate="no">cin</code>/<code translate="no">cout</code>, archivos, hora, hilos</td><td>Funciona</td></tr>
+<tr><td>Consola: <code translate="no">_getch</code>, <code translate="no">_kbhit</code>, colores, cursor, <code translate="no">system("pause")</code> y <code translate="no">system("cls")</code></td><td>Funciona (<code translate="no">pause</code> desde 0.6.1)</td></tr>
+<tr><td><code translate="no">conio.h</code> de MinGW y <code translate="no">conio2.h</code> de Borland</td><td>Funciona (<code translate="no">conio2.h</code> desde 0.6.1)</td></tr>
+<tr><td>Ventanas Win32, OpenGL/WGL, sonido WinMM, Winsock, registro</td><td>Funciona; las bibliotecas se enlazan solas desde 0.6.1. El sonido se comprueba por API, no por audio real.</td></tr>
+<tr><td><code translate="no">cscanf</code></td><td>Compila, pero el motor Wine la aborta</td></tr>
+<tr><td><code translate="no">graphics.h</code> / WinBGIm</td><td>No disponible para Windows todavía</td></tr>
+<tr><td>Depurar o perfilar programas Windows desde el IDE</td><td>No disponible</td></tr>
+</tbody></table></div>
+<p>El detalle técnico está en <a href="https://github.com/JuanFranG/Penguin-cpp/blob/main/Compat/WINDOWS-MODE.md">WINDOWS-MODE.md</a> y la auditoría por función en <a href="https://github.com/JuanFranG/Penguin-cpp/blob/main/Compat/API-AUDIT.md">API-AUDIT.md</a>.</p>
+</section>
+
+<section id="next"><p class="eyebrow">08 / HACIA DÓNDE VAMOS</p><h2>Lo siguiente</h2>
+<ol class="steps">
+<li><strong>Probar en equipos reales.</strong> Confirmar <code translate="no">pause</code> y la entrada de teclado en la Terminal de macOS y en Linux Mint físico.</li>
+<li><strong>Integrar <code translate="no">graphics.h</code>/WinBGIm.</strong> Elegir una implementación libre con licencia revisada y conectarla al modo Windows.</li>
+<li><strong>Avisar a Wine del fallo de <code translate="no">pause</code>,</strong> para retirar el arreglo propio cuando lo corrijan.</li>
+</ol>
+<p>¿Tu ejercicio no funciona? <a href="https://github.com/JuanFranG/Penguin-cpp/issues">Abre un informe</a> con el <code translate="no">.cpp</code>, tu sistema y lo que esperabas ver.</p>
+</section>
+
+<footer><p>Penguin cpp · Compatibilidad Windows · 0.6.1</p><p><a href="index.html">Manual de usuario</a> · <a href="https://github.com/JuanFranG/Penguin-cpp">Código y créditos</a> · <a href="../assets/README.md">Procedencia de las capturas</a></p></footer>
+</main></div>
+<dialog id="image-viewer" aria-labelledby="viewer-caption"><div class="viewer-bar"><a id="viewer-original" href="#" target="_blank" rel="noopener">Abrir imagen a tamaño completo</a><button type="button" id="viewer-close">Cerrar</button></div><img id="viewer-image" alt=""><p id="viewer-caption"></p></dialog>
+</body></html>

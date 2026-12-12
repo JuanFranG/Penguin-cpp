@@ -9,11 +9,11 @@ funciona en Windows.
 Este documento explica de dónde viene, qué se ha hecho hasta ahora y qué
 falta.
 
-*Última actualización: 12 de diciembre de 2026. Publicación vigente: 0.6.0.*
+*Última actualización: 12 de diciembre de 2026. Publicación vigente: 0.6.1.*
 
 ---
 
-## Estado actual: versión 0.6.0
+## Estado actual: versión 0.6.1
 
 El IDE nativo se distribuye en Linux amd64 mediante `.deb`/APT y en macOS
 **26 o posterior, Apple Silicon**, mediante `.dmg`. El `.pkg` con todo el
@@ -27,6 +27,10 @@ el historial del port: los pendientes vigentes se resumen aquí.
 | 0.4.0 | Clipping de vistas LCL para corregir repintado Cocoa; barras adaptables observadas a 1440/1000 puntos; modos Automático/Nativo/Windows, objetos `.win.o`, LLVM-MinGW y Wine. | El análisis automático es heurístico; no garantiza compatibilidad con todas las APIs Windows. |
 | 0.5.0 | Diálogo compacto con estado del entorno; rutas avanzadas opcionales; `.pkg` completo por defecto; comprobación al arrancar desde Terminal; rechazo de un DMG nativo sobre una instalación completa. | PKG/DMG completos y fuentes publicados; canal completo probado con simulaciones. Instalación real, notarización y actualización futura pendientes. |
 | 0.5.5 | Guardado/ejecución recuperables, perfiles de consola, LLVM-MinGW/UCRT y Wine 11 privado en Linux, Acerca de compacto y adaptable, bienvenida Qt5 ordenada, CI y actualización APT desde 0.3.0; instalación PKG real. | Compatibilidad Windows experimental, WinBGIm y depuración Windows pendientes; Mac limpio y notarización pendientes. |
+
+### Versión 0.6.1
+
+Corrección de compatibilidad Windows: `system("pause")` espera la tecla en la terminal (Wine no avisaba de la entrada de consola), funciones de Borland en el `conio2.h` opcional sin romper los `gotoxy` propios, `gdi32`/`winmm`/`ws2_32` enlazadas por defecto y cierre de procesos hijos. Nueva matriz de compatibilidad de 17 casos y guía [Programas Windows en Linux y macOS](Manual/es/windows.html) con capturas y ejemplos descargables. Véanse las [notas de 0.6.1](RELEASE_NOTES_0.6.1.md) y [QA 0.6.1](packaging/QA-0.6.1.md).
 
 ### Versión 0.6.0
 

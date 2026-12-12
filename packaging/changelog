@@ -1,3 +1,15 @@
+penguin-cpp (0.6.1) unstable; urgency=medium
+
+  * Make system("pause") wait for a key in Windows mode (Wine never
+    signals console input for terminal keys).
+  * Move Borland conio functions to the opt-in conio2.h; conio.h stays
+    MinGW's so programs defining their own gotoxy keep compiling.
+  * Link gdi32, winmm and ws2_32 by default and end child processes
+    with the program.
+  * Add a Windows compatibility matrix and an API audit of BGI/conio.
+
+ -- Juan Francisco Gonzalez Pacheco <jfgonzalez@unimagdalena.edu.co>  Sat, 12 Dec 2026 18:00:00 -0500
+
 penguin-cpp (0.6.0) unstable; urgency=medium
 
   * Improve project failure recovery, cancellation and external tool limits.

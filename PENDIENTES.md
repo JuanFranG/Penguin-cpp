@@ -59,6 +59,10 @@ La prioridad no implica que las bibliotecas o todas las APIs de `windows.h` ya e
 
 Petición adicional del usuario del 2026-12-12: actualizar GitHub Pages, cuyo historial visible terminaba en 0.5.7. Se añaden 0.5.8 y 0.6.0, un indicador de versión actual, descarga de ejemplos y capturas reales de Pong/Tetris. Las capturas antiguas del IDE conservan su versión real. `check-site.py` contrasta ahora la versión visible y su enlace con `Source/Version.pas` para detectar una página desactualizada. Pages confirmó el despliegue built del commit 6c3e189b407ecd6209998bc522827669ce67a160. Se comprobó mediante API el contenido publicado y la conservación del índice APT 0.6.0. La revisión visual pública quedó sin realizar porque el navegador denegó el acceso al dominio.
 
+## Formato de las notas 0.6.0
+
+Corrección del 2026-12-12 tras la captura del usuario: se eliminan los saltos manuales dentro de párrafos y elementos de lista de las notas, manteniendo el contenido y las tablas. GitHub Releases ajusta ahora las líneas al espacio disponible. Las notas publicadas usan enlaces absolutos a los documentos del repositorio. No se cambian los instaladores ni sus hashes.
+
 ## Trabajo abierto
 
 El inventario siguiente conserva el historial de la auditoría; su numeración no define el orden de ejecución. El trabajo activo se rige por la prioridad Windows indicada arriba. «Por revisar» identifica una pregunta de auditoría. «Por verificar» indica que falta una prueba en el entorno indicado.

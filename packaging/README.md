@@ -142,7 +142,7 @@ El recibo de Installer no ejecuta una desinstalación por sí solo.
 Antes de etiquetar, actualizar `DEVCPP_VERSION`, la primera entrada de
 `packaging/changelog` y `RELEASE_NOTES_<version>.md`. Las notas deben incluir
 cambios, validación y límites/pendientes; `python3 packaging/check-release.py`
-lo comprueba en los tres workflows. Los enlaces de Acerca de apuntan a la
+lo comprueba en los tres workflows. En las notas de GitHub Releases, mantener cada párrafo y cada elemento de lista en una sola línea: GitHub conserva los saltos manuales y el navegador debe ajustar el texto al ancho disponible. Los enlaces de Acerca de apuntan a la
 versión instalada y Actualizaciones muestra la publicación detectada.
 
 El workflow Release prepara una publicación **en borrador**. Tras completar los

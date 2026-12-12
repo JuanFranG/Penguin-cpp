@@ -1,0 +1,5 @@
+*.exe
+*.win.o
+*.layout
+Makefile.win
+__pycache__/

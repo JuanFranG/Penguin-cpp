@@ -1,0 +1,35 @@
+[Project]
+Name=Penguin Tetris - Shaders and Music
+FileName=Tetris.dev
+Type=0
+Ver=2
+IsCpp=1
+UnitCount=4
+CompilerSet=0
+CppCompiler=-std=c++17 -Wall -Wextra
+Linker=-luser32 -lgdi32 -lopengl32 -lwinmm
+
+[WindowsGame]
+Mode=0
+
+[Unit1]
+FileName=tetris.cpp
+CompileCpp=1
+Compile=1
+Link=1
+Priority=1000
+
+[Unit2]
+FileName=win32_game.h
+Compile=0
+Link=0
+
+[Unit3]
+FileName=tetris.frag
+Compile=0
+Link=0
+
+[Unit4]
+FileName=README.md
+Compile=0
+Link=0

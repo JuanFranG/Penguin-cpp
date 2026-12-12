@@ -1,0 +1,6 @@
+*.exe
+*.win.o
+*.layout
+*-test.txt
+*-frame.bmp
+Makefile.win

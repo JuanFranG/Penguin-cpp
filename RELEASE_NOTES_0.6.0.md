@@ -65,6 +65,10 @@ como verificaciones nuevas de los instaladores 0.6.0.
   directamente; el recorrido completo F11 y terminal interactivo sigue abierto
   en W1. Los controles gráficos automatizados usan mensajes Win32, no una
   partida manual completa.
+- En el primer arranque de un prefijo, Wine puede registrar una aserción
+  `virtual_alloc_first_teb` de un proceso auxiliar; se observó en este
+  empaquetado aunque el self-test terminó con código cero y el marcador
+  `PENGUIN_WINDOWS_READY`. Se conserva el registro completo como evidencia.
 - Linux físico: quedan GPU y audio real. El contenedor acredita renderizado
   por software y la API de audio con salida nula. No se modifican prefijos
   Wine del usuario durante estas pruebas.
@@ -82,3 +86,31 @@ GPTK/conversores, redistribuibles Microsoft opcionales y FMOD siguen excluidos.
 Estado detallado en [PENDIENTES.md](PENDIENTES.md),
 [auditoría visual](docs/architecture/GUI-AUDIT.md) y
 [compatibilidad Windows](Compat/WINDOWS-MODE.md).
+
+## Descargas y publicación
+
+| Sistema / contenido | Archivo |
+|---|---|
+| macOS 26+, Apple Silicon, entorno Windows completo | `Penguin-cpp-0.6.0-COMPLETE-UNSIGNED.pkg` o `Penguin-cpp-0.6.0-COMPLETE-UNSIGNED.dmg` |
+| macOS, solo IDE nativo | `Penguin-cpp-0.6.0-arm64.dmg` |
+| Linux amd64, Ubuntu 24.04 / base Mint 22 | APT recomendado; para instalación manual, instalar juntos los dos `.deb` adjuntos |
+| Ejemplos Pong, Tetris y Snake | `Penguin-cpp-0.6.0-EXAMPLES.zip` |
+| Código completo del IDE | `Penguin-cpp-0.6.0-SOURCES.tar.gz` |
+| Integridad | `SHA256SUMS.txt` y `SHA256SUMS-COMPLETE.txt` |
+
+Los instaladores macOS completos contienen LLVM-MinGW/UCRT, GNU Make y Wine
+ARM64/FEX. Siguen siendo experimentales y sin Developer ID/notarización.
+Las fuentes de las dependencias conservan el nombre
+`Penguin-cpp-0.5.0-COMPAT-SOURCES.tar.gz` porque el perfil revisado no cambió;
+las fuentes del IDE corresponden a 0.6.0.
+
+La etiqueta v0.6.0 corresponde a `5de57198d9f0db5a88d1b9be9a3d17182ead931a`.
+Aprobaron [Linux y Qt5](https://github.com/JuanFranG/Penguin-cpp/actions/runs/48996119477),
+[Cocoa](https://github.com/JuanFranG/Penguin-cpp/actions/runs/48996119490),
+[consola, shaders, WinMM y matrices Windows](https://github.com/JuanFranG/Penguin-cpp/actions/runs/48996119467),
+[DEB/APT](https://github.com/JuanFranG/Penguin-cpp/actions/runs/48996119469) y
+[PKG/DMG completos](https://github.com/JuanFranG/Penguin-cpp/actions/runs/48996867900).
+Los hashes de los instaladores completos coinciden con el manifiesto adjunto.
+
+La [página del proyecto](https://juanfrang.github.io/Penguin-cpp/) incorpora
+0.5.8 y 0.6.0, indicador de versión actual y capturas reales de los juegos.

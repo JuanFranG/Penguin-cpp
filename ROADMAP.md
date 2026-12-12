@@ -9,7 +9,7 @@ funciona en Windows.
 Este documento explica de dónde viene, qué se ha hecho hasta ahora y qué
 falta.
 
-*Última actualización: 12 de diciembre de 2026. Entrega en preparación: 0.6.0.*
+*Última actualización: 12 de diciembre de 2026. Publicación vigente: 0.6.0.*
 
 ---
 
@@ -32,7 +32,7 @@ el historial del port: los pendientes vigentes se resumen aquí.
 
 Cierra los recorridos locales acordados de proyectos/procesos, depuración nativa e interfaz. Añade herramientas externas cancelables y con límites, recuperación al perder el adaptador del depurador, distribución de diálogos según la fuente y desplazamiento en pantallas pequeñas. La auditoría cubre 33 clases de formularios y 32 idiomas en los perfiles documentados.
 
-La prioridad pasa a Windows: detección Automática de cabeceras corregida y recursos compartidos resueltos desde el entorno seleccionado. Se añaden Pong y Tetris Win32/WGL con GLSL y música WinMM, y Snake de terminal para comparar ASCII, Unicode y CP437. Las pruebas locales pasan en macOS y Linux con los límites físicos documentados; esto no supone compatibilidad total de Windows ni implementa WinBGIm. Véanse las [notas de 0.6.0](RELEASE_NOTES_0.6.0.md).
+La prioridad pasa a Windows: detección Automática de cabeceras corregida y recursos compartidos resueltos desde el entorno seleccionado. Se añaden Pong y Tetris Win32/WGL con GLSL y música WinMM, y Snake de terminal para comparar ASCII, Unicode y CP437. Las pruebas locales pasan en macOS y Linux con los límites físicos documentados; esto no supone compatibilidad total de Windows ni implementa WinBGIm. Véanse las [notas de 0.6.0](RELEASE_NOTES_0.6.0.md). La [release pública](https://github.com/JuanFranG/Penguin-cpp/releases/tag/v0.6.0) incluye instaladores, fuentes, ejemplos y hashes. Linux/Qt5, Cocoa, Windows, APT y ensamblado completo aprobaron; evidencia en [QA 0.6.0](packaging/QA-0.6.0.md).
 
 ### Versión 0.5.8 QoL
 

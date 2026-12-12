@@ -32,3 +32,7 @@ Si un diálogo no cabe, `FitDialogToWorkArea` conserva su contenido en un panel 
 En Cocoa, cada ventana de prueba tiene su propio bloque de objetos temporales nativos. Esto permite recorrer miles de vistas dentro del mismo evento de Lazarus sin acumular esos temporales hasta el final de la matriz.
 
 La geometría automática comprueba un alcance finito y reproducible; no certifica la calidad de cada traducción, todos los valores posibles de DPI o cualquier resolución. Una captura generada tampoco equivale a una captura inspeccionada. Los resultados finales y los límites del entorno se registran en `AUDIT.md` y `PENDIENTES.md`.
+
+## Publicación de la CI en 0.6.0
+
+Los pasos de geometría preparados durante esta auditoría se publicaron y aprobaron en [Cocoa](https://github.com/JuanFranG/Penguin-cpp/actions/runs/48996119490) y [Linux/Qt5](https://github.com/JuanFranG/Penguin-cpp/actions/runs/48996119477) sobre la etiqueta v0.6.0. La matriz extensa de 32 idiomas conserva su evidencia local; el resultado de CI no amplía ese alcance a otras fuentes o resoluciones. Véase [QA 0.6.0](../../packaging/QA-0.6.0.md).

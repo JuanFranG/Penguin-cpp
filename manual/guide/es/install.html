@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Elige el instalador, abre el programa y confirma que todo está listo.">
+<title>Instalar y abrir por primera vez — Penguin cpp</title>
+<link rel="stylesheet" href="../../manual.css"><script src="../../manual.js" defer></script>
+<link rel="alternate" hreflang="en" href="../en/install.html"><link rel="alternate" hreflang="es" href="install.html">
+</head>
+<body class="guide">
+<a class="skip" href="#main">Ir al contenido</a>
+<header class="site-header"><a class="brand" href="index.html"><img src="../../assets/penguin.png" alt="" width="44" height="44"><span>Penguin cpp<small>DOCUMENTACIÓN</small></span></a><nav aria-label="Proyecto"><a href="https://juanfrang.github.io/Penguin-cpp/">Proyecto</a><a href="../../es/index.html">Referencia de ventanas</a><a href="../../es/windows.html">Programas Windows</a><a href="https://github.com/JuanFranG/Penguin-cpp/issues">Pedir ayuda</a><a href="../en/install.html" lang="en" hreflang="en">English</a></nav></header>
+<div class="manual-shell">
+<aside><details class="contents" open><summary>Capítulos</summary><nav aria-label="Capítulos"><strong>Empieza aquí</strong><a href="install.html" aria-current="page">1. Instalar y abrir por primera vez</a><a href="first-program.html">2. Tu primer programa</a><a href="window.html">3. Conoce la ventana</a><a href="errors.html">4. Entender y corregir errores</a><strong>El día a día</strong><a href="editing.html">5. Escribir más rápido</a><a href="projects.html">6. Proyectos con varios archivos</a><a href="debugging.html">7. Depurar paso a paso</a><strong>Avanzado</strong><a href="profiling.html">8. Medir tu programa</a><a href="windows.html">9. Programas de Windows</a><a href="customize.html">10. Déjalo a tu gusto</a><a href="advanced.html">11. Opciones avanzadas</a><a href="help.html">12. Actualizar y resolver problemas</a></nav></details></aside>
+<main id="main">
+<article><h1>Instalar y abrir por primera vez</h1><p class="lead">Elige el instalador, abre el programa y confirma que todo está listo.</p>
+<p>Penguin cpp es un entorno para escribir, compilar y depurar programas en C y C++. Funciona en macOS y en Linux.</p>
+<h2>En macOS</h2>
+<p>Necesitas macOS 26 o posterior y un Mac con Apple Silicon.</p>
+<ol><li>Abre la <a href="https://github.com/JuanFranG/Penguin-cpp/releases/latest">página de descargas</a> y baja el <strong>PKG completo</strong>. Incluye el compilador y el motor para programas Windows.</li><li>Ábrelo y sigue los pasos. El paquete no tiene firma de desarrollador de Apple: si macOS lo bloquea, comprueba que lo bajaste de la página oficial y autorízalo en Ajustes del Sistema → Privacidad y seguridad.</li><li>Instala las herramientas de Apple si aún no las tienes. Son las que compilan los programas nativos:</li></ol>
+<pre><code>xcode-select --install</code></pre>
+<h2>En Linux</h2>
+<p>Para Ubuntu 24.04 y Linux Mint 22, usa el repositorio APT. Los comandos exactos están en <a href="https://juanfrang.github.io/Penguin-cpp/#descargas">la página del proyecto</a>.</p>
+<h2>Elige el idioma</h2>
+<p>La primera vez, Penguin pregunta en qué idioma quieres los menús. Este tutorial nombra los menús en inglés, tal como aparecen en el programa recién instalado.</p>
+<figure class="screenshot" style="max-width:560px"><a href="../../assets/windows/first-run.png" data-viewer title="Ampliar la imagen"><img src="../../assets/windows/first-run.png" width="560" height="368" loading="lazy" decoding="async" alt="La primera ventana: elige un idioma y pulsa Next."></a><figcaption>La primera ventana: elige un idioma y pulsa Next.</figcaption></figure>
+<figure class="screenshot" style="max-width:1000px"><a href="../../assets/guide/start.png" data-viewer title="Ampliar la imagen"><img src="../../assets/guide/start.png" width="1000" height="672" loading="lazy" decoding="async" alt="La pantalla de bienvenida, con los atajos más usados."></a><figcaption>La pantalla de bienvenida, con los atajos más usados.</figcaption></figure>
+<aside class="check"><h2>Cómo comprobarlo</h2><ul><li>Abre <strong>Help → About Penguin cpp</strong>. Debe aparecer la versión 0.6.2.</li><li>En la barra superior aparece un compilador, por ejemplo «Clang … Release». Si está vacía, faltan las herramientas del sistema.</li></ul></aside>
+</article>
+<nav class="turn" aria-label="Anterior / Siguiente"><a rel="next" href="first-program.html"><small>Siguiente</small>Tu primer programa</a></nav>
+<footer><p>Penguin cpp 0.6.2</p></footer>
+</main>
+</div>
+<dialog id="image-viewer" aria-labelledby="viewer-caption"><div class="viewer-bar"><a id="viewer-original" href="#">Abrir la imagen original</a><button type="button" id="viewer-close">Cerrar</button></div><img id="viewer-image" alt=""><p id="viewer-caption"></p></dialog>
+</body>
+</html>

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Compilador, bibliotecas, argumentos, plantillas y herramientas propias.">
+<title>Opciones avanzadas — Penguin cpp</title>
+<link rel="stylesheet" href="../../manual.css"><script src="../../manual.js" defer></script>
+<link rel="alternate" hreflang="en" href="../en/advanced.html"><link rel="alternate" hreflang="es" href="advanced.html">
+</head>
+<body class="guide">
+<a class="skip" href="#main">Ir al contenido</a>
+<header class="site-header"><a class="brand" href="index.html"><img src="../../assets/penguin.png" alt="" width="44" height="44"><span>Penguin cpp<small>DOCUMENTACIÓN</small></span></a><nav aria-label="Proyecto"><a href="https://juanfrang.github.io/Penguin-cpp/">Proyecto</a><a href="../../es/index.html">Referencia de ventanas</a><a href="../../es/windows.html">Programas Windows</a><a href="https://github.com/JuanFranG/Penguin-cpp/issues">Pedir ayuda</a><a href="../en/advanced.html" lang="en" hreflang="en">English</a></nav></header>
+<div class="manual-shell">
+<aside><details class="contents" open><summary>Capítulos</summary><nav aria-label="Capítulos"><strong>Empieza aquí</strong><a href="install.html">1. Instalar y abrir por primera vez</a><a href="first-program.html">2. Tu primer programa</a><a href="window.html">3. Conoce la ventana</a><a href="errors.html">4. Entender y corregir errores</a><strong>El día a día</strong><a href="editing.html">5. Escribir más rápido</a><a href="projects.html">6. Proyectos con varios archivos</a><a href="debugging.html">7. Depurar paso a paso</a><strong>Avanzado</strong><a href="profiling.html">8. Medir tu programa</a><a href="windows.html">9. Programas de Windows</a><a href="customize.html">10. Déjalo a tu gusto</a><a href="advanced.html" aria-current="page">11. Opciones avanzadas</a><a href="help.html">12. Actualizar y resolver problemas</a></nav></details></aside>
+<main id="main">
+<article><h1>Opciones avanzadas</h1><p class="lead">Compilador, bibliotecas, argumentos, plantillas y herramientas propias.</p>
+<h2>Ajusta el compilador</h2>
+<p><strong>Tools → Compiler Options</strong> cambia la configuración para todos tus programas. Para un solo proyecto, usa <em>Project Options</em>.</p>
+<ul><li><em>Settings</em>: estándar de C++, avisos y optimización.</li><li><em>General</em>: opciones escritas a mano. Marca la casilla para activarlas.</li><li><em>Directories</em>: carpetas de cabeceras y bibliotecas.</li><li><em>Programs</em>: qué compilador, Make y depurador se usan.</li></ul>
+<figure class="screenshot" style="max-width:677px"><a href="../../assets/windows/compiler-settings.png" data-viewer title="Ampliar la imagen"><img src="../../assets/windows/compiler-settings.png" width="677" height="672" loading="lazy" decoding="async" alt="Las opciones por grupos. Cada una muestra el texto que recibe el compilador."></a><figcaption>Las opciones por grupos. Cada una muestra el texto que recibe el compilador.</figcaption></figure>
+<figure class="screenshot" style="max-width:677px"><a href="../../assets/guide/compiler-programs.png" data-viewer title="Ampliar la imagen"><img src="../../assets/guide/compiler-programs.png" width="677" height="672" loading="lazy" decoding="async" alt="Los programas que Penguin llama en este Mac."></a><figcaption>Los programas que Penguin llama en este Mac.</figcaption></figure>
+<h2>Usa una biblioteca</h2>
+<ol><li>En <em>Directories</em>, añade la carpeta de sus cabeceras (<code>.h</code>) y la de sus bibliotecas.</li><li>En <em>Project Options → Parameters → Linker</em>, escribe <code>-l</code> y su nombre, por ejemplo <code>-lm</code>.</li><li>Pulsa <kbd>F12</kbd>.</li></ol>
+<p>La biblioteca debe ser del mismo sistema que tu programa: una de Windows no sirve en un programa nativo de macOS.</p>
+<h2>Pasa argumentos al programa</h2>
+<p>Escríbelos en <strong>Execute → Parameters</strong>. Tu programa los recibe en <code>argv</code>.</p>
+<figure class="screenshot" style="max-width:299px"><a href="../../assets/windows/arguments.png" data-viewer title="Ampliar la imagen"><img src="../../assets/windows/arguments.png" width="299" height="202" loading="lazy" decoding="async" alt="Los argumentos se entregan al ejecutar, no al compilar."></a><figcaption>Los argumentos se entregan al ejecutar, no al compilar.</figcaption></figure>
+<h2>Crea código con asistentes</h2>
+<p><strong>File → New → Class</strong> escribe la cabecera y el código de una clase. <strong>File → New → Project Template</strong> guarda tu proyecto como punto de partida para otros.</p>
+<figure class="screenshot" style="max-width:487px"><a href="../../assets/windows/new-class.png" data-viewer title="Ampliar la imagen"><img src="../../assets/windows/new-class.png" width="487" height="370" loading="lazy" decoding="async" alt="La clase, su herencia y los archivos que se crearán."></a><figcaption>La clase, su herencia y los archivos que se crearán.</figcaption></figure>
+<h2>Añade tus herramientas</h2>
+<p><strong>Tools → Configure Tools</strong> pone otros programas en el menú. <code>&lt;PROJECTPATH&gt;</code> y las demás macros se cambian por el valor actual.</p>
+<figure class="screenshot" style="max-width:526px"><a href="../../assets/windows/edit-tool.png" data-viewer title="Ampliar la imagen"><img src="../../assets/windows/edit-tool.png" width="526" height="336" loading="lazy" decoding="async" alt="Una herramienta con su programa, carpeta y parámetros."></a><figcaption>Una herramienta con su programa, carpeta y parámetros.</figcaption></figure>
+<h2>Mira la CPU</h2>
+<p>Con el depurador detenido, el botón <em>CPU</em> muestra las instrucciones, los registros y las llamadas.</p>
+<figure class="screenshot" style="max-width:910px"><a href="../../assets/windows/cpu-active.png" data-viewer title="Ampliar la imagen"><img src="../../assets/windows/cpu-active.png" width="910" height="550" loading="lazy" decoding="async" alt="Las instrucciones de add y los registros del procesador."></a><figcaption>Las instrucciones de <code>add</code> y los registros del procesador.</figcaption></figure>
+<p><strong>Execute → Attach</strong> depura un programa nativo que ya está en marcha. macOS puede pedir permiso o impedirlo.</p>
+<aside class="check"><h2>Cómo comprobarlo</h2><ul><li>Añade <code>-Wall</code> en las opciones de C++ de tu proyecto, pulsa <kbd>F12</kbd> y búscalo en <em>Compile Log</em>.</li><li>Escribe <code>hola</code> en <em>Parameters</em> e imprime <code>argv[1]</code>. Debe mostrar <code>hola</code>.</li></ul></aside>
+</article>
+<nav class="turn" aria-label="Anterior / Siguiente"><a rel="prev" href="customize.html"><small>Anterior</small>Déjalo a tu gusto</a><a rel="next" href="help.html"><small>Siguiente</small>Actualizar y resolver problemas</a></nav>
+<footer><p>Penguin cpp 0.6.2</p></footer>
+</main>
+</div>
+<dialog id="image-viewer" aria-labelledby="viewer-caption"><div class="viewer-bar"><a id="viewer-original" href="#">Abrir la imagen original</a><button type="button" id="viewer-close">Cerrar</button></div><img id="viewer-image" alt=""><p id="viewer-caption"></p></dialog>
+</body>
+</html>

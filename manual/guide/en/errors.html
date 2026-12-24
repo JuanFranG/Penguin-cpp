@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Read the message, jump to the line and fix it.">
+<title>Understand and fix errors — Penguin cpp</title>
+<link rel="stylesheet" href="../../manual.css"><script src="../../manual.js" defer></script>
+<link rel="alternate" hreflang="es" href="../es/errors.html"><link rel="alternate" hreflang="en" href="errors.html">
+</head>
+<body class="guide">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header"><a class="brand" href="index.html"><img src="../../assets/penguin.png" alt="" width="44" height="44"><span>Penguin cpp<small>DOCUMENTATION</small></span></a><nav aria-label="Project"><a href="https://juanfrang.github.io/Penguin-cpp/">Project</a><a href="../../index.html">Window reference</a><a href="../../es/windows.html">Windows programs (Spanish)</a><a href="https://github.com/JuanFranG/Penguin-cpp/issues">Ask for help</a><a href="../es/errors.html" lang="es" hreflang="es">Español</a></nav></header>
+<div class="manual-shell">
+<aside><details class="contents" open><summary>Chapters</summary><nav aria-label="Chapters"><strong>Start here</strong><a href="install.html">1. Install and open for the first time</a><a href="first-program.html">2. Your first program</a><a href="window.html">3. Know the window</a><a href="errors.html" aria-current="page">4. Understand and fix errors</a><strong>Every day</strong><a href="editing.html">5. Write faster</a><a href="projects.html">6. Projects with several files</a><a href="debugging.html">7. Debug step by step</a><strong>Advanced</strong><a href="profiling.html">8. Measure your program</a><a href="windows.html">9. Windows programs</a><a href="customize.html">10. Make it yours</a><a href="advanced.html">11. Advanced options</a><a href="help.html">12. Update and solve problems</a></nav></details></aside>
+<main id="main">
+<article><h1>Understand and fix errors</h1><p class="lead">Read the message, jump to the line and fix it.</p>
+<p>Making mistakes is part of programming. Here is <a href="../../examples/first-steps/broken.cpp">a program with two errors</a> to practise.</p>
+<ol><li>Open <code>broken.cpp</code> and press <kbd>F9</kbd>.</li><li>Look at the <em>Compiler</em> tab. Each row gives the line, the column and what happened.</li><li>Double-click a row. The editor jumps to that line and marks it.</li></ol>
+<figure class="screenshot" style="max-width:1000px"><a href="../../assets/guide/errors.png" data-viewer title="Enlarge the picture"><img src="../../assets/guide/errors.png" width="1000" height="672" loading="lazy" decoding="async" alt="Two errors: a missing semicolon on line 5 and a misspelled name on line 7."></a><figcaption>Two errors: a missing semicolon on line 5 and a misspelled name on line 7.</figcaption></figure>
+<h2>Always fix the first one</h2>
+<p>A single error can cause several messages. Fix the first, compile again and continue with what is left.</p>
+<ul><li><code>expected &#x27;;&#x27; at end of declaration</code>: a semicolon is missing at the end of that line.</li><li><code>use of undeclared identifier</code>: that name does not exist. It is usually one letter too many or too few; the message sometimes suggests the right one.</li><li><code>file not found</code>: the <code>#include</code> cannot find that file. Check the name and its capitals.</li><li><code>undefined symbol</code>: you declared a function, but its code, or the file that holds it, is missing.</li></ul>
+<p class="note">A <em>Warning</em> does not stop the program from being created, but it often points to a real mistake. Read them.</p>
+<aside class="check"><h2>How to check it</h2><ul><li>Fix both errors and press <kbd>F11</kbd>. It must show <code>Age: 18</code> and <code>Next year: 19</code>.</li></ul></aside>
+</article>
+<nav class="turn" aria-label="Previous / Next"><a rel="prev" href="window.html"><small>Previous</small>Know the window</a><a rel="next" href="editing.html"><small>Next</small>Write faster</a></nav>
+<footer><p>Penguin cpp 0.6.2</p></footer>
+</main>
+</div>
+<dialog id="image-viewer" aria-labelledby="viewer-caption"><div class="viewer-bar"><a id="viewer-original" href="#">Open the original picture</a><button type="button" id="viewer-close">Close</button></div><img id="viewer-image" alt=""><p id="viewer-caption"></p></dialog>
+</body>
+</html>

@@ -67,7 +67,7 @@
       "Cambia la presentación de la numeración."
     ],
     "result": "Los números siguen la fuente y el zoom del editor.",
-    "note": "El editor nativo desactiva una fuente independiente para el margen. El interruptor de ligaduras heredado no está conectado al renderizado en 0.5.6; no dependas de él."
+    "note": "El editor nativo desactiva una fuente independiente para el margen. El interruptor de ligaduras heredado no está conectado al renderizado en 0.6.2; no dependas de él."
   },
   "environment": {
     "title": "Opciones del entorno",
@@ -144,7 +144,7 @@
       "En x86, elige sintaxis Intel o AT&T. Estas opciones de x86 se ocultan en ARM64."
     ],
     "result": "Detén el programa en un punto de interrupción para obtener datos reales.",
-    "note": "La captura muestra la vista inactiva. La depuración de ejecutables Windows sigue siendo una limitación independiente del entorno de compatibilidad."
+    "note": "La captura muestra la vista inactiva. También funciona con programas Windows compilados con el LLVM incluido."
   },
   "profiler": {
     "title": "Análisis de ejecución",
@@ -220,7 +220,7 @@
       "Guarda la plantilla cuando los campos obligatorios estén completos."
     ],
     "result": "Las plantillas reutilizan una estructura; no incluyen todas las dependencias externas.",
-    "note": "El diálogo independiente de biblioteca de iconos tiene un problema heredado de carga de recursos en 0.5.6. No dependas de ese selector auxiliar."
+    "note": "El diálogo independiente de biblioteca de iconos tiene un problema heredado de carga de recursos en 0.6.2. No dependas de ese selector auxiliar."
   },
   "new-class": {
     "title": "Nueva clase",
@@ -402,7 +402,7 @@
       "Consulta los cambios y límites conocidos antes de actualizar."
     ],
     "result": "En Linux se actualiza mediante APT; en macOS el canal completo conserva el entorno de compatibilidad.",
-    "note": "La captura muestra una comprobación real desde 0.5.6. Los controles de actualización pueden estar desactivados si no hay una versión posterior."
+    "note": "La captura muestra una comprobación real desde la 0.6.2. Los controles de actualización pueden estar desactivados si no hay una versión posterior."
   },
   "project-files": {
     "title": "Archivos y participación en la compilación",

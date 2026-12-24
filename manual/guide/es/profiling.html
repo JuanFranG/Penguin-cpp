@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Averigua qué funciones se usan más.">
+<title>Medir tu programa — Penguin cpp</title>
+<link rel="stylesheet" href="../../manual.css"><script src="../../manual.js" defer></script>
+<link rel="alternate" hreflang="en" href="../en/profiling.html"><link rel="alternate" hreflang="es" href="profiling.html">
+</head>
+<body class="guide">
+<a class="skip" href="#main">Ir al contenido</a>
+<header class="site-header"><a class="brand" href="index.html"><img src="../../assets/penguin.png" alt="" width="44" height="44"><span>Penguin cpp<small>DOCUMENTACIÓN</small></span></a><nav aria-label="Proyecto"><a href="https://juanfrang.github.io/Penguin-cpp/">Proyecto</a><a href="../../es/index.html">Referencia de ventanas</a><a href="../../es/windows.html">Programas Windows</a><a href="https://github.com/JuanFranG/Penguin-cpp/issues">Pedir ayuda</a><a href="../en/profiling.html" lang="en" hreflang="en">English</a></nav></header>
+<div class="manual-shell">
+<aside><details class="contents" open><summary>Capítulos</summary><nav aria-label="Capítulos"><strong>Empieza aquí</strong><a href="install.html">1. Instalar y abrir por primera vez</a><a href="first-program.html">2. Tu primer programa</a><a href="window.html">3. Conoce la ventana</a><a href="errors.html">4. Entender y corregir errores</a><strong>El día a día</strong><a href="editing.html">5. Escribir más rápido</a><a href="projects.html">6. Proyectos con varios archivos</a><a href="debugging.html">7. Depurar paso a paso</a><strong>Avanzado</strong><a href="profiling.html" aria-current="page">8. Medir tu programa</a><a href="windows.html">9. Programas de Windows</a><a href="customize.html">10. Déjalo a tu gusto</a><a href="advanced.html">11. Opciones avanzadas</a><a href="help.html">12. Actualizar y resolver problemas</a></nav></details></aside>
+<main id="main">
+<article><h1>Medir tu programa</h1><p class="lead">Averigua qué funciones se usan más.</p>
+<p>Si un programa va lento, conviene medir antes de cambiarlo.</p>
+<ol><li>En la lista de compiladores, elige el que termina en <em>Profiling</em>.</li><li>Pulsa <kbd>F12</kbd> para rehacer el programa y luego <kbd>F10</kbd> para ejecutarlo hasta el final.</li><li>Abre <strong>Execute → Profile Analysis</strong>.</li></ol>
+<figure class="screenshot" style="max-width:669px"><a href="../../assets/windows/profiler.png" data-viewer title="Ampliar la imagen"><img src="../../assets/windows/profiler.png" width="669" height="524" loading="lazy" decoding="async" alt="Cada función con el número de veces que se llamó."></a><figcaption>Cada función con el número de veces que se llamó.</figcaption></figure>
+<p>En macOS y en los programas Windows, la tabla cuenta <strong>llamadas</strong>, no tiempo. En Linux, el programa gprof también puede dar tiempos.</p>
+<p>Para borrar los datos y empezar de nuevo, usa <strong>Execute → Delete Profiling Information</strong>. Cuando termines, vuelve al compilador <em>Release</em>: medir hace el programa más lento.</p>
+<aside class="check"><h2>Cómo comprobarlo</h2><ul><li>Con el proyecto de ejemplo, <code>main</code> y <code>add</code> aparecen con 1 llamada cada una.</li><li>Llama a <code>add</code> dos veces en <code>main.cpp</code>, rehaz, ejecuta y abre el análisis. Ahora <code>add</code> tiene 2.</li></ul></aside>
+</article>
+<nav class="turn" aria-label="Anterior / Siguiente"><a rel="prev" href="debugging.html"><small>Anterior</small>Depurar paso a paso</a><a rel="next" href="windows.html"><small>Siguiente</small>Programas de Windows</a></nav>
+<footer><p>Penguin cpp 0.6.2</p></footer>
+</main>
+</div>
+<dialog id="image-viewer" aria-labelledby="viewer-caption"><div class="viewer-bar"><a id="viewer-original" href="#">Abrir la imagen original</a><button type="button" id="viewer-close">Cerrar</button></div><img id="viewer-image" alt=""><p id="viewer-caption"></p></dialog>
+</body>
+</html>

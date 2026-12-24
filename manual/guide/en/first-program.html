@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Write, save, compile and run a real program.">
+<title>Your first program — Penguin cpp</title>
+<link rel="stylesheet" href="../../manual.css"><script src="../../manual.js" defer></script>
+<link rel="alternate" hreflang="es" href="../es/first-program.html"><link rel="alternate" hreflang="en" href="first-program.html">
+</head>
+<body class="guide">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header"><a class="brand" href="index.html"><img src="../../assets/penguin.png" alt="" width="44" height="44"><span>Penguin cpp<small>DOCUMENTATION</small></span></a><nav aria-label="Project"><a href="https://juanfrang.github.io/Penguin-cpp/">Project</a><a href="../../index.html">Window reference</a><a href="../../es/windows.html">Windows programs (Spanish)</a><a href="https://github.com/JuanFranG/Penguin-cpp/issues">Ask for help</a><a href="../es/first-program.html" lang="es" hreflang="es">Español</a></nav></header>
+<div class="manual-shell">
+<aside><details class="contents" open><summary>Chapters</summary><nav aria-label="Chapters"><strong>Start here</strong><a href="install.html">1. Install and open for the first time</a><a href="first-program.html" aria-current="page">2. Your first program</a><a href="window.html">3. Know the window</a><a href="errors.html">4. Understand and fix errors</a><strong>Every day</strong><a href="editing.html">5. Write faster</a><a href="projects.html">6. Projects with several files</a><a href="debugging.html">7. Debug step by step</a><strong>Advanced</strong><a href="profiling.html">8. Measure your program</a><a href="windows.html">9. Windows programs</a><a href="customize.html">10. Make it yours</a><a href="advanced.html">11. Advanced options</a><a href="help.html">12. Update and solve problems</a></nav></details></aside>
+<main id="main">
+<article><h1>Your first program</h1><p class="lead">Write, save, compile and run a real program.</p>
+<h2>Write the code</h2>
+<ol><li>Choose <strong>File → New → Source File</strong> or press <kbd>⌘N</kbd> (<kbd>Ctrl+N</kbd> on Linux). An empty tab opens.</li><li>Type this program. You can also <a href="../../examples/first-steps/hello.cpp">download it</a>.</li></ol>
+<pre><code>#include &lt;iostream&gt;
+using namespace std;
+
+int main() {
+    int firstNumber = 7;
+    int secondNumber = 5;
+    int totalSum = firstNumber + secondNumber;
+
+    cout &lt;&lt; &quot;Hello from Penguin cpp!&quot; &lt;&lt; endl;
+    cout &lt;&lt; firstNumber &lt;&lt; &quot; + &quot; &lt;&lt; secondNumber &lt;&lt; &quot; = &quot; &lt;&lt; totalSum &lt;&lt; endl;
+    return 0;
+}</code></pre>
+<ol start="3"><li>Save it with <kbd>⌘S</kbd> as <code>hello.cpp</code>. The <code>.cpp</code> ending tells Penguin that it is C++.</li></ol>
+<figure class="screenshot" style="max-width:1000px"><a href="../../assets/guide/new-source.png" data-viewer title="Enlarge the picture"><img src="../../assets/guide/new-source.png" width="1000" height="672" loading="lazy" decoding="async" alt="A new file, still without a name."></a><figcaption>A new file, still without a name.</figcaption></figure>
+<h2>Compile</h2>
+<p>Press <kbd>F9</kbd>. Compiling turns your text into a program. On a Mac you may need to hold the <kbd>fn</kbd> key.</p>
+<figure class="screenshot" style="max-width:1000px"><a href="../../assets/guide/compiled.png" data-viewer title="Enlarge the picture"><img src="../../assets/guide/compiled.png" width="1000" height="672" loading="lazy" decoding="async" alt="“Errors: 0” in the Compile Log tab: the program was created."></a><figcaption>“Errors: 0” in the Compile Log tab: the program was created.</figcaption></figure>
+<h2>Run</h2>
+<p>Press <kbd>F10</kbd>. Terminal opens with the result. When it ends, press <kbd>Enter</kbd> and the window closes by itself.</p>
+<figure class="screenshot" style="max-width:440px"><a href="../../assets/guide/terminal-hello.png" data-viewer title="Enlarge the picture"><img src="../../assets/guide/terminal-hello.png" width="440" height="100" loading="lazy" decoding="async" alt="The result in Terminal, with the time and the exit code."></a><figcaption>The result in Terminal, with the time and the exit code.</figcaption></figure>
+<p>You will usually press <kbd>F11</kbd>, which does both: it compiles and, without errors, runs.</p>
+<p class="note">If the program keeps waiting or loops forever, go back to Penguin and press <kbd>F6</kbd>. The program ends and its window closes.</p>
+<aside class="check"><h2>How to check it</h2><ul><li>Terminal shows <code>7 + 5 = 12</code> and “return value 0”. The 0 means that the program ended well.</li><li>Change the 7 to a 10 and press <kbd>F11</kbd>. Now it must say <code>10 + 5 = 15</code>.</li></ul></aside>
+</article>
+<nav class="turn" aria-label="Previous / Next"><a rel="prev" href="install.html"><small>Previous</small>Install and open for the first time</a><a rel="next" href="window.html"><small>Next</small>Know the window</a></nav>
+<footer><p>Penguin cpp 0.6.2</p></footer>
+</main>
+</div>
+<dialog id="image-viewer" aria-labelledby="viewer-caption"><div class="viewer-bar"><a id="viewer-original" href="#">Open the original picture</a><button type="button" id="viewer-close">Close</button></div><img id="viewer-image" alt=""><p id="viewer-caption"></p></dialog>
+</body>
+</html>

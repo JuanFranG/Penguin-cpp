@@ -1,24 +1,24 @@
 Architectures: amd64
 Codename: stable
 Components: main
-Date: Sat, 12 Dec 2026 22:48:08 +0000
+Date: Thu, 24 Dec 2026 15:20:00 +0000
 Description: Penguin cpp, a C and C++ IDE for learning
 Label: Penguin cpp
 Origin: Penguin cpp
 Suite: stable
 MD5Sum:
- afa5f9d1c71f7cfc33051b88d3ce501c              201 Release
- eee6081fece16d076c411eef2b4be628            21752 main/binary-amd64/Packages
- 994e394d990cd5d034253679ec0caa1b             4330 main/binary-amd64/Packages.gz
+ f30dad8e63cff79c8152c26634202192              201 Release
+ e036a891752cc5a1d837b942dd34a802            23421 main/binary-amd64/Packages
+ cea8af29f4258a7593c2e71cb325bd8a             4523 main/binary-amd64/Packages.gz
 SHA1:
- 2eda95c5a29cd85fd079b9260ea17ad5820e0399              201 Release
- 1f82af6527efe2aef51175c2d7301bc4a51a7211            21752 main/binary-amd64/Packages
- e7f00d5ccebd6bfbe109a51e28372ff5d9060454             4330 main/binary-amd64/Packages.gz
+ 66dfcd3b17a51accb39a57b821d2983cef4d78c9              201 Release
+ 01f0685064e6932a806d393e68a9662e8b3e6661            23421 main/binary-amd64/Packages
+ dca2ad18a878a10daec09ebba3fa5f25b04db81e             4523 main/binary-amd64/Packages.gz
 SHA256:
- a73dfae39b07ff6cc5df4c0bd807935e545b314f19e554920f23841be22b06eb              201 Release
- 64988cec4815206895e1da21d8b3d6913ff814b8604267c76e9c530ae1b9be77            21752 main/binary-amd64/Packages
- 3de7cdb569ab3458c9cc95627cf2c3f083dab5f582c9f2d0d6200e7aff9d4d7a             4330 main/binary-amd64/Packages.gz
+ 1a9510ca3fdadd29236cb906c3686b5f03cf5c28bb1d9814aca1e8a2a8b405d5              201 Release
+ 7a43810151c2d6c67c9d0966b71db3b5cfc3fb1ab6b2678087f9149283fdfa95            23421 main/binary-amd64/Packages
+ c160f0d910e2baf6687fb495a029800143f6d4cd9fbd0c99945ab0b91eb2e98e             4523 main/binary-amd64/Packages.gz
 SHA512:
- 6fc3cddfe8ae0325ef5baf080219190db10a7f4ae74f190aff013c40c357ccd9a4c620c2a3489456ecab03ced4e450ed0e8bc2ac9de925070fb944994e8bdf2b              201 Release
- f86a968f14c56d119068b23b77147272f80c1b40d8290094c38c456bd5db0a7ed91a9f5f97ac88a8afeb2662b0f0d4729356fc4b9f2b919e31e133ea9364f51c            21752 main/binary-amd64/Packages
- 8097ad07c53d204c4f5b37c4cbb1dae69405867f880a4f0ce9c74bfb2ac7675bcd80f8d8eb7b712fa88bc6e46b73cd070220bad4c4362a6f50cd64ad861f9428             4330 main/binary-amd64/Packages.gz
+ a7615f0889ef449228cad08141d32f1272078c93a480ac82f5fcede9257112ab53f5301fb98e3edb82f9a655b4de25a98d15be7b3e035209513e20b04a119459              201 Release
+ a7a7d7e7576dca37dd8504ec394cadc90e056fad11718fd47c112948c9971597dc81267aa7b8134b9416ca31f753f995a807b4a48e01ec06ae21553f1c774844            23421 main/binary-amd64/Packages
+ 6c406771d4135774b5f626dc071c3de182da425b351bffe536878e038ba929b8a003dcb34f21d2d1ad241d05ddfec4e86d42e7736acf481c1560ddb1031e6752             4523 main/binary-amd64/Packages.gz

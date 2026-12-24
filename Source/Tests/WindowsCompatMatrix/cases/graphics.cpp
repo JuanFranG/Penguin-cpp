@@ -98,8 +98,10 @@ int main()
     CHECK("graphics.kbhit", kbhit());
     int first = getch(), second = getch(), third = getch();
     CHECK("graphics.getch", first == 'k' && second == 0 && third == 72);
-    DWORD before = GetTickCount(); delay(100);
-    CHECK("graphics.delay", GetTickCount() - before >= 90);
+    /* Not GetTickCount: Wine moves it in 16 ms steps, later on a busy machine */
+    LARGE_INTEGER before, after, frequency;
+    QueryPerformanceFrequency(&frequency); QueryPerformanceCounter(&before); delay(100); QueryPerformanceCounter(&after);
+    CHECK("graphics.delay", (after.QuadPart - before.QuadPart) * 1000 / frequency.QuadPart >= 99);
     restorecrtmode();
     CHECK("graphics.restorecrtmode", !IsWindowVisible(window) && getpixel(5, 5) == LIGHTCYAN);
     setbkcolor(BLUE); cleardevice();

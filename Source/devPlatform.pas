@@ -593,10 +593,11 @@ const
   // one, and pauses like PauseScript, timing with zsh's own clock (macOS'
   // date has no %N). The IDE waits for it, as for a Linux terminal: the
   // script leaves a "done" file when it ends, its window is closed too; and
-  // stopping the IDE's wait ends the program. At the end the script closes
-  // its own window, found by the title it gave it (Terminal keeps finished
-  // windows open by default); Terminal closing its own window needs no
-  // permission.
+  // stopping the IDE's wait ends the program. However it ends, the script
+  // closes its own window, found by the title it gave it (Terminal keeps
+  // finished windows open by default); Terminal closing its own window needs
+  // no permission. A stopped program shows no exit code and no pause: the
+  // code would be the one of the kill. Control-C ends the program only.
   // Arguments: pause (1/0), the exit format, the prompt, the command.
   MacRunScript =
     'pause=$1; fmt=$2; prompt=$3; shift 3' + #10 +
@@ -606,21 +607,23 @@ const
     '{' + #10 +
     '  print -r -- ''#!/bin/zsh -f''' + #10 +
     '  print -r -- "dir=${(qq)dir}"' + #10 +
-    '  print -r -- ''trap "exit 129" HUP INT TERM; trap "touch \$dir/done" EXIT; print $$ > $dir/pid || exit 129; [[ -d $dir && ! -e $dir/cancel ]] || exit 129''' + #10 +
     '  print -r -- ''name=${dir:t}; print -n "\e]0;$name\a"''' + #10 +
+    '  print -r -- ''finish() { touch $dir/done; (trap "" HUP; sleep 0.3; osascript -e "on run {n}" -e "tell application \"Terminal\" to close (every window whose name contains n)" -e "end run" "$name") >/dev/null 2>&1 &! }''' + #10 +
+    '  print -r -- ''trap "exit 129" HUP TERM; trap : INT; trap finish EXIT; print $$ > $dir/pid || exit 129; [[ -d $dir && ! -e $dir/cancel ]] || exit 129''' + #10 +
     '  print -r -- "cd ${(qq)PWD}"' + #10 +
     '  print -r -- ''zmodload zsh/datetime; start=$EPOCHREALTIME''' + #10 +
     '  print -r -- "${(j: :)${(qq)@}}"' + #10 +
-    '  print -r -- ''code=$?''' + #10 +
+    '  print -r -- ''code=$?; [[ -e $dir/cancel ]] && exit 129''' + #10 +
     '  if [[ $pause == 1 ]]; then' + #10 +
     '    print -r -- ''elapsed=$(( EPOCHREALTIME - start )); print; print -- --------------------------------''' + #10 +
     '    print -r -- ''printf "$(<$dir/fmt)\n" "$(printf %.3f $elapsed)" $code; printf %s "$(<$dir/prompt)"; read dummy''' + #10 +
     '  fi' + #10 +
-    '  print -r -- ''(sleep 0.3; osascript -e "on run {n}" -e "tell application \"Terminal\" to close (every window whose name contains n)" -e "end run" "$name" >/dev/null 2>&1) &!''' + #10 +
     '} > $dir/run.command' + #10 +
     'chmod 700 $dir/run.command' + #10 +
     'stop_tree() { local p=$1 c; for c in $(pgrep -P $p); do stop_tree $c; done; kill -TERM $p 2>/dev/null; kill -KILL $p 2>/dev/null; }' + #10 +
-    'trap ''touch $dir/cancel 2>/dev/null; p=$(<$dir/pid) 2>/dev/null; [[ $p == <-> ]] && stop_tree $p; rm -rf $dir; exit 143'' TERM INT' + #10 +
+    'stop_run() { local p c i; touch $dir/cancel; p=$(<$dir/pid); [[ $p == <-> ]] || return; for c in $(pgrep -P $p); do stop_tree $c; done; ' +
+    'kill -TERM $p; for i in {1..12}; do [[ -e $dir/done ]] && return; sleep 0.05; done; kill -KILL $p }' + #10 +
+    'trap ''stop_run 2>/dev/null; rm -rf $dir; exit 143'' TERM INT' + #10 +
     'open -a Terminal $dir/run.command || { rm -rf $dir; exit 1 }' + #10 +
     'while [[ ! -e $dir/done ]]; do sleep 0.3; done' + #10 +
     'rm -rf $dir';

@@ -13,6 +13,12 @@ penguin-cpp (0.6.2) unstable; urgency=medium
   * Accept capitalized Windows header names on Linux.
   * Ship Liberation fonts so Windows programs look the same everywhere.
   * Do not ask to close a project that is being opened twice.
+  * Install the manual as text only, with a step-by-step guide; a new Help
+    entry opens the illustrated one on the website.
+  * Open the Spanish manual when the IDE is in Spanish.
+  * Fix a crash on exit after using the Classes tab.
+  * Do not leak memory when showing Chinese, Japanese or Korean texts.
+  * Read the tips of the day in the code page of their language.
 
  -- Juan Francisco Gonzalez Pacheco <jfgonzalez@unimagdalena.edu.co>  Wed, 23 Dec 2026 23:30:00 -0500
 

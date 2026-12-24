@@ -21,7 +21,7 @@ object ViewToDoForm: TViewToDoForm
   PixelsPerInch = 96
   object lblFilter: TLabel
     Left = 8
-    Top = 199
+    Top = 192
     Width = 29
     Height = 15
     Anchors = [akLeft, akBottom]
@@ -79,7 +79,7 @@ object ViewToDoForm: TViewToDoForm
   end
   object chkNoDone: TCheckBox
     Left = 8
-    Top = 227
+    Top = 219
     Width = 289
     Height = 13
     Anchors = [akLeft, akBottom]
@@ -89,7 +89,7 @@ object ViewToDoForm: TViewToDoForm
   end
   object cmbFilter: TComboBox
     Left = 52
-    Top = 195
+    Top = 188
     Width = 245
     Height = 23
     Style = csDropDownList

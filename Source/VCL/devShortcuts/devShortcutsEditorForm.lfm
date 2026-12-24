@@ -16,9 +16,9 @@ object frmShortcutsEditor: TfrmShortcutsEditor
   PixelsPerInch = 96
   object lblTip: TLabel
     Left = 10
-    Top = 454
+    Top = 438
     Width = 450
-    Height = 26
+    Height = 48
     AutoSize = False
     Caption = 
       'Click on an item and press the shortcut you desire. Press Esc or' +
@@ -30,7 +30,7 @@ object frmShortcutsEditor: TfrmShortcutsEditor
     Left = 8
     Top = 8
     Width = 454
-    Height = 440
+    Height = 400
     Columns = <
       item
         Caption = 'Menu entry'

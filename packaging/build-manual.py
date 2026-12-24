@@ -28,7 +28,7 @@ for language, page, prefix in [('en', manual/'index.html', ''), ('es', manual/'e
         width, height = struct.unpack('>II', data[16:24])
         controls = ''.join('<dt translate="no">'+e(k)+'</dt><dd>'+e(v)+'</dd>' for k,v in item['controls'])
         src = prefix+'assets/windows/'+item['image']
-        alt = item['title'] + (' en una compilación de desarrollo basada en Penguin cpp 0.5.6 para macOS, con la interfaz en inglés.' if language == 'es' else ' in a Penguin cpp development build based on 0.5.6 on macOS, with the English interface.')
+        alt = item['title'] + (' en Penguin cpp 0.6.2 para macOS, con la interfaz en inglés.' if language == 'es' else ' in Penguin cpp 0.6.2 on macOS, with the English interface.')
         caption = 'Abrir captura a tamaño completo' if language == 'es' else 'Open full-size screenshot'
         interface = 'Interfaz en inglés' if language == 'es' else 'English UI'
         open_label = 'Abrir:' if language == 'es' else 'Open:'
@@ -46,3 +46,6 @@ with zipfile.ZipFile(manual/'examples/header-project.zip', 'w') as archive:
         info.create_system = 3
         info.external_attr = 0o100644 << 16
         archive.writestr(info, source.read_bytes())
+
+import runpy
+runpy.run_path(str(root/'packaging/build-guide.py'))

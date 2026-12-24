@@ -106,9 +106,11 @@ function IsNumeric(const s: String): boolean;
 
 function CountChar(const s: String; c: Char): integer;
 
-// Penguin cpp's manual, in Spanish when the IDE speaks it, else in English:
-// the copy installed with the IDE, or the online one
+// Penguin cpp's documentation, in Spanish when the IDE speaks it, else in
+// English: opens the copy installed with the IDE (the online one if missing)
 procedure OpenManual;
+// The online one, with pictures
+function OnlineManualURL: String;
 
 function ProgramHasConsole(const Path: String): boolean;
 
@@ -399,18 +401,28 @@ begin
   DateTimeToString(Result, 'mmmm d yyyy - hh:nn', datedouble);
 end;
 
-procedure OpenManual;
-var
-  Sub: String;
+function ManualLanguageDir: String;
 begin
   if StartsText('Spanish', devData.Language) then
-    Sub := ''
+    Result := 'es/'
   else
-    Sub := 'en/';
-  if FileExists(devDirs.Exec + MANUAL_DIR + Sub + 'index.html') then
-    OpenDocument(devDirs.Exec + MANUAL_DIR + Sub + 'index.html')
+    Result := 'en/';
+end;
+
+function OnlineManualURL: String;
+begin
+  Result := MANUAL_URL + ManualLanguageDir;
+end;
+
+procedure OpenManual;
+var
+  Page: String;
+begin
+  Page := devDirs.Exec + MANUAL_DIR + ManualLanguageDir + 'index.html';
+  if FileExists(Page) then
+    OpenDocument(Page)
   else
-    OpenDocument(MANUAL_URL + Sub);
+    OpenDocument(OnlineManualURL);
 end;
 
 procedure FilesFromWildcard(Directory: String; const Mask: String; Files: TStringList; Subdirs, ShowDirs,

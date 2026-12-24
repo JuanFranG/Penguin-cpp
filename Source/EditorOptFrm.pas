@@ -237,7 +237,7 @@ begin
     ExpandMacDialog(Self, 150, 130);
 {$IFDEF DARWIN}
     lblGutterFont.AutoSize := False;
-    lblGutterFont.Width := 140;
+    lblGutterFont.Width := 300;
     lblGutterFontSize.AutoSize := False;
     lblGutterFontSize.Width := 100;
     lvCodeIns.ColWidths[0] := (lvCodeIns.ClientWidth - 100) div 2;

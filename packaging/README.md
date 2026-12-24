@@ -11,6 +11,8 @@ Esta carpeta tiene todo lo que hace falta para el paquete de Linux:
 | `penguin-cpp.desktop`, `penguin-cpp.xml`, `icons/` | Entrada del menú y tipo de archivo `.dev` |
 | `penguin-cpp.1`, `penguin-cpp.es.1` | Páginas de manual |
 | `update-apt-repo.sh`, `apt-repo-index.html` | Arman y firman el repositorio APT |
+| `guide/*.md`, `build-guide.py` | Textos de la documentación paso a paso y su generador (`Manual/guide/`) |
+| `build-offline-manual.py` | Copia el manual sin imágenes para los paquetes; las capturas quedan en la web |
 
 El CI arma el paquete en cada cambio, lo instala, lo desinstala y prueba el
 repositorio APT con una clave desechable. Publicar una versión lo hace

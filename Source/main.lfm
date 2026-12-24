@@ -6798,6 +6798,9 @@ object MainForm: TMainForm
       object HelpMenuItem: TMenuItem
         Action = actHelp
       end
+      object OnlineHelpItem: TMenuItem
+        OnClick = OnlineHelpItemClick
+      end
       object ShowTipsItem: TMenuItem
         Action = actShowTips
       end

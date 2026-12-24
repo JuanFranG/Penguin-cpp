@@ -160,7 +160,7 @@
       ]
     ],
     "result": "The line numbers follow the editor font and zoom.",
-    "note": "A separate gutter font is disabled in the native editor. The legacy ligatures switch is not wired to rendering in 0.5.6; do not rely on it.",
+    "note": "A separate gutter font is disabled in the native editor. The legacy ligatures switch is not wired to rendering in 0.6.2; do not rely on it.",
     "image": "editor-fonts.png"
   },
   {
@@ -340,7 +340,7 @@
       ]
     ],
     "result": "Pause at a breakpoint before expecting live data.",
-    "note": "This capture shows an idle view. Windows-target debugging remains a separate limitation of the compatibility environment.",
+    "note": "This capture shows an idle view. It also works with Windows programs built with the included LLVM.",
     "image": "cpu.png"
   },
   {
@@ -516,7 +516,7 @@
       ]
     ],
     "result": "Templates reuse a structure; they do not bundle every external dependency.",
-    "note": "The separate icon-library dialog has a legacy resource-loading problem in 0.5.6. Do not depend on that auxiliary picker.",
+    "note": "The separate icon-library dialog has a legacy resource-loading problem in 0.6.2. Do not depend on that auxiliary picker.",
     "image": "template.png"
   },
   {
@@ -908,7 +908,7 @@
       ]
     ],
     "result": "On Linux the update flow uses APT; on macOS the full channel keeps the complete environment.",
-    "note": "The screenshot shows a real check from 0.5.6. Update controls may be disabled when there is no newer version.",
+    "note": "The screenshot shows a real check from 0.6.2. Update controls may be disabled when there is no newer version.",
     "image": "updates.png"
   },
   {

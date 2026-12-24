@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Autocompletar, buscar, moverte por el código y darle formato.">
+<title>Escribir más rápido — Penguin cpp</title>
+<link rel="stylesheet" href="../../manual.css"><script src="../../manual.js" defer></script>
+<link rel="alternate" hreflang="en" href="../en/editing.html"><link rel="alternate" hreflang="es" href="editing.html">
+</head>
+<body class="guide">
+<a class="skip" href="#main">Ir al contenido</a>
+<header class="site-header"><a class="brand" href="index.html"><img src="../../assets/penguin.png" alt="" width="44" height="44"><span>Penguin cpp<small>DOCUMENTACIÓN</small></span></a><nav aria-label="Proyecto"><a href="https://juanfrang.github.io/Penguin-cpp/">Proyecto</a><a href="../../es/index.html">Referencia de ventanas</a><a href="../../es/windows.html">Programas Windows</a><a href="https://github.com/JuanFranG/Penguin-cpp/issues">Pedir ayuda</a><a href="../en/editing.html" lang="en" hreflang="en">English</a></nav></header>
+<div class="manual-shell">
+<aside><details class="contents" open><summary>Capítulos</summary><nav aria-label="Capítulos"><strong>Empieza aquí</strong><a href="install.html">1. Instalar y abrir por primera vez</a><a href="first-program.html">2. Tu primer programa</a><a href="window.html">3. Conoce la ventana</a><a href="errors.html">4. Entender y corregir errores</a><strong>El día a día</strong><a href="editing.html" aria-current="page">5. Escribir más rápido</a><a href="projects.html">6. Proyectos con varios archivos</a><a href="debugging.html">7. Depurar paso a paso</a><strong>Avanzado</strong><a href="profiling.html">8. Medir tu programa</a><a href="windows.html">9. Programas de Windows</a><a href="customize.html">10. Déjalo a tu gusto</a><a href="advanced.html">11. Opciones avanzadas</a><a href="help.html">12. Actualizar y resolver problemas</a></nav></details></aside>
+<main id="main">
+<article><h1>Escribir más rápido</h1><p class="lead">Autocompletar, buscar, moverte por el código y darle formato.</p>
+<h2>Deja que Penguin complete</h2>
+<p>Escribe las primeras letras de un nombre y pulsa <kbd>⌥Espacio</kbd> (<kbd>Ctrl+Espacio</kbd> en Linux). Elige con las flechas y acepta con <kbd>Enter</kbd>.</p>
+<figure class="screenshot" style="max-width:1000px"><a href="../../assets/guide/completion.png" data-viewer title="Ampliar la imagen"><img src="../../assets/guide/completion.png" width="1000" height="672" loading="lazy" decoding="async" alt="Al escribir «first» aparece la variable firstNumber."></a><figcaption>Al escribir «first» aparece la variable <code>firstNumber</code>.</figcaption></figure>
+<h2>Busca y reemplaza</h2>
+<ul><li><kbd>⌘F</kbd> busca en el archivo y <kbd>⌘R</kbd> reemplaza.</li><li><kbd>⇧⌘F</kbd> busca en varios archivos; los resultados salen en <em>Find Results</em>.</li><li><kbd>⌘G</kbd> va a una línea por su número.</li><li><kbd>⇧⌘G</kbd> muestra todas las funciones para saltar a una.</li></ul>
+<figure class="screenshot" style="max-width:620px"><a href="../../assets/windows/find.png" data-viewer title="Ampliar la imagen"><img src="../../assets/windows/find.png" width="620" height="502" loading="lazy" decoding="async" alt="Las opciones de búsqueda: mayúsculas, palabra completa, dirección y alcance."></a><figcaption>Las opciones de búsqueda: mayúsculas, palabra completa, dirección y alcance.</figcaption></figure>
+<h2>Trabaja con líneas</h2>
+<ul><li><kbd>⌘E</kbd> duplica la línea y <kbd>⌘D</kbd> la borra.</li><li><kbd>Tab</kbd> y <kbd>⇧Tab</kbd> mueven la selección a la derecha o a la izquierda.</li><li><strong>Edit → Toggle Comment</strong> convierte las líneas en comentario, o al revés.</li><li><strong>Edit → Toggle Bookmark</strong> deja una marca para volver con <strong>Goto Bookmark</strong>.</li></ul>
+<h2>Ordena el código</h2>
+<p><strong>Formatting → AStyle → Format Current File</strong> corrige espacios y llaves de todo el archivo. En <em>Formatting Options</em> eliges el estilo y ves cómo quedará antes de aceptar.</p>
+<figure class="screenshot" style="max-width:716px"><a href="../../assets/windows/astyle.png" data-viewer title="Ampliar la imagen"><img src="../../assets/windows/astyle.png" width="716" height="632" loading="lazy" decoding="async" alt="El estilo elegido se aplica en la vista previa de abajo."></a><figcaption>El estilo elegido se aplica en la vista previa de abajo.</figcaption></figure>
+<aside class="check"><h2>Cómo comprobarlo</h2><ul><li>En <code>hello.cpp</code>, escribe <code>total</code> y pide que complete. Debe ofrecer <code>totalSum</code>.</li><li>Quita los espacios del principio de unas líneas y da formato. Vuelven a quedar alineadas; <kbd>⌘Z</kbd> lo deshace.</li></ul></aside>
+</article>
+<nav class="turn" aria-label="Anterior / Siguiente"><a rel="prev" href="errors.html"><small>Anterior</small>Entender y corregir errores</a><a rel="next" href="projects.html"><small>Siguiente</small>Proyectos con varios archivos</a></nav>
+<footer><p>Penguin cpp 0.6.2</p></footer>
+</main>
+</div>
+<dialog id="image-viewer" aria-labelledby="viewer-caption"><div class="viewer-bar"><a id="viewer-original" href="#">Abrir la imagen original</a><button type="button" id="viewer-close">Cerrar</button></div><img id="viewer-image" alt=""><p id="viewer-caption"></p></dialog>
+</body>
+</html>

@@ -152,6 +152,7 @@ procedure TGameForm.Populate(Sender: TObject);
 begin
   ToolchainEdit.Text := InitialConfig.Toolchain; RunnerEdit.Text := InitialConfig.Runner;
   PrefixEdit.Text := InitialConfig.Prefix; GPTKBox.Checked := InitialConfig.UsesGPTK;
+  VerifyButton.Top := ModeBox.Top + (ModeBox.Height - VerifyButton.Height) div 2; // each system sets its combo height
   RefreshStatus(nil);
 end;
 procedure TGameForm.Browse(Sender: TObject);

@@ -179,7 +179,7 @@ Ver=1
 9001=&About Penguin cpp...
 9002=&Check for updates...
 9003=C&ustomize Help Menu...
-9004=Penguin cpp &Manual
+9004=Penguin cpp &Manual (offline)
 9005=Package Manager...
 9006=Donate :)
 9007=Tip Of The Day...
@@ -884,7 +884,7 @@ Ver=1
 57028=Create Destructor
 
 
-58001=Filename:
+58001=Filename
 58002=In project
 58003=Total lines
 58004=Actual code lines
@@ -1387,7 +1387,10 @@ Ver=1
 80021=Project
 80022=Credits
 80023=Documentation
+80024=&Online documentation with pictures
+80025=Shorten compiler paths
 80026=About Penguin cpp
+80027=Appearance
 
 80238=Line numbers use the editor font; zoom updates both together.
 

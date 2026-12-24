@@ -17,21 +17,21 @@ object AddToDoForm: TAddToDoForm
   PixelsPerInch = 96
   object Label1: TLabel
     Left = 8
-    Top = 8
+    Top = 3
     Width = 63
     Height = 15
     Caption = 'Description:'
   end
   object Label2: TLabel
     Left = 8
-    Top = 124
+    Top = 119
     Width = 41
     Height = 15
     Caption = 'Priority:'
   end
   object Label3: TLabel
     Left = 132
-    Top = 124
+    Top = 119
     Width = 26
     Height = 15
     Caption = 'User:'

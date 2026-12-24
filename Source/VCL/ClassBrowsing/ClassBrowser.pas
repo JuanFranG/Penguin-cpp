@@ -67,7 +67,6 @@ type
     fShowFilter: TShowFilter;
     fCurrentFile: String;
     fProjectDir: String;
-    fControlCanvas: TControlCanvas;
     fShowInheritedMembers: boolean;
     fArgsColor: TColor;
     fSecondaryColor: TColor;
@@ -135,7 +134,7 @@ procedure Register;
 implementation
 
 uses
-  Types;
+  Types, Math;
 
 procedure Register;
 begin
@@ -160,9 +159,6 @@ begin
   HideSelection := False;
   RightClickSelect := True;
   fShowInheritedMembers := False;
-  fControlCanvas := TControlCanvas.Create;
-  fControlCanvas.Control := Self;
-  fControlCanvas.Font.Assign(Self.Font);
   OnAdvancedCustomDrawItem := AdvancedCustomDrawItem;
   fIncludedFiles := TStringList.Create;
   fIsIncludedCacheFileName := '';
@@ -174,7 +170,6 @@ end;
 destructor TClassBrowser.Destroy;
 begin
   FreeAndNil(fImagesRecord);
-  FreeAndNil(fControlCanvas);
   fIncludedFiles.Free;
   inherited Destroy;
 end;
@@ -501,18 +496,22 @@ begin
 
       // Start drawing at top right corner of DisplayRect
       DrawRect := Node.DisplayRect(true);
-      DrawPoint := Point(DrawRect.Right, DrawRect.Top);
+      // The tree measured that rectangle for normal text, and the name is bold
+      Sender.Canvas.Font.Style := [fsBold];
+      DrawPoint := Point(Max(DrawRect.Right, DrawRect.Left + Sender.Canvas.TextWidth(Node.Text) + 4),
+        (DrawRect.Top + DrawRect.Bottom - Sender.Canvas.TextHeight('Ag')) div 2);
+      Sender.Canvas.Font.Style := [];
 
       // Draw function arguments to the right of the already drawn text
       if st^._Args <> '' then begin
         if bInherited then
-          fControlCanvas.Font.Color := fSecondaryColor
+          Sender.Canvas.Font.Color := fSecondaryColor
         else
-          fControlCanvas.Font.Color := fArgsColor;
+          Sender.Canvas.Font.Color := fArgsColor;
 
-        fControlCanvas.Brush.Color := Color;
-        fControlCanvas.TextOut(DrawPoint.X, DrawPoint.Y + 2, st^._Args); // center vertically
-        Inc(DrawPoint.X, fControlCanvas.TextWidth(st^._Args) + 3); // add some right padding
+        Sender.Canvas.Brush.Color := Color;
+        Sender.Canvas.TextOut(DrawPoint.X, DrawPoint.Y, st^._Args);
+        Inc(DrawPoint.X, Sender.Canvas.TextWidth(st^._Args) + 3); // add some right padding
       end;
 
       if st^._Type <> '' then
@@ -522,9 +521,9 @@ begin
 
       // Then draw node type to the right of the arguments
       if TypeText <> '' then begin
-        fControlCanvas.Font.Color := fSecondaryColor;
-        fControlCanvas.Brush.Color := Color;
-        fControlCanvas.TextOut(DrawPoint.X, DrawPoint.Y + 2, ': ' + TypeText); // center vertically
+        Sender.Canvas.Font.Color := fSecondaryColor;
+        Sender.Canvas.Brush.Color := Color;
+        Sender.Canvas.TextOut(DrawPoint.X, DrawPoint.Y, ': ' + TypeText);
       end;
     except // stick head into sand method. sometimes during painting, the PStatement is invalid
            // this is caused by repainting while the CppParser is busy.

@@ -55,10 +55,10 @@ const
   LANGUAGE_DIR = 'Lang' + pd;
   ICON_DIR = 'Icons' + pd;
   HELP_DIR = 'Help' + pd;
-  // Penguin cpp's manual: installed with the IDE (English at MANUAL_DIR,
-  // Spanish in es/), and the same online
-  MANUAL_DIR = 'Manual' + pd;
-  MANUAL_URL = 'https://juanfrang.github.io/Penguin-cpp/manual/';
+  // Penguin cpp's documentation: es/ and en/ below these. The installed one is
+  // text only (packaging/build-offline-manual.py); the website has the pictures
+  MANUAL_DIR = 'Manual' + pd + 'guide' + pd;
+  MANUAL_URL = 'https://juanfrang.github.io/Penguin-cpp/manual/guide/';
   TEMPLATE_DIR = 'Templates' + pd;
   THEME_DIR = 'Themes' + pd;
 

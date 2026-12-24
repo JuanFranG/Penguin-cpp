@@ -187,7 +187,8 @@ begin
       C := Rect(R.Right - PadX div 2 - CloseSize, R.Top + (R.Bottom - R.Top - CloseSize) div 2, 0, 0);
       C.Right := C.Left + CloseSize;
       C.Bottom := C.Top + CloseSize;
-      Canvas.Pen.Color := clGrayText;
+      // As RGB: the LCL keeps a pen of a system color from the previous theme
+      Canvas.Pen.Color := ColorToRGB(clBtnText);
       Canvas.Line(C.Left + 3, C.Top + 3, C.Right - 3, C.Bottom - 3);
       Canvas.Line(C.Right - 4, C.Top + 3, C.Left + 2, C.Bottom - 3);
       fCloses[I] := C;

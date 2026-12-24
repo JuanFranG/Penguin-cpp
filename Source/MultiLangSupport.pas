@@ -45,6 +45,8 @@ type
     function GetString(ID: integer): String;
     function GetLangName: String;
   public
+    // Text of another file of the current language (its tips), as UTF-8
+    function Decode(const S: String): String;
     constructor Create; // use Lang, which creates the only one
     destructor Destroy; override;
     procedure SelectLanguage;
@@ -218,7 +220,7 @@ function Lang: TdevMultiLangSupport;
 implementation
 
 uses
-  LangFrm, Forms, Utils, Version, Controls, devCFG, LConvEncoding, LazUTF8;
+  {$IFDEF UNIX}cwstring, {$ENDIF}LangFrm, Forms, Utils, Version, Controls, devCFG, LConvEncoding, LazUTF8;
 
 var
   fLangSingleton: TdevMultiLangSupport = nil;
@@ -364,12 +366,31 @@ end;
 
 // Language files are stored in the Windows code page of their language
 function AnsiToUtf8Ex(const S: String; CodePage: Integer): String;
+var
+  Raw: RawByteString;
 begin
   // Already valid UTF-8 (or plain ASCII): nothing to convert
   if (CodePage = 0) or (CodePage = 65001) or (FindInvalidUTF8Codepoint(PChar(S), Length(S)) < 0) then
     Result := S
-  else
+  else begin
+    // LConvEncoding loses some 40 KB for each Chinese, Japanese or Korean
+    // character (Lazarus 3.8), and cuts Japanese text at half-width kana: the
+    // system's converter goes first, unless it lacks that code page ('?')
+    if (CodePage = 932) or (CodePage = 936) or (CodePage = 949) or (CodePage = 950) then begin
+      Raw := S;
+      SetCodePage(Raw, CodePage, False);
+      SetCodePage(Raw, CP_UTF8, True);
+      SetCodePage(Raw, CP_ACP, False);
+      if (Raw <> '') and ((Pos('?', Raw) = 0) or (Pos('?', S) > 0)) then
+        Exit(Raw);
+    end;
     Result := ConvertEncoding(S, 'cp' + IntToStr(CodePage), EncodingUTF8);
+  end;
+end;
+
+function TdevMultiLangSupport.Decode(const S: String): String;
+begin
+  Result := AnsiToUtf8Ex(S, fCurCodePage);
 end;
 
 function TdevMultiLangSupport.GetString(ID: integer): String;

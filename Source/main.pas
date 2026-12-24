@@ -346,6 +346,7 @@ type
     ShowTipsItem: TMenuItem;
     N42: TMenuItem;
     HelpMenuItem: TMenuItem;
+    OnlineHelpItem: TMenuItem;
     actBrowserViewProject: TAction;
     mnuBrowserViewProject: TMenuItem;
     N43: TMenuItem;
@@ -810,6 +811,7 @@ type
     procedure actCodeCompletionExecute(Sender: TObject);
     procedure actPackageCheckExecute(Sender: TObject);
     procedure actHelpExecute(Sender: TObject);
+    procedure OnlineHelpItemClick(Sender: TObject);
     procedure actShortenCompPathsExecute(Sender: TObject);
     procedure actSyntaxCheckFileExecute(Sender: TObject);
     procedure LeftPageControlChange(Sender: TObject);
@@ -1377,6 +1379,7 @@ begin
 
   // Help menu
   actHelp.Caption := Lang[ID_ITEM_HELPDEVCPP];
+  OnlineHelpItem.Caption := Lang[80024];
   actAbout.Caption := Lang[ID_ITEM_ABOUT];
   actShowTips.Caption := Lang[ID_ITEM_TIP];
 
@@ -1434,6 +1437,9 @@ begin
   // Message Control tabs
   CompSheet.Caption := Lang[ID_SHEET_COMP];
   LogSheet.Caption := Lang[ID_SHEET_COMPLOG];
+  actShortenCompPaths.Caption := Lang[80025];
+  Canvas.Font.Assign(Font); // room for the check box beside the log
+  InfoGroupBox.Width := Max(156, Canvas.TextWidth(Lang[80025]) + 40);
   DebugSheet.Caption := Lang[ID_SHEET_DEBUG];
   FindSheet.Caption := Lang[ID_SHEET_FIND];
   CloseSheet.Caption := Lang[ID_SHEET_CLOSE];
@@ -7120,6 +7126,11 @@ end;
 procedure TMainForm.actHelpExecute(Sender: TObject);
 begin
   OpenManual;
+end;
+
+procedure TMainForm.OnlineHelpItemClick(Sender: TObject);
+begin
+  OpenDocument(OnlineManualURL);
 end;
 
 procedure TMainForm.actShortenCompPathsExecute(Sender: TObject);

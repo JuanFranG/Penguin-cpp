@@ -151,9 +151,9 @@ object FilePropertiesForm: TFilePropertiesForm
     Height = 30
   end
   object edFileSize: TEdit
-    Left = 350
+    Left = 320
     Top = 186
-    Width = 65
+    Width = 95
     Height = 21
     ReadOnly = True
     TabOrder = 8

@@ -9,7 +9,7 @@ uses cthreads, Interfaces, Forms, Classes, SysUtils, Graphics, Controls,
  NewClassFrm, NewFunctionFrm, NewVarFrm, FunctionSearchFrm, RemoveUnitFrm,
  PrintFrm, IconFrm, IncrementalFrm, TipOfTheDayFrm, AStyleFormatterOptionsFrm,
  ClangFormatterOptionsFrm, ProcessListFrm, LangFrm, WindowsGameCore,
- WindowsGameFrm, WindowsSetupFrm, UpdateCheckFrm, ExtCtrls, ProfileAnalysisFrm, MacSupport, CocoaAll, CocoaUtils, PenguinPalette, PenguinTheme, devPlatform;
+ WindowsGameFrm, WindowsSetupFrm, UpdateCheckFrm, ExtCtrls, ProfileAnalysisFrm, MacSupport, CocoaAll, CocoaUtils, PenguinPalette, PenguinTheme, devPlatform, FileUtil;
 {$R ../../penguin-cpp.res}
 type
  TCapture=class
@@ -17,11 +17,13 @@ type
   ModalName:String;
   SetupWorking,SetupReady:Boolean;
   procedure Tick(Sender:TObject);
+  procedure GuideDialog(Sender:TObject);
   procedure Run(Data:PtrInt);
+  procedure RunGuide(Data:PtrInt);
  end;
 var Root,Work,OutDir:String; Catalog:TStringList; Runner:TCapture; CaptureFailed:Boolean=False;
 procedure Save(F:TCustomForm; const Name:String);
-var P:TPortableNetworkGraphic; Output:String; W:NSWindow; I:Integer;
+var P:TPortableNetworkGraphic; Output:String; W:NSWindow; I:Integer; Deadline:QWord;
 begin
  if (GetEnvironmentVariable('PENGUIN_MANUAL_VIEWS')<>'') and
   (Pos(','+Name+',',','+GetEnvironmentVariable('PENGUIN_MANUAL_VIEWS')+',')=0) then Exit;
@@ -30,7 +32,11 @@ begin
   if F.Components[I] is TCustomEdit then TCustomEdit(F.Components[I]).SelLength:=0;
   if F.Components[I] is TComboBox then TComboBox(F.Components[I]).SelLength:=0;
  end;
- W:=GetNSObjectWindow(NSObject(F.Handle)); W.makeKeyAndOrderFront(nil); Application.ProcessMessages; W.displayIfNeeded;
+ W:=GetNSObjectWindow(NSObject(F.Handle)); W.makeKeyAndOrderFront(nil); 
+ // Native tab selection is animated; capture its final state
+ Deadline:=GetTickCount64+400;
+ while GetTickCount64<Deadline do begin Application.ProcessMessages; Application.Idle(False); Sleep(10) end;
+ W.displayIfNeeded;
  if not RunCommand('/usr/sbin/screencapture',['-x','-o','-l',IntToStr(W.windowNumber),OutDir+Name+'.png'],Output) then
   raise Exception.Create('Native window capture failed: '+Output);
  P:=TPortableNetworkGraphic.Create;
@@ -194,6 +200,139 @@ begin
  except on E:Exception do begin CaptureFailed:=True; MainForm.Debugger.Stop; WriteLn('FATAL ',E.ClassName,': ',E.Message) end end;
  Application.Terminate;
 end;
+// The pictures of the illustrated guide (Manual/guide): the main window in the
+// middle of real work, and the dialog pages that the window reference omits.
+procedure Pump(Milliseconds:Integer);
+var Deadline:QWord;
+begin
+ Deadline:=GetTickCount64+QWord(Milliseconds);
+ while GetTickCount64<Deadline do begin Application.ProcessMessages; Application.Idle(False); Sleep(10) end;
+end;
+procedure WaitCompiler;
+var Deadline:QWord;
+begin
+ Deadline:=GetTickCount64+60000;
+ while MainForm.Compiler.Compiling and (GetTickCount64<Deadline) do Pump(20);
+ if MainForm.Compiler.Compiling then raise Exception.Create('The compiler did not finish');
+ Pump(300);
+end;
+// With whatever floats over the window, such as the completion list
+procedure SaveScreenArea(const Name:String);
+var R:TRect; Output:String;
+begin
+ R:=MainForm.BoundsRect;
+ if not RunCommand('/usr/sbin/screencapture',['-x','-R'+Format('%d,%d,%d,%d',[R.Left,R.Top,MainForm.Width,
+   Round(GetNSObjectWindow(NSObject(MainForm.Handle)).frame.size.height)]),OutDir+Name+'.png'],Output) then
+  raise Exception.Create('Screen capture failed: '+Output);
+end;
+// The window that this run opened in Terminal, or one that the program opened
+procedure SaveRunWindow(const Owner,Title,Name:String; Seconds:Integer);
+const Script='ObjC.import("CoreGraphics");function run(v){var a=ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(1,0)));'+
+ 'var w=a.filter(w=>w.kCGWindowOwnerName===v[0]&&(w.kCGWindowName||"").includes(v[1]));return w.length?String(w[0].kCGWindowNumber):""}';
+var Output,Number:String; Deadline:QWord;
+begin
+ Deadline:=GetTickCount64+QWord(Seconds)*1000;
+ repeat
+  Pump(300); RunCommand('/usr/bin/osascript',['-l','JavaScript','-e',Script,Owner,Title],Output); Number:=Trim(Output);
+ until (Number<>'') or (GetTickCount64>Deadline);
+ if Number='' then raise Exception.Create('No window for '+Name);
+ Pump(2500);
+ RunCommand('/usr/sbin/screencapture',['-x','-o','-l',Number,OutDir+Name+'.png'],Output);
+end;
+procedure SavePage(F:TCustomForm; Pages:TPageControl; Page:TTabSheet; const Name:String);
+begin Pages.ActivePage:=Page; Save(F,Name) end;
+procedure TCapture.GuideDialog(Sender:TObject);
+var F:TCustomForm; Options:TEditorOptForm; I:Integer;
+begin
+ F:=Screen.ActiveCustomForm;
+ if (F=nil) or (F=MainForm) or not F.Visible then Exit;
+ Timer.Enabled:=False;
+ if (F is TEditorOptForm) and (ModalName='dark') then begin
+  Options:=TEditorOptForm(F); Options.PagesMain.ActivePage:=Options.tabSyntax;
+  for I:=0 to Options.cboQuickColor.Items.Count-1 do
+   if Pos('Obsidian',Options.cboQuickColor.Items[I])>0 then Options.cboQuickColor.ItemIndex:=I;
+  Options.cboQuickColorSelect(Options.cboQuickColor); Save(F,'editor-colors'); Options.btnOk.Click;
+ end else begin Save(F,ModalName); F.ModalResult:=mrCancel end;
+end;
+// PENGUIN_MANUAL_PARTS limits a run: basics, windows, project, dialogs, dark
+function Wanted(const Part:String):Boolean;
+var Parts:String;
+begin Parts:=GetEnvironmentVariable('PENGUIN_MANUAL_PARTS'); Result:=(Parts='') or (Pos(Part,Parts)>0) end;
+procedure TCapture.RunGuide(Data:PtrInt);
+var Editor:TEditorOptForm; Environment:TEnviroForm; CompilerForm:TCompOptForm; Options:TProjectOptionsFrm; Name:String;
+begin
+ try
+ for Name in ['hello.cpp','broken.cpp'] do CopyFile(Root+'/Manual/examples/first-steps/'+Name,Work+Name);
+ for Name in ['pausa.cpp','colores.cpp'] do CopyFile(Root+'/Manual/examples/windows-basics/'+Name,Work+Name);
+ CopyFile(Root+'/Manual/examples/windows-graphics/rebote.cpp',Work+'rebote.cpp');
+ MainForm.SetBounds(40,40,1000,640); MainForm.Show; Pump(500);
+ if Wanted('basics') then begin
+ Save(MainForm,'start');
+ MainForm.actNewSourceExecute(nil); Pump(300); Save(MainForm,'new-source');
+ MainForm.EditorList.GetEditor.Text.Modified:=False; MainForm.actCloseExecute(nil);
+ MainForm.OpenFile(Work+'hello.cpp'); Pump(500); Save(MainForm,'hello');
+ MainForm.actCompileExecute(nil); WaitCompiler; Save(MainForm,'compiled');
+ MainForm.actCompRunExecute(nil); WaitCompiler; SaveRunWindow('Terminal','penguin-cpp-run','terminal-hello',20);
+ MainForm.actStopExecuteExecute(nil);
+ with MainForm.EditorList.GetEditor do begin
+  Text.CaretXY:=Point(5,8); Text.SelText:='first'; Pump(200); Activate; ShowCompletion; Pump(800);
+  SaveScreenArea('completion'); CompletionBox.Hide; Text.Undo; Text.Modified:=False;
+ end;
+ MainForm.OpenFile(Work+'broken.cpp'); MainForm.actCompileExecute(nil); WaitCompiler; Save(MainForm,'errors');
+ MainForm.actCloseAllExecute(nil);
+ end;
+ if Wanted('windows') then begin
+ // Included Windows environment, with the disposable HOME of the caller
+ MainForm.OpenFile(Work+'pausa.cpp'); MainForm.actCompileExecute(nil); WaitCompiler;
+ MainForm.MessageControl.ActivePage:=MainForm.LogSheet; Save(MainForm,'windows-compiled');
+ MainForm.OpenFile(Work+'colores.cpp'); MainForm.actCompRunExecute(nil); WaitCompiler;
+ SaveRunWindow('Terminal','penguin-cpp-run','terminal-colors',30); MainForm.actStopExecuteExecute(nil);
+ MainForm.OpenFile(Work+'rebote.cpp'); MainForm.actCompRunExecute(nil); WaitCompiler;
+ SaveRunWindow('wine','Rebote','graphics',30); MainForm.actStopExecuteExecute(nil);
+ MainForm.actCloseAllExecute(nil);
+ end;
+ // A project
+ MainForm.OpenProject(Work+'Tutorial.dev'); Pump(800); MainForm.Project.OpenUnit(2).Activate; MainForm.Project.OpenUnit(0).Activate;
+ if Wanted('project') then begin
+ MainForm.actRebuildExecute(nil); WaitCompiler; Save(MainForm,'project-built');
+ MainForm.LeftPageControl.ActivePage:=MainForm.LeftClassSheet; MainForm.LeftPageControlChange(nil); MainForm.actBrowserViewProjectExecute(nil); Pump(600); Save(MainForm,'classes');
+ MainForm.LeftPageControl.ActivePage:=MainForm.LeftProjectSheet;
+ MainForm.Project.OpenUnit(0).Activate; MainForm.EditorList.GetEditor.ToggleBreakpoint(6); Pump(200); Save(MainForm,'breakpoint');
+ MainForm.EditorList.GetEditor.ToggleBreakpoint(6);
+ end;
+ if Wanted('dialogs') then begin
+ Options:=TProjectOptionsFrm.Create(MainForm);
+ try Options.SetInterface(MainForm.Project); Options.Show; SavePage(Options,Options.PageControl,Options.tabMakefile,'project-makefile') finally Options.Free end;
+ Editor:=TEditorOptForm.Create(MainForm);
+ try
+  Editor.Show; SavePage(Editor,Editor.PagesMain,Editor.tabCode,'editor-snippets');
+  SavePage(Editor,Editor.PagesMain,Editor.tabCBCompletion,'editor-completion');
+  SavePage(Editor,Editor.PagesMain,Editor.tabAutosave,'editor-autosave');
+ finally Editor.Free end;
+ Environment:=TEnviroForm.Create(MainForm);
+ try
+  Environment.Show; SavePage(Environment,Environment.PagesMain,Environment.tabPaths,'environment-directories');
+  SavePage(Environment,Environment.PagesMain,Environment.tabExternal,'environment-programs');
+  SavePage(Environment,Environment.PagesMain,Environment.TabAppearance,'environment-appearance');
+ finally Environment.Free end;
+ CompilerForm:=TCompOptForm.Create(MainForm);
+ try
+  CompilerForm.Show; SavePage(CompilerForm,CompilerForm.MainPages,CompilerForm.tabDirectories,'compiler-directories');
+  SavePage(CompilerForm,CompilerForm.MainPages,CompilerForm.tabPrograms,'compiler-programs');
+ finally CompilerForm.Free end;
+ end;
+ if Wanted('dark') then begin
+ Timer:=TTimer.Create(nil); Timer.Interval:=300; Timer.OnTimer:=GuideDialog;
+ try
+  ModalName:='shortcuts'; Timer.Enabled:=True; MainForm.actConfigdevShortcutsExecute(nil);
+  ModalName:='dark'; Timer.Enabled:=True; MainForm.actEditorOptionsExecute(nil);
+ finally Timer.Free end;
+ Pump(600); Save(MainForm,'dark');
+ end;
+ MainForm.Close;
+ except on E:Exception do begin CaptureFailed:=True; WriteLn('FATAL ',E.ClassName,': ',E.Message) end end;
+ Application.Terminate;
+end;
 var S:TStringList; Language:String; Dark:Boolean;
 begin
  if (GetEnvironmentVariable('PENGUIN_MANUAL_WORK')='') or (GetEnvironmentVariable('PENGUIN_MANUAL_OUTPUT')='') then begin
@@ -223,6 +362,8 @@ begin
  CreateOptions;
  RequireDerivedFormResource:=True; Application.Scaled:=True; Application.Initialize; NSApp.setActivationPolicy(NSApplicationActivationPolicyRegular); InstallMacViewCompatibility; ApplyApplicationPalette(Dark); SetDarkAppearance(Dark); Application.Title:='Penguin cpp'; Application.ShowMainForm:=False;
  Application.CreateForm(TMainForm,MainForm);
- Runner:=TCapture.Create; Application.QueueAsyncCall(Runner.Run,0); Application.Run;
+ Runner:=TCapture.Create; 
+ if GetEnvironmentVariable('PENGUIN_MANUAL_GUIDE')='1' then Application.QueueAsyncCall(Runner.RunGuide,0)
+ else Application.QueueAsyncCall(Runner.Run,0); Application.Run;
  Runner.Free; Catalog.Free; if CaptureFailed then Halt(1);
 end.

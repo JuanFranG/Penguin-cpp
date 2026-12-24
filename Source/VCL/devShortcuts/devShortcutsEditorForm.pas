@@ -62,9 +62,18 @@ var
 implementation
 
 uses
-  StrUtils, LCLProc;
+  StrUtils, LCLProc, MacSupport;
 
 {$R *.lfm}
+
+// As the menus write it; the LCL's text for none is 'Unknown'
+function ShortCutCaption(Value: TShortCut): string;
+begin
+  if Value = 0 then
+    Result := ''
+  else
+    Result := KeyText(Value);
+end;
 
 procedure TfrmShortcutsEditor.LoadText(const WindowCaption, Column1, Column2, Tip, OK, Cancel, ResetAll, ResetCurrent,
   ReplaceHint, ResetAllConfirm, ResetCurrentConfirm: string);
@@ -97,9 +106,9 @@ begin
   with lvShortcuts.Items.Add do begin
     Caption := Item^.ListEntry;
     if Assigned(item^.MenuItem) then
-      SubItems.Add(ShortCutToText(Item^.MenuItem.ShortCut))
+      SubItems.Add(ShortCutCaption(Item^.MenuItem.ShortCut))
     else if Assigned(item^.Action) then
-      SubItems.Add(ShortCutToText(Item^.Action.ShortCut))
+      SubItems.Add(ShortCutCaption(Item^.Action.ShortCut))
     else
       SubItems.Add('');
     Data := Item;
@@ -129,7 +138,7 @@ var
   // Handy macro. Please use
   procedure SetShortCut(index: integer; ShortCut: integer);
   begin
-    lvShortcuts.Items[index].SubItems[0] := ShortCutToText(ShortCut);
+    lvShortcuts.Items[index].SubItems[0] := ShortCutCaption(ShortCut);
     PShortCutItem(lvShortcuts.Items[index].Data)^.Temporary := IntShortCut;
   end;
 begin
@@ -232,7 +241,7 @@ begin
       for I := 0 to lvShortcuts.Items.Count - 1 do begin
         Item := PShortCutItem(lvShortcuts.Items[I].Data);
         Item^.Temporary := Item^.Default;
-        lvShortcuts.Items[I].SubItems[0] := ShortCutToText(Item^.Temporary);
+        lvShortcuts.Items[I].SubItems[0] := ShortCutCaption(Item^.Temporary);
       end;
     finally
       lvShortcuts.Items.EndUpdate;
@@ -257,7 +266,7 @@ begin
     [mbYes, mbNo], 0) = mrYes then begin
     Item := PShortCutItem(lvShortcuts.Items[lvShortcuts.ItemIndex].Data);
     Item^.Temporary := Item^.Default;
-    lvShortcuts.Items[lvShortcuts.ItemIndex].SubItems[0] := ShortCutToText(Item^.Temporary);
+    lvShortcuts.Items[lvShortcuts.ItemIndex].SubItems[0] := ShortCutCaption(Item^.Temporary);
   end;
 end;
 

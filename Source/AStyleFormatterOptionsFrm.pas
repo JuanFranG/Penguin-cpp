@@ -102,6 +102,9 @@ begin
   Font.Size := devData.InterfaceFontSize;
 
   Caption := Lang[ID_FORMATTER_WINDOW];
+  btnOk.Caption := Lang[ID_BTN_OK];
+  btnCancel.Caption := Lang[ID_BTN_CANCEL];
+  btnHelp.Caption := Lang[ID_BTN_HELP];
   grpOptions.Caption := Lang[ID_FORMATTER_OPTIONS];
   lblBracketStyle.Caption := Lang[ID_FORMATTER_BRACKET];
   lblIndentStyle.Caption := Lang[ID_FORMATTER_INDENT];

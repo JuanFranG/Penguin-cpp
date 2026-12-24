@@ -180,7 +180,7 @@ Ver=1
 9001=&Acerca de Penguin cpp...
 9002=A&ctualizaciones
 9003=&Modificar Menú de Ayuda...
-9004=&Manual de Penguin cpp
+9004=&Manual de Penguin cpp (sin conexión)
 9006=Donar :)
 9007=Consejo del día...
 
@@ -566,7 +566,7 @@ Ver=1
 38015=Windows 9X
 38016=Windows 3.1x
 38017=Lenguaje:
-38018=Fichas de la ventana de Mensaje:
+38018=Posición de las pestañas:
 38019=Máx número de Archivos Menú Reabrir
 38020=Directorio de Dev-CPP
 38021=Directorio de Salida
@@ -1357,7 +1357,10 @@ Ver=1
 80021=Proyecto
 80022=Créditos
 80023=Documentación
+80024=&Documentación en línea con imágenes
+80025=Acortar rutas del compilador
 80026=Acerca de Penguin cpp
+80027=Apariencia
 
 80238=Los números de línea usan la fuente del editor; el zoom ajusta ambos a la vez.
 

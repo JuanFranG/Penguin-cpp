@@ -20,6 +20,20 @@ Más ejercicios de clase escritos para Windows compilan y funcionan sin cambios 
 - Pulsar Detener justo cuando un programa acaba de terminar ya no puede cerrar el IDE.
 - Nuevo ejemplo `rebote.cpp` de `graphics.h`.
 
+### Documentación
+
+- **[Documentación paso a paso en la web](https://juanfrang.github.io/Penguin-cpp/manual/guide/es/index.html).** Doce capítulos, de la instalación a las opciones avanzadas, con capturas de la 0.6.2 en macOS y una forma de comprobar cada paso. También en inglés.
+- **Dos ayudas en el menú Help.** El manual instalado funciona sin conexión y es solo texto; la nueva entrada «Documentación en línea» abre la web con imágenes. Con el IDE en español ya no se abre la página en inglés.
+
+### Correcciones de la interfaz
+
+- **IDE claro en un Mac con tema oscuro.** Algunos cuadros salían negros (Buscar actualizaciones, Análisis de perfil, Editar herramienta) y el texto de los campos, casi invisible.
+- **Detener un programa cierra su ventana de Terminal.** Antes quedaba abierta con un código de salida que no era del programa.
+- **Salir después de ver la pestaña Clases ya no provoca un error.**
+- **Chino, japonés y coreano.** El IDE ya no pierde cientos de megas de memoria al mostrar sus textos, y los japoneses con katakana de medio ancho se leen completos.
+- Botones pegados o diminutos en macOS, etiquetas tapadas por su campo, nombres cortados en Clases y en el registro de compilación, y la × de las pestañas invisible en el tema oscuro.
+- Las sugerencias del día se leen con tildes, y los atajos aparecen como en los menús (⌘N).
+
 ## Validación
 
 Comprobado en local antes de publicar; las cifras exactas y su alcance están en [QA 0.6.2](packaging/QA-0.6.2.md).
@@ -28,6 +42,8 @@ Comprobado en local antes de publicar; las cifras exactas y su alcance están en
 - Integración del IDE en Cocoa y Qt5 con compilación y ejecución Windows reales.
 - Sesión de depuración y ejemplo de `graphics.h` en la app real de macOS.
 - Construcción e instalación del paquete DEB en un contenedor.
+- Todas las ventanas del IDE revisadas una a una con capturas en macOS, en inglés y en español.
+- Control de memoria (`heaptrc`) en las pruebas y en una sesión del IDE.
 
 ## Límites y pendientes
 

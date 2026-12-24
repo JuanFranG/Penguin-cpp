@@ -2,7 +2,7 @@ program integrationtest;
 {$mode delphi}
 uses cthreads, SafetyInterfaces, GuiAudit, DialogLayout, FindFrm, Debugger, CPUFrm, CodeCompletion, Forms, Classes, SysUtils, BaseUnix, Dialogs, ComCtrls, ActnList,
  InterfaceBase, LCLType, Controls, main, Editor, Project, Templates, devCFG, FileTransactions,
- MultiLangSupport, Version, Compiler, devExec, ProjectOptionsFrm, ProjectTypes, WindowsGameFrm, Types, WindowsGameCore, devPlatform, Process, LCLIntf, FileUtil, WindowsSetupFrm, ExtCtrls, StdCtrls, IniFiles, AboutFrm, UpdateCheckFrm, Graphics, Math, SynGutterLineNumber, SynEditCompat, DataFrm, EditorOptFrm, NewProjectFrm, NewTemplateFrm, IncrementalFrm, ClangFormatterOptionsFrm, RemoveUnitFrm, IconFrm, PdfPrint, ToolRunner, EnviroFrm, PenguinTheme, MacSupport, ProfileAnalysisFrm;
+ MultiLangSupport, Version, Compiler, devExec, ProjectOptionsFrm, ProjectTypes, WindowsGameFrm, Types, WindowsGameCore, devPlatform, Process, LCLIntf, FileUtil, WindowsSetupFrm, ExtCtrls, StdCtrls, IniFiles, AboutFrm, UpdateCheckFrm, Graphics, Math, SynGutterLineNumber, SynEditCompat, DataFrm, EditorOptFrm, NewProjectFrm, NewTemplateFrm, IncrementalFrm, ClangFormatterOptionsFrm, RemoveUnitFrm, IconFrm, PdfPrint, ToolRunner, EnviroFrm, PenguinTheme, PenguinPalette, Utils, MacSupport, ProfileAnalysisFrm;
 {$R ../../penguin-cpp.res}
 type TProbeCompiler=class(TCompiler)
  procedure BeginCommand(const Command:String);
@@ -193,7 +193,7 @@ begin
  WriteLn('[OK] ',Name); Flush(Output); // a crash loses buffered text
 end;
 procedure AllLanguagesTest;
-var Files,English:TStringList; Search:TSearchRec; I,J,ID,Checked:Integer; Text:String;
+var Files,English:TStringList; Search:TSearchRec; I,J,ID,Checked:Integer; Text:String; Used:PtrUInt;
 begin
  Files:=TStringList.Create; English:=TStringList.Create;
  try
@@ -204,6 +204,7 @@ begin
   end;
   Files.Sort;
   Check(Files.Count>=32,'all bundled language files are present');
+  Used:=GetFPCHeapStatus.CurrHeapUsed;
   for I:=0 to Files.Count-1 do begin
    devData.Ini.WriteString('Options','Language','""'+Files[I]+'""');
    devData.ReadSelf;
@@ -220,10 +221,13 @@ begin
    Check((Pos('Dev-Cpp',Lang[ID_FORMATTER_ASTYLE_NOTVALID])=0) and
      (Pos('sudo apt',Lang[ID_FORMATTER_ASTYLE_NOTVALID])=0),
      'formatter diagnostic has no obsolete platform installation path: '+Files[I]);
+   if SameText(Files[I],'Japanese.lng') then
+    Check(Pos('ﾄﾞｷｭﾒﾝﾄ',Lang[27070])>0,'Japanese half-width kana are not cut');
    if SameText(Files[I],'Russian.lng') then
     Check((Lang[ID_EOPT_SIZE]='Размер:') and (Lang[ID_EOPT_SIZE]<>Lang[ID_EOPT_LIGATURE]),
       'Russian font size and font ligatures use distinct correct translation IDs');
   end;
+  Check(GetFPCHeapStatus.CurrHeapUsed<Used+16*1024*1024,'reading every language does not lose memory');
  finally
   devData.Language:='English.lng'; Lang.Open(devData.Language);
   English.Free; Files.Free;
@@ -491,6 +495,14 @@ begin
    (About.lblRepositoryURL.Left+About.lblRepositoryURL.Width<=About.grpLinks.ClientWidth),
    'About repository hyperlink fits its group');
  finally About.Free end;
+{$IFDEF DARWIN}
+ // Whatever the Mac's own theme is, the system colors must be the IDE's
+ SetDarkAppearance(True);
+ Check(IsDarkColor(clWindow) and IsDarkColor(clBtnFace) and not IsDarkColor(clWindowText),'dark IDE resolves dark system colors');
+ SetDarkAppearance(False);
+ Check(not IsDarkColor(clWindow) and not IsDarkColor(clBtnFace) and IsDarkColor(clWindowText),'light IDE resolves light system colors on any Mac');
+{$ENDIF}
+ Check(Pos('manual/guide/',OnlineManualURL)>0,'online documentation opens the illustrated guide');
  OldPath:=ChildPath; ForceDirectories(Dir+'update-tools'); Script:=Dir+'update-tools/curl';
  Timer:=TTimer.Create(nil); Hook:=TCallbacks.Create;
  try

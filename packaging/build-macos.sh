@@ -49,15 +49,17 @@ install -m 755 penguin-cpp "$APP/Contents/MacOS/penguin-cpp"
 codesign --force --sign - "$APP/Contents/MacOS/penguin-cpp"
 codesign --verify "$APP/Contents/MacOS/penguin-cpp"
 
-# Its files (the manual too), in Contents/Resources (where the program looks
+# Its files, in Contents/Resources (where the program looks
 # for them): only what git tracks, nothing left over from a build
 RES=$APP/Contents/Resources
-for DIR in Lang Templates Manual Icons AStyle/doc ClangFormat/doc Compat/common Compat/windows; do
+for DIR in Lang Templates Icons AStyle/doc ClangFormat/doc Compat/common Compat/windows; do
   git ls-files -z -- "$DIR" | while IFS= read -r -d '' FILE; do
     install -d "$RES/$(dirname "$FILE")"
     install -m 644 "$FILE" "$RES/$FILE"
   done
 done
+# The documentation without its pictures, which are on the website
+python3 packaging/build-offline-manual.py "$RES/Manual"
 install -m 644 COPYING.txt LICENSE "$RES/"
 install -d "$RES/packaging"
 install -m 644 packaging/install-macos.sh "$RES/packaging/"

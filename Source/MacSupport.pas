@@ -221,6 +221,7 @@ procedure objc_msgSend; cdecl; external name 'objc_msgSend';
 function object_getClass(Obj: Pointer): Pointer; cdecl; external name 'object_getClass';
 function class_addMethod(Cls, Sel, Imp: Pointer; Types: PAnsiChar): Boolean; cdecl; external name 'class_addMethod';
 function class_getMethodImplementation(Cls, Sel: Pointer): Pointer; cdecl; external name 'class_getMethodImplementation';
+function class_replaceMethod(Cls, Sel, Imp: Pointer; Types: PAnsiChar): Pointer; cdecl; external name 'class_replaceMethod';
 
 {$LINKFRAMEWORK CoreFoundation}
 
@@ -249,10 +250,21 @@ begin
   if Assigned(OriginalViewDidMove) then TMsgSendVoid0(OriginalViewDidMove)(Obj,Cmd);
   TMsgSendSetBool(@objc_msgSend)(Obj,sel_registerName('setClipsToBounds:'),True);
 end;
+// The LCL enlarges each push button by the margins it had in Mac OS X 10.6.
+// macOS 26 draws the button over its whole frame: neighbours touched each
+// other, and the automatic size was 12 points too low.
+function ButtonFrameMargins(Obj, Cmd: Pointer): TRect; cdecl;
+begin
+  Result := Rect(0, 0, 0, 0);
+end;
+
 procedure InstallMacViewCompatibility;
 var ViewClass, Selector: Pointer;
 begin
   if ViewCompatibilityInstalled then Exit;
+  ViewClass := objc_getClass('TCocoaButton');
+  if Assigned(ViewClass) then
+    class_replaceMethod(ViewClass, sel_registerName('lclGetFrameToLayoutDelta'), @ButtonFrameMargins, '{TRect=iiii}@:');
   ViewClass := objc_getClass('TCocoaCustomControl');
   if not Assigned(ViewClass) then Exit;
   Selector := sel_registerName('viewDidMoveToWindow');
@@ -299,7 +311,7 @@ end;
 
 procedure SetDarkAppearance(Dark: Boolean);
 var
-  App, Name, Appearance, SetSel: Pointer;
+  App, Name, Appearance, AppearanceClass, SetSel: Pointer;
 begin
   // [NSApp setAppearance: [NSAppearance appearanceNamed: ...]] (macOS 10.14)
   App := TMsgSend0(@objc_msgSend)(objc_getClass('NSApplication'), sel_registerName('sharedApplication'));
@@ -310,10 +322,17 @@ begin
   else
     Name := CFStringCreateWithCString(nil, 'NSAppearanceNameAqua', kCFStringEncodingUTF8);
   try
-    Appearance := TMsgSend1(@objc_msgSend)(objc_getClass('NSAppearance'), sel_registerName('appearanceNamed:'), Name);
+    AppearanceClass := objc_getClass('NSAppearance');
+    Appearance := TMsgSend1(@objc_msgSend)(AppearanceClass, sel_registerName('appearanceNamed:'), Name);
     SetSel := sel_registerName('setAppearance:');
     if Assigned(Appearance) and TMsgSendBool1(@objc_msgSend)(App, sel_registerName('respondsToSelector:'), SetSel) then
       TMsgSend1(@objc_msgSend)(App, SetSel, Appearance);
+    // Outside a view's drawing, the system colors (ColorToRGB) follow this one,
+    // which starts as the Mac's: with a light IDE on a dark Mac, text fields got
+    // white text and some panels a black background
+    SetSel := sel_registerName('setCurrentAppearance:');
+    if Assigned(Appearance) and TMsgSendBool1(@objc_msgSend)(AppearanceClass, sel_registerName('respondsToSelector:'), SetSel) then
+      TMsgSend1(@objc_msgSend)(AppearanceClass, SetSel, Appearance);
   finally
     CFRelease(Name);
   end;

@@ -242,6 +242,7 @@ begin
   //Tabs
   tabGeneral.Caption := Lang[ID_ENV_GENTAB];
   tabPaths.Caption := Lang[ID_ENV_PATHTAB];
+  TabAppearance.Caption := Lang[80027];
   tabExternal.Caption := Lang[ID_ENV_EXTERNALS];
 
   //Buttons

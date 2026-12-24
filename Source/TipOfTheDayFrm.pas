@@ -205,6 +205,7 @@ var
 begin
   try
     sl.LoadFromFile(Filename);
+    sl.Text := Lang.Decode(sl.Text);
     I := 0;
     while I < sl.Count do begin
       if Trim(sl[I]) = '' then

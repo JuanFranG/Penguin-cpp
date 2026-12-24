@@ -34,6 +34,7 @@ try:
   with open(sys.argv[1]+".log", "ab") as log: log.write(data)
 except OSError: pass
 os.waitpid(pid, 0)
+time.sleep(1) # Terminal keeps the window, and its pty, after the shell ends
 ''')
     mock_open = root / 'open'
     mock_open.write_text('#!' + sys.executable + '\nimport subprocess,sys\n' +
@@ -41,7 +42,8 @@ os.waitpid(pid, 0)
                         ', sys.argv[-1]], start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)\n')
     mock_open.chmod(0o755)
     mock_osascript = root / 'osascript'
-    mock_osascript.write_text('#!/bin/sh\nexit 0\n')
+    closed = root / 'closed'
+    mock_osascript.write_text('#!/bin/sh\necho x >> "' + str(closed) + '"\n')
     mock_osascript.chmod(0o755)
     env = dict(os.environ, PATH=str(root) + ':' + os.environ['PATH'], TMPDIR=temp)
     def wait_file(path):
@@ -82,3 +84,23 @@ os.waitpid(pid, 0)
         if child:
             try: os.kill(child, signal.SIGKILL)
             except ProcessLookupError: pass
+    # Stopping closes the window too, and does not report the kill as an exit
+    # code: while the program runs, and while it waits for the final Enter.
+    for name, command, shown in (('a running program', 'echo started; sleep 30', 'started'), ('the final pause', 'exec sleep 0.1', 'PROMPT')):
+        closed.unlink(missing_ok=True)
+        before = set(root.glob('penguin-cpp-run.*'))
+        process = subprocess.Popen(['/bin/zsh', '-f', '-c', script, 'penguin', '1', 'EXITED %s %s', 'PROMPT', '/bin/sh', '-c', command], env=env)
+        deadline, text = time.monotonic() + 5, ''
+        # The mock terminal types Enter once at 0.3 s; the pause must outlive it
+        while time.monotonic() < deadline and shown not in text:
+            for log in (set(root.glob('penguin-cpp-run.*/run.command.log'))):
+                text = log.read_text(errors='replace')
+            time.sleep(.02)
+        assert shown in text, text
+        if name == 'a running program':
+            assert 'EXITED' not in text, text
+        process.terminate()
+        process.wait(timeout=5)
+        wait_file(closed)
+        assert set(root.glob('penguin-cpp-run.*')) == before, 'private folder left behind'
+        print('[OK] Stopping ' + name + ' closes its Terminal window')

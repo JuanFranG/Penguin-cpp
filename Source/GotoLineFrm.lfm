@@ -22,7 +22,7 @@ object GotoLineForm: TGotoLineForm
   PixelsPerInch = 96
   object GotoLabel: TLabel
     Left = 11
-    Top = 12
+    Top = 6
     Width = 102
     Height = 15
     Caption = 'Go to line number :'

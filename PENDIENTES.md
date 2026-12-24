@@ -2,6 +2,26 @@
 
 Última revisión: 2026-12-24. Se prepara la 0.6.2 (`graphics.h`, depuración y consola Windows); su evidencia está en [QA 0.6.2](packaging/QA-0.6.2.md). La última publicada es la 0.6.1, en [QA 0.6.1](packaging/QA-0.6.1.md). La 0.6.0 sigue documentada abajo; su etiqueta v0.6.0 corresponde al commit 5de57198d9f0db5a88d1b9be9a3d17182ead931a. La anterior 0.5.8 QoL queda conservada en el historial.
 
+## Documentación y revisión visual de la 0.6.2 — 2026-12-24
+
+Petición del usuario: arreglar el cuadro negro de Buscar actualizaciones, separar la ayuda sin conexión (solo texto) de la web (con imágenes), crear una sección de documentación tipo tutorial con capturas de macOS y aprovechar el recorrido para encontrar errores.
+
+| Punto | Estado | Evidencia / qué falta |
+|---|---|---|
+| Cuadros negros y texto casi invisible | Corregido | Con macOS oscuro y el IDE claro, `ColorToRGB` devolvía los colores oscuros. `SetDarkAppearance` fija también la apariencia actual. Afectaba a todos los campos de texto. Prueba de integración nueva; visto antes y después en 46 capturas. |
+| Botones pegados o de 16 puntos en macOS | Corregido | El LCL suma márgenes medidos en Mac OS X 10.6. `MacSupport` los pone a cero. |
+| Terminal abierta después de Detener | Corregido | El usuario vio «return value 1 … zsh: killed» y la ventana parada. El guion moría sin cerrar su ventana y el código era el del corte. Probado en Terminal real (en la pausa, en marcha y con un programa que ignora TERM) y con prueba automática. No se supo qué programa era ni si hubo otra causa para los 31 segundos. |
+| Error al salir tras usar Clases | Corregido | `ClassBrowser` guardaba un lienzo propio y lo liberaba después de su ventana. Dibuja con el del árbol. |
+| Fuga de memoria en chino, japonés y coreano | Corregido | `LConvEncoding` (Lazarus 3.8) pierde unos 40 KB por carácter: 158–273 MB por cada lectura completa de los textos. También cortaba 19 textos japoneses. Se usa `iconv` del sistema; prueba de integración nueva. |
+| Fugas en el resto del IDE | Revisado | Sesión con `heaptrc`: proyecto, compilación, clases, puntos de parada, opciones y cambio de tema. De 15 millones de reservas quedan los bloques que se liberan al cerrar cada cuadro, que la herramienta de captura no cierra, y unas pocas fuentes de Cocoa. |
+| Otros solapes | Corregido | Ir a línea, Añadir tarea, Lista de tareas, Propiedades, Atajos, registro de compilación, Clases, × de pestañas en oscuro. |
+| Español | Corregido | Tildes en las sugerencias del día, «Posición de las pestañas», «Apariencia» y botones de Formato. El manual abre en español. |
+| Ayuda sin conexión | Hecho | Los paquetes llevan el manual sin imágenes, 0,4 MB en lugar de 27. `check-manual.py` comprueba que no quede ninguna y que los enlaces funcionen. |
+| Documentación web | Hecho | 12 capítulos en español e inglés en `packaging/guide/`. 26 páginas revisadas en escritorio y a 375 px: sin desbordes ni imágenes rotas. |
+| Capturas | Rehechas | 0.6.2 en macOS, reproducibles con `Source/Tools/ManualCapture`. Rutas de prueba; sin datos personales. |
+
+**Queda pendiente:** el estilo de los botones Debug y Stop Execution del panel de depuración, distinto del de sus vecinos; el selector de iconos heredado, que sigue sin abrir; capturas de la interfaz de Linux.
+
 ## Preparación de la 0.6.2 — 2026-12-24 (sin publicar)
 
 Reúne los cambios locales del 2026-12-22, detallados más abajo, y cierra lo que quedaba de la 0.6.1.

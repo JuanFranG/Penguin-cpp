@@ -77,7 +77,7 @@ begin
   lblRepositoryURL.Hint := DEVCPP_REPOSITORY_URL;
   lblLicense.Hint := DEVCPP_REPOSITORY_URL + '/blob/v' + DEVCPP_VERSION + '/COPYING.txt';
   lblDocs.Caption := Lang[80023];
-  lblDocs.Hint := MANUAL_URL;
+  lblDocs.Hint := OnlineManualURL;
   StyleLink(lblVersion); StyleLink(lblRepositoryURL);
   StyleLink(lblLicense); StyleLink(lblDocs);
   btnAuthors.Caption := Lang[80022];
@@ -107,9 +107,11 @@ begin
     grpLinks.Top := lblDescription.Top + lblDescription.Height + 12;
     TopPos := grpLinks.Top + grpLinks.Height + 16;
     btnUpdateCheck.SetBounds(16, TopPos, btnUpdateCheck.Width, btnUpdateCheck.Height);
-    btnAuthors.SetBounds(btnUpdateCheck.Left + btnUpdateCheck.Width + 8, TopPos,
-      btnAuthors.Width, btnAuthors.Height);
-    btnOk.SetBounds(btnAuthors.Left + btnAuthors.Width + 8, TopPos, btnOk.Width, btnOk.Height);
+    // Anchored, not placed: the automatic widths arrive later
+    btnAuthors.Top := TopPos;
+    btnAuthors.AnchorToNeighbour(akLeft, 12, btnUpdateCheck);
+    btnOk.Top := TopPos;
+    btnOk.AnchorToNeighbour(akLeft, 12, btnAuthors);
     ClientHeight := TopPos + Max(btnUpdateCheck.Height, Max(btnAuthors.Height, btnOk.Height)) + 16;
   finally
     EnableAlign;

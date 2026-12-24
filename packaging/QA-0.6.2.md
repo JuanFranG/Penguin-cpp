@@ -1,6 +1,6 @@
 # Validación de Penguin cpp 0.6.2
 
-En preparación, sin publicar. Comprobaciones locales del 23 y 24 de diciembre de 2026 en un Mac con Apple Silicon. Linux es Ubuntu 24.04 amd64 en dos entornos: Docker con Rosetta, y una máquina virtual QEMU con núcleo Linux propio. Ninguno es hardware físico.
+Publicada el 24 de diciembre de 2026, marcada como latest. La etiqueta v0.6.2 corresponde a `bde885e`. Comprobaciones locales del 23 y 24 de diciembre de 2026 en un Mac con Apple Silicon. Linux es Ubuntu 24.04 amd64 en dos entornos: Docker con Rosetta, y una máquina virtual QEMU con núcleo Linux propio. Ninguno es hardware físico.
 
 | Comprobación | Resultado |
 |---|---|
@@ -20,4 +20,16 @@ En preparación, sin publicar. Comprobaciones locales del 23 y 24 de diciembre d
 
 Diagnósticos conocidos: en el primer arranque del DEB en Docker, un proceso auxiliar de Wine (`syswow64\rundll32.exe`) no se inicia y el emulador muestra una aserción; el programa termina bien. En la máquina virtual, una pasada se detuvo al preparar el entorno por cuarta vez; al repetirla, completa.
 
-Pendiente: ejecución en Actions, publicación, tecla real con `pause`, instalación en un Mac limpio y Linux físico.
+## Publicación
+
+| Comprobación | Resultado |
+|---|---|
+| Linux/Qt5 sobre la etiqueta | [Correcto](https://github.com/JuanFranG/Penguin-cpp/actions/runs/51612528003). |
+| Cocoa sobre la etiqueta | [Correcto](https://github.com/JuanFranG/Penguin-cpp/actions/runs/51612528018). DMG nativo descargado y verificado en local: versión 0.6.2, firma ad hoc válida, manual sin imágenes. |
+| Consola Windows sobre la etiqueta | [Correcto](https://github.com/JuanFranG/Penguin-cpp/actions/runs/51612528148), con LLVM y con GCC MinGW-w64. El [primer envío](https://github.com/JuanFranG/Penguin-cpp/actions/runs/51610657270) falló en `graphics.delay`: la prueba medía 100 ms con `GetTickCount`, que en Wine avanza a saltos de 16 ms. Ahora usa el reloj de alta resolución. |
+| DEB y APT | [Correcto](https://github.com/JuanFranG/Penguin-cpp/actions/runs/51612528017). |
+| PKG y DMG completos | [Correcto](https://github.com/JuanFranG/Penguin-cpp/actions/runs/51614201258). Un [primer intento](https://github.com/JuanFranG/Penguin-cpp/actions/runs/51613839916) falló por lanzarlo desde la etiqueta: hay que lanzarlo desde `main`. |
+| Integridad | `SHA256SUMS.txt` con las sumas de GitHub de los 16 adjuntos; las seis del instalador completo y los seis archivos comprobados en local coinciden. |
+| Web | Portada, 26 páginas de la documentación y sus imágenes responden 200. |
+
+Pendiente: tecla real con `pause`, instalación en un Mac limpio y Linux físico.

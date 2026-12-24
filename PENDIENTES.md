@@ -1,6 +1,6 @@
 # Seguimiento de Penguin cpp
 
-Última revisión: 2026-12-24. Se prepara la 0.6.2 (`graphics.h`, depuración y consola Windows); su evidencia está en [QA 0.6.2](packaging/QA-0.6.2.md). La última publicada es la 0.6.1, en [QA 0.6.1](packaging/QA-0.6.1.md). La 0.6.0 sigue documentada abajo; su etiqueta v0.6.0 corresponde al commit 5de57198d9f0db5a88d1b9be9a3d17182ead931a. La anterior 0.5.8 QoL queda conservada en el historial.
+Última revisión: 2026-12-24. La última publicada es la 0.6.2 (`graphics.h`, depuración Windows y documentación ilustrada); su evidencia está en [QA 0.6.2](packaging/QA-0.6.2.md). La anterior es la 0.6.1, en [QA 0.6.1](packaging/QA-0.6.1.md). La 0.6.0 sigue documentada abajo; su etiqueta v0.6.0 corresponde al commit 5de57198d9f0db5a88d1b9be9a3d17182ead931a. La anterior 0.5.8 QoL queda conservada en el historial.
 
 ## Documentación y revisión visual de la 0.6.2 — 2026-12-24
 
@@ -22,7 +22,7 @@ Petición del usuario: arreglar el cuadro negro de Buscar actualizaciones, separ
 
 **Queda pendiente:** el estilo de los botones Debug y Stop Execution del panel de depuración, distinto del de sus vecinos; el selector de iconos heredado, que sigue sin abrir; capturas de la interfaz de Linux.
 
-## Preparación de la 0.6.2 — 2026-12-24 (sin publicar)
+## Preparación de la 0.6.2 — 2026-12-24 (publicada ese mismo día)
 
 Reúne los cambios locales del 2026-12-22, detallados más abajo, y cierra lo que quedaba de la 0.6.1.
 
@@ -50,7 +50,7 @@ Reúne los cambios locales del 2026-12-22, detallados más abajo, y cierra lo qu
 
 - Que una persona pruebe `pause` con una tecla real en la Terminal de macOS, y todo lo anterior en Linux Mint físico.
 - Enviar a Wine el [informe](Compat/upstream/WINE-BUGS.md): requiere una cuenta en su Bugzilla.
-- Publicar: Actions no ha ejecutado los pasos nuevos (matriz con GCC, fuentes y nombres de cabecera del `.deb`).
+- ~~Publicar: Actions no ha ejecutado los pasos nuevos.~~ Hecho el 2026-12-24: todos los pasos pasan en Actions y la 0.6.2 está publicada.
 - Adjuntarse a un programa Windows en marcha, y depurarlo si se compila con GCC MinGW-w64.
 - `printimage` con una impresora.
 

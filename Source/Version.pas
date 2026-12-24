@@ -28,7 +28,7 @@ const
   // exe properties
   DEVCPP = 'Penguin cpp';
   // Penguin cpp's own version (semantic versioning); it continues Dev-C++ 6.3
-  DEVCPP_VERSION = '0.6.1';
+  DEVCPP_VERSION = '0.6.2';
   DEVCPP_CREATOR = 'Juan Francisco Gonzalez Pacheco';
   DEVCPP_REPOSITORY_URL = 'https://github.com/JuanFranG/Penguin-cpp';
   DEVCPP_RELEASE_URL = DEVCPP_REPOSITORY_URL + '/releases/tag/v' + DEVCPP_VERSION;
@@ -131,6 +131,9 @@ const
   PROFILE_OPTION = '-pg';
   GPROF_CHECKFILE = 'gmon.out';
 {$ENDIF}
+  // Windows programs are built by the included LLVM on both systems
+  WINDOWS_PROFILE_OPTION = '-fprofile-instr-generate';
+  WINDOWS_PROFILE_FILE = 'default.profraw';
   GPROF_CMD_GENFLAT = '-p';
   GPROF_CMD_GENMAP = '-q';
 

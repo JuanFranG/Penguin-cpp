@@ -3,6 +3,9 @@
  * Keep the C runtime and the Windows console on the same initial code page.
  * This runs once before main; explicit settings made by the program take over.
  */
+#ifdef PENGUIN_DEBUG /* builds with debug information */
+#include "debug-server.c"
+#endif
 #include <windows.h>
 #include <locale.h>
 #include <stdio.h>
@@ -10,6 +13,7 @@
 #ifndef PENGUIN_CONSOLE_CP
 #define PENGUIN_CONSOLE_CP 65001
 #endif
+#if PENGUIN_CONSOLE_CP /* 0: the program manages its own console, or has none */
 static UINT original_input, original_output;
 static HANDLE console_output;
 static WORD original_attributes;
@@ -52,6 +56,31 @@ static void penguin_console_restore(void)
         CloseHandle(managed_job);
     }
 }
+/* Wine's conhost --unix does not process terminal keys while a program only
+ * waits on the console input handle, as cmd.exe's pause does: it never wakes
+ * up (Compat/upstream/WINE-BUGS.md). An input request gets it going, so ask
+ * for something harmless now and then. That covers pause
+ * wherever it is written: system("cls & pause"), if, for, .bat files or a
+ * child started with CreateProcess. */
+static DWORD WINAPI penguin_console_wake(LPVOID main_thread)
+{
+    HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
+    DWORD count;
+    /* Ends with the main thread, so that pthread_exit() in main still works. */
+    while (WaitForSingleObject((HANDLE)main_thread, 30) == WAIT_TIMEOUT &&
+           GetNumberOfConsoleInputEvents(input, &count)) {}
+    CloseHandle((HANDLE)main_thread);
+    return 0;
+}
+static void penguin_console_keep_awake(void)
+{
+    HANDLE main_thread, thread;
+    DWORD mode;
+    if (!GetConsoleMode(GetStdHandle(STD_INPUT_HANDLE), &mode) ||
+        !DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &main_thread, SYNCHRONIZE, FALSE, 0)) return;
+    thread = CreateThread(NULL, 65536, penguin_console_wake, main_thread, 0, NULL);
+    if (thread) CloseHandle(thread); else CloseHandle(main_thread);
+}
 static void __attribute__((constructor(101))) penguin_console_startup(void)
 {
 #if PENGUIN_CONSOLE_CP == 437
@@ -73,61 +102,6 @@ static void __attribute__((constructor(101))) penguin_console_startup(void)
     /* Legacy MSVCRT has no UTF-8 locale; raw console I/O still needs its pages. */
     SetConsoleCP(PENGUIN_CONSOLE_CP);
     SetConsoleOutputCP(PENGUIN_CONSOLE_CP);
-}
-
-/* Wine's conhost --unix never signals the console input handle for terminal
- * keys, so cmd.exe's pause waits forever. The IDE links with
- * -Wl,--wrap=system and answers system("pause") here; any other command, or
- * input that is not a console, still goes to cmd.exe. Weak, so links without
- * the wrap (the setup self-test, which also builds this file as C++) still
- * resolve; there __wrap_system is never called. */
-#ifdef __cplusplus
-extern "C" {
-#endif
-int __real_system(const char *command) __attribute__((weak));
-int __wrap_system(const char *command);
-#ifdef __cplusplus
+    penguin_console_keep_awake();
 }
 #endif
-
-static int penguin_pause_command(const char *s, int *quiet)
-{
-    static const char word[] = "pause";
-    size_t i;
-    while (*s == ' ' || *s == '\t') s++;
-    for (i = 0; word[i]; i++, s++)
-        if ((*s | 0x20) != word[i]) return 0;
-    while (*s == ' ' || *s == '\t') s++;
-    *quiet = *s == '>';
-    if (*quiet) {
-        s++;
-        while (*s == ' ' || *s == '\t') s++;
-        if ((s[0] | 0x20) != 'n' || (s[1] | 0x20) != 'u' || (s[2] | 0x20) != 'l') return 0;
-        s += 3;
-        while (*s == ' ' || *s == '\t') s++;
-    }
-    return *s == '\0';
-}
-
-int __wrap_system(const char *command)
-{
-    HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
-    DWORD mode, count;
-    INPUT_RECORD record;
-    int quiet;
-    if (!command || !penguin_pause_command(command, &quiet) || !GetConsoleMode(input, &mode))
-        return __real_system(command);
-    if (!quiet) fputs("Press any key to continue . . . ", stdout);
-    fflush(NULL);
-    FlushConsoleInputBuffer(input); /* like cmd, ignore keys typed earlier */
-    for (;;) {
-        if (!ReadConsoleInputW(input, &record, 1, &count)) return __real_system(command);
-        if (record.EventType == KEY_EVENT && record.Event.KeyEvent.bKeyDown) {
-            WORD key = record.Event.KeyEvent.wVirtualKeyCode;
-            if (key != VK_SHIFT && key != VK_CONTROL && key != VK_MENU && key != VK_CAPITAL) break;
-        }
-    }
-    if (!quiet) fputs("\n", stdout);
-    fflush(stdout);
-    return 0;
-}

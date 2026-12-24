@@ -21,6 +21,7 @@ TCallbacks=class
  procedure InspectUpdateDialog(Sender:TObject);
  procedure CancelTool(Sender:TObject);
  procedure InspectCompatibilityDialog(Sender:TObject);
+ procedure ChooseIncludedTools(Sender:TObject);
  procedure CancelSetupOnError(Sender:TObject);
  destructor Destroy; override;
  procedure Success;
@@ -136,6 +137,20 @@ begin
   Form.ModalResult:=mrCancel; TTimer(Sender).Enabled:=False;
  end;
 end;
+// What a student does after the GCC notice: the included tools, then Save
+procedure TCallbacks.ChooseIncludedTools(Sender:TObject);
+var Form:TCustomForm; I:Integer; Wanted:String; Button:TButton;
+begin
+ Form:=Screen.ActiveCustomForm;
+ if not Assigned(Form) or (Form.ClassName<>'TGameForm') then Exit;
+ if LayoutStage=0 then Wanted:=Lang[80224] else Wanted:=Lang[80109];
+ for I:=0 to Form.ComponentCount-1 do if Form.Components[I] is TButton then begin
+  Button:=TButton(Form.Components[I]);
+  if Button.Caption<>Wanted then Continue;
+  if LayoutStage=0 then LayoutValid:=Button.Visible and ControlsFit(Form);
+  Inc(LayoutStage); Button.Click; Break;
+ end;
+end;
 procedure TSetupReplacementThread.Execute;
 var UntilTime:QWord;
 begin
@@ -170,7 +185,13 @@ procedure TCallbacks.Diagnostic(const Line,Col,Name,Message:String); begin Write
 var C:TProbeCompiler; Hooks:TCallbacks;
 Dir,SourceRoot:String; E:TEditor; P:TProject; OptionsDialog:TProjectOptionsFrm; OriginalCompile:Boolean; Section:Integer; Values:TCompilerOptionsValues;
 procedure Check(Value:Boolean; const Name:String);
-begin if not Value then raise Exception.Create(Name); WriteLn('[OK] ',Name) end;
+begin
+ if not Value then begin
+  WriteLn('[FAIL] ',Name); Flush(Output);
+  raise Exception.Create(Name);
+ end;
+ WriteLn('[OK] ',Name); Flush(Output); // a crash loses buffered text
+end;
 procedure AllLanguagesTest;
 var Files,English:TStringList; Search:TSearchRec; I,J,ID,Checked:Integer; Text:String;
 begin
@@ -517,6 +538,148 @@ begin
  finally Timer.Free; Hook.Free end;
 end;
 
+// Debugging with GCC MinGW-w64 chosen: the notice, its two answers, and the change to LLVM
+procedure WindowsGCCNoticeTest(const Config:TWindowsGameConfig);
+var Bin,Tools,Source:String; Edit:TEditor; Mine:TWindowsGameConfig; Timer:TTimer; Hook:TCallbacks; Before:Integer; Changed:Boolean; OpenProject:TProject;
+begin
+ Tools:=IncludeTrailingPathDelimiter(Config.Toolchain);
+ if DirectoryExists(Tools+'bin') then Tools:=Tools+'bin/';
+ if not FileExists(Tools+'lldb-dap') then Exit;
+ // Real compilers under GCC's names, in a folder without LLVM's other tools
+ Bin:=Dir+'gcc tools/'; ForceDirectories(Bin); ForceDirectories(Config.DataDirectory+'Compat/windows/runtime/bin');
+ fpSymlink(PChar(Tools+'clang'),PChar(Bin+'x86_64-w64-mingw32-gcc')); fpSymlink(PChar(Tools+'clang'),PChar(Bin+'x86_64-w64-mingw32-g++'));
+ fpSymlink(PChar(ExcludeTrailingPathDelimiter(Config.Toolchain)),PChar(Config.DataDirectory+'Compat/windows/toolchain'));
+ fpSymlink(PChar(Config.Runner),PChar(Config.DataDirectory+'Compat/windows/runtime/bin/wine'));
+ Source:=Dir+'gcc notice.cpp'; AtomicWriteFile(Source,'#include <windows.h>'+LineEnding+'int main(){return 0;}');
+ OpenProject:=MainForm.Project; MainForm.Project:=nil; Hook:=TCallbacks.Create; Timer:=TTimer.Create(nil);
+ Edit:=MainForm.EditorList.NewEditor(Source,False,False);
+ try
+  Mine:=Config; Mine.Mode:=cmAutomatic; Mine.Toolchain:=ExcludeTrailingPathDelimiter(Bin);
+  MainForm.Compiler.StandaloneConfig:=Mine; MainForm.Compiler.Target:=ctFile; MainForm.Compiler.SourceFile:=Source;
+  Check(MainForm.Compiler.SelectCompatibility and MainForm.Compiler.WindowsActive and
+    (MainForm.Compiler.WindowsTool('lldb-dap')=''),'GCC tools have no LLDB');
+  Before:=DialogCount; SetReply(mrNo);
+  Check(not MainForm.WindowsToolReady('lldb-dap',Changed) and not Changed and (DialogCount=Before+2) and
+    (LastDialog=Lang[80113]),'ignoring the GCC notice keeps GCC and shows the error');
+  Check(LastButtons='[Take me there][Keep GCC]','the GCC notice says what each button does');
+  Lang.Open('Spanish.lng');
+  try
+   Check(not MainForm.WindowsToolReady('lldb-dap',Changed) and (LastButtons='[Llévame allí][Seguir con GCC]') and
+     (LastDialog=Lang[80113]) and (Pos('LLVM',LastDialog)>0),'the GCC notice is translated to Spanish');
+  finally Lang.Open('English.lng') end;
+  Check(MainForm.Compiler.StandaloneConfig.Toolchain=Mine.Toolchain,'ignoring the notice changes no setting');
+  Before:=DialogCount; SetReply(mrYes);
+  Timer.Interval:=80; Timer.OnTimer:=Hook.ChooseIncludedTools; Timer.Enabled:=True;
+  Check(MainForm.WindowsToolReady('lldb-dap',Changed) and Changed,'the notice leads to the compatibility window and LLVM');
+  Timer.Enabled:=False;
+  Check(Hook.LayoutValid and (DialogCount=Before+1) and (Pos('LLVM',LastDialog)>0),'the included tools button is offered there');
+  Check(MainForm.WindowsToolReady('llvm-profdata',Changed) and not Changed and (DialogCount=Before+1),'LLVM shows no notice');
+ finally
+  Timer.Free; Hook.Free; SetReply(mrOK);
+  Edit.Text.Modified:=False; MainForm.EditorList.CloseEditor(Edit); MainForm.Project:=OpenProject;
+  MainForm.Compiler.StandaloneConfig:=Config;
+ end;
+end;
+
+procedure WindowsToolsTest(const Config:TWindowsGameConfig; Native:TdevCompilerSet; Hooks:TCallbacks);
+const Lines:array[0..11] of String=('#include <windows.h>','#include <stdio.h>','int suma(int a,int b)','{',
+  '    int total = a + b;','    return total;','}','int main()','{','    int x = suma(2, 3);',
+  '    printf("x=%d\n", x);','    return x + 2;');
+var Command:TStringList; Source,Exe,Output,Key:String; Edit:TEditor; Port,I,OldDebug,OldProfile:Integer; Started:QWord; OpenProject:TProject;
+  procedure WaitUntilPaused(Line:Integer; const Name:String);
+  begin
+   Started:=GetTickCount64;
+   repeat Application.ProcessMessages; CheckSynchronize(10)
+   until (MainForm.Debugger.Paused and PWatchVar(MainForm.Debugger.WatchVarList[0])^.Available and
+     (Edit.Text.CaretY=Line)) or not MainForm.Debugger.Executing or (GetTickCount64-Started>90000);
+   Check(MainForm.Debugger.Paused and (Edit.Text.CaretY=Line),Name+' (line '+IntToStr(Edit.Text.CaretY)+')');
+  end;
+begin
+ Source:=Dir+'debug windows.cpp'; Output:='';
+ for I:=0 to High(Lines) do Output:=Output+Lines[I]+LineEnding;
+ AtomicWriteFile(Source,Output+'}'+LineEnding);
+ Command:=TStringList.Create; OldDebug:=Native.GetOption('-g3'); OldProfile:=Native.GetOption(PROFILE_OPTION);
+ MainForm.Compiler.StandaloneConfig:=Config;
+ OpenProject:=MainForm.Project; MainForm.Project:=nil; // a standalone file
+ Edit:=MainForm.EditorList.NewEditor(Source,False,False);
+ try
+  // Completion: the headers of the compiler that builds the file
+  Started:=GetTickCount64;
+  MainForm.SelectParserTarget(Source); MainForm.CppParser.ParseFile(Source,False,True);
+  WriteLn('Windows headers parsed in ',GetTickCount64-Started,' ms');
+  Output:=MainForm.CppParser.GetHeaderFileName(Source,'#include <windows.h>');
+  Check(FileExists(Output) and (Pos(ExtractFileDir(Config.Toolchain),Output)+Pos('mingw',LowerCase(Output))>0),
+    'completion finds windows.h in the Windows compiler: '+Output);
+  Check(Assigned(MainForm.CppParser.FindStatementOf('CreateWindowExA',nil)) and
+    Assigned(MainForm.CppParser.FindStatementOf('WNDCLASSA',nil)),'completion knows Win32 functions and types');
+  Output:=MainForm.CppParser.GetHeaderFileName(Source,'#include <graphics.h>');
+  Check(FileExists(Output),'completion finds the included graphics.h');
+  if MainForm.Compiler.WindowsTool('lldb-dap')='' then begin
+   C.CompilerSet:=Native; C.StandaloneConfig:=Config; C.SourceFile:=Source; C.SelectCompatibility;
+  end;
+  if C.WindowsTool('lldb-dap')='' then begin
+   WriteLn('[SKIP] Windows debugger and profiler: this toolchain has no LLDB'); Exit;
+  end;
+  Native.SetOption('-g3',1); C.CompilerSet:=Native; C.StandaloneConfig:=Config; C.SourceFile:=Source;
+  Check(C.Compile,'Windows build with debug information starts'); WaitCompile;
+  Check(C.Succeeded,'Windows build with debug information links the debug server');
+  Exe:=ChangeFileExt(Source,'.exe');
+  MainForm.Debugger.AddWatchVar('b'); MainForm.Debugger.AddBreakPoint(6,Edit);
+  Check(MainForm.Debugger.StartWindows(Exe,C.WindowsTool('lldb-dap'),Port),'the Windows debugger starts');
+  Check(WindowsGameCommand(Config,Exe,'','',Command,Port)=wgOK,'command for the program under the debugger');
+  Key:=Command[0]; Command.Delete(0);
+  devExecutor.ExecuteAndWatch(Key,Command,Dir,nil);
+  Started:=GetTickCount64;
+  repeat Application.ProcessMessages; CheckSynchronize(10)
+  until MainForm.Debugger.Paused or not MainForm.Debugger.Executing or (GetTickCount64-Started>90000);
+  Check(MainForm.Debugger.Paused and (Edit.Text.CaretY=10),'a Windows program pauses at the start of main');
+  MainForm.Debugger.Continue; WaitUntilPaused(6,'a breakpoint stops the Windows program at its line');
+  Key:=PWatchVar(MainForm.Debugger.WatchVarList[0])^.Node.Text;
+  Check(Pos('3',Key)>0,'a watch shows the value of the Windows variable: '+Key);
+  MainForm.Debugger.Finish;
+  Started:=GetTickCount64;
+  repeat Application.ProcessMessages; CheckSynchronize(10)
+  until (MainForm.Debugger.Paused and (Edit.Text.CaretY=10)) or not MainForm.Debugger.Executing or (GetTickCount64-Started>30000);
+  Check(MainForm.Debugger.Paused and (Edit.Text.CaretY=10),'leaving a function returns to its caller');
+  MainForm.Debugger.Next;
+  Started:=GetTickCount64;
+  repeat Application.ProcessMessages; CheckSynchronize(10)
+  until (MainForm.Debugger.Paused and (Edit.Text.CaretY=11)) or not MainForm.Debugger.Executing or (GetTickCount64-Started>30000);
+  Check(MainForm.Debugger.Paused and (Edit.Text.CaretY=11),'stepping reaches the next line');
+  MainForm.Debugger.Continue;
+  Started:=GetTickCount64;
+  repeat Application.ProcessMessages; CheckSynchronize(10) until not MainForm.Debugger.Executing or (GetTickCount64-Started>30000);
+  Check(not MainForm.Debugger.Executing and (Pos('7',MainForm.DebugOutput.Lines.Text)>0),
+    'the session ends with the exit code of the Windows program');
+  // Stop while it is paused
+  Started:=GetTickCount64;
+  repeat Application.ProcessMessages; CheckSynchronize(10) until not devExecutor.Running or (GetTickCount64-Started>30000);
+  Check(MainForm.Debugger.StartWindows(Exe,C.WindowsTool('lldb-dap'),Port),'a second Windows session starts');
+  WindowsGameCommand(Config,Exe,'','',Command,Port); Key:=Command[0]; Command.Delete(0);
+  devExecutor.ExecuteAndWatch(Key,Command,Dir,nil);
+  Started:=GetTickCount64;
+  repeat Application.ProcessMessages; CheckSynchronize(10) until MainForm.Debugger.Paused or (GetTickCount64-Started>90000);
+  MainForm.Debugger.Stop;
+  Started:=GetTickCount64;
+  repeat Application.ProcessMessages; CheckSynchronize(10) until not devExecutor.Running or (GetTickCount64-Started>30000);
+  Check(not devExecutor.Running,'Stop ends the paused Windows program');
+  // Profile
+  Native.SetOption('-g3',0); Native.SetOption(PROFILE_OPTION,1); C.CompilerSet:=Native; C.SourceFile:=Source;
+  Check(C.Compile,'Windows profile build starts'); WaitCompile;
+  Check(C.Succeeded,'Windows profile build links');
+  WindowsGameCommand(Config,Exe,'','',Command); Key:=Command[0]; Command.Delete(0);
+  RunCommandInDir(Dir,Key,Command.ToStringArray,Output,I);
+  Check(FileExists(Dir+WINDOWS_PROFILE_FILE),'the profiled Windows program leaves its counters');
+  Check(RunCommand(C.WindowsTool('llvm-profdata'),['show','--all-functions','--counts',Dir+WINDOWS_PROFILE_FILE],Output) and
+    (Pos('suma',Output)>0) and (Pos('Function count: 1',Output)>0),'the counters name the Windows functions');
+ finally
+  MainForm.Debugger.Stop; MainForm.Debugger.DeleteWatchVars(True); MainForm.Debugger.DeleteBreakPointsOf(Edit);
+  Native.SetOption('-g3',OldDebug); Native.SetOption(PROFILE_OPTION,OldProfile);
+  Edit.Text.Modified:=False; MainForm.EditorList.CloseEditor(Edit); Command.Free;
+  MainForm.Project:=OpenProject;
+ end;
+end;
+
 procedure WindowsBuildTests;
 const PlatformHeader = '#include <winsock2.h>'+#10+
   '#/**/include /* Windows API */ <windows.h>'+#10+
@@ -544,8 +707,12 @@ begin
  Check(CopyFile(Repo+'/Compat/windows/self-test.cpp',Resources+'Compat/windows/self-test.cpp'),'copy setup self-test fixture');
  ForceDirectories(Resources+'Compat/windows/include');
  Check(CopyFile(Repo+'/Compat/windows/include/conio.h',Resources+'Compat/windows/include/conio.h') and
-   CopyFile(Repo+'/Compat/windows/include/conio2.h',Resources+'Compat/windows/include/conio2.h'),
-   'copy Windows conio extension into the selected environment');
+   CopyFile(Repo+'/Compat/windows/include/conio2.h',Resources+'Compat/windows/include/conio2.h') and
+   CopyFile(Repo+'/Compat/windows/include/graphics.h',Resources+'Compat/windows/include/graphics.h'),
+   'copy Windows conio and graphics headers into the selected environment');
+ Check(CopyFile(Repo+'/Compat/windows/debug-server.c',Resources+'Compat/windows/debug-server.c'),'copy debug server fixture');
+ Check(fpSymlink(PChar(ExpandFileName(Repo+'/Compat/windows/include-case')),PChar(Resources+'Compat/windows/include-case'))=0,
+   'link the header spellings into the selected environment');
  ForceDirectories(Resources+'Compat/common/include/penguin');
  Check(CopyFile(Repo+'/Compat/common/include/penguin/colors.h',Resources+'Compat/common/include/penguin/colors.h'),
    'copy shared palette names into the selected environment');
@@ -572,11 +739,15 @@ begin
  Commands:=TStringList.Create; Text:=TStringList.Create; Hooks:=TCallbacks.Create;
  try
   Probe:=Dir+'stand alone $(touch injected).cpp';
-  Text.Text := '#include <windows.h>'+LineEnding+'#include <stdio.h>'+LineEnding+
+  // <Windows.h>: on Linux only the compatibility spelling can resolve it.
+  Text.Text := '#include <Windows.h>'+LineEnding+'#include <stdio.h>'+LineEnding+
     '#include <stdlib.h>'+LineEnding+'#include <wchar.h>'+LineEnding+'#include <locale.h>'+LineEnding+'#include <string.h>'+LineEnding+
     'int main(int n,char **v){ wchar_t w=0; if(n<3)return 9; '+
     'if(atoi(v[2])==0){if(strcmp(setlocale(LC_CTYPE,0),"C"))return 5;}else if(atoi(v[2])==437){if(mbtowc(&w,"\xda",1)!=1||w!=0x250c)return 8;}'+
+    // GCC's MSVCRT has no UTF-8 locale; only the included UCRT toolchain can pass this one.
+    LineEnding+'#ifdef _UCRT'+LineEnding+
     'else {if(mbtowc(&w,"\xc3\xb1",2)!=2||w!=0xf1)return 7;}'+
+    LineEnding+'#endif'+LineEnding+
     'FILE*f=fopen(v[1],"wb");if(!f)return 6;fputs("CONSOLE_BUILD_OK",f);fclose(f);return 0;}';
   Text.SaveToFile(Probe);
   C:=TProbeCompiler.Create;
@@ -665,6 +836,23 @@ begin
    Check(C.Succeeded,'C compiler finds the Windows conio extension');
    RunProbe(ChangeFileExt(C.SourceFile,'.exe'),'0');
    Check(Trim(ReadText(Marker))='CONIO_C_OK','C standalone executes with the conio extension');
+   C.CompilerSet:=Native; C.SourceFile:=Dir+'graphics.cpp';
+   AtomicWriteFile(C.SourceFile,'#include <graphics.h>'+LineEnding+'#include <stdio.h>'+LineEnding+
+     'int main(int n,char**v){int gd=DETECT,gm;if(n<2)return 1;initgraph(&gd,&gm,"");'+
+     'if(graphresult()!=grOk)return 2;setcolor(RED);circle(100,100,50);if(getpixel(150,100)!=RED)return 3;closegraph();'+
+     'FILE*f=fopen(v[1],"wb");if(!f)return 4;fputs("GRAPHICS_OK",f);fclose(f);return 0;}');
+   Check(C.Compile,'graphics.h standalone selects Windows and starts compilation'); WaitCompile;
+   Check(C.Succeeded,'graphics.h standalone links without extra libraries');
+   RunProbe(ChangeFileExt(C.SourceFile,'.exe'),'0');
+   Check(Trim(ReadText(Marker))='GRAPHICS_OK','graphics.h program opens its window and draws');
+   C.CompilerSet:=Native; C.SourceFile:=Dir+'pausa.cpp';
+   AtomicWriteFile(C.SourceFile,'#include <cstdlib>'+LineEnding+'int main(){system("pause");}');
+   Check(C.SelectCompatibility and C.WindowsActive,'system("pause") alone selects Windows when its environment exists');
+   Check(C.Compile,'system("pause") standalone starts compilation'); WaitCompile;
+   Check(C.Succeeded,'system("pause") standalone compiles for Windows');
+   C.CompilerSet:=Native;
+   AtomicWriteFile(C.SourceFile,'#ifdef _WIN32'+LineEnding+'#include <windows.h>'+LineEnding+'#endif'+LineEnding+'int main(){return 0;}');
+   Check(C.SelectCompatibility and not C.WindowsActive,'windows.h behind #ifdef _WIN32 keeps portable code native');
    C.SourceFile:=Probe;
    // Each IDE build action supplies its selected base compiler profile again.
    C.CompilerSet:=Native;
@@ -674,6 +862,8 @@ begin
      '#include <stdlib.h>'+LineEnding+'int main(){return 0;}');
    Config.Mode:=cmAutomatic; C.StandaloneConfig:=Config;
    Check(C.SelectCompatibility and not C.WindowsActive,'portable standard headers keep Automatic standalone native');
+   WindowsGCCNoticeTest(Config);
+   WindowsToolsTest(Config,Native,Hooks);
   finally C.Free end;
  finally
   MainForm.Project:=nil; ProjectCopy.Free; Commands.Free; Text.Free; Hooks.Free;
@@ -1212,6 +1402,10 @@ begin
   Check(Proj.SaveAll,'restoring the missing source allows saving the same project');
   Proj.NewUnit(False,Proj.Node,Dir+'new-recovery.cpp');
   Check(Proj.SaveUnits and FileExists(Dir+'new-recovery.cpp'),'genuinely new units can still be saved');
+  DialogCount:=0; SetReply(mrNo);
+  MainForm.OpenProject(Proj.FileName);
+  MainForm.OpenProject(ExtractRelativePath(IncludeTrailingPathDelimiter(GetCurrentDir),Proj.FileName));
+  Check((DialogCount=0) and (MainForm.Project=Proj),'reopening the open project neither asks nor closes it');
   Edit:=Proj.OpenUnit(0);
   OldCompiler:=devCompilerSets.CompilationSet.gppName;
   try

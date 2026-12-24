@@ -1233,7 +1233,8 @@ begin
         for I := 0 to fOptions.Includes.Count-1 do
           Dirs.Add(ExpandFileto(fOptions.Includes[I], Directory));
         for I := 0 to fUnits.Count-1 do
-          if fUnits[I].Compile and FileNeedsWindows(fUnits[I].FileName, Dirs) then begin
+          if fUnits[I].Compile and FileNeedsWindows(fUnits[I].FileName, Dirs,
+            (fOptions.WindowsGame.Toolchain <> '') and (fOptions.WindowsGame.Runner <> '')) then begin
             fOptions.WindowsGame.Enabled := True; Break;
           end;
         if not DeveloperToolsInstalled and (fOptions.WindowsGame.Toolchain <> '') then

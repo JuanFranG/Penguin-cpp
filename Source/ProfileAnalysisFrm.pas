@@ -73,10 +73,9 @@ type
     procedure LoadText;
     procedure DoFlat;
     procedure DoGraph;
-{$IFDEF DARWIN}
+    function UsesLLVM: Boolean;
     function LLVMCommand: String;
     procedure DoFlatLLVM;
-{$ENDIF}
   end;
 
 var
@@ -100,20 +99,18 @@ begin
 end;
 
 procedure TProfileAnalysisForm.FormShow(Sender: TObject);
-{$IFDEF DARWIN}
 var
   I: Integer;
-{$ENDIF}
 begin
   LoadText;
 
-{$IFDEF DARWIN}
-  // Calls counted, no times nor call graph (see DoFlatLLVM)
-  tabGraph.TabVisible := False;
-  lvFlat.Columns[1].Caption := '% calls';
-  for I in [2, 3, 5, 6] do
-    lvFlat.Columns[I].Visible := False;
-{$ENDIF}
+  if UsesLLVM then begin
+    // Calls counted, no times nor call graph (see DoFlatLLVM)
+    tabGraph.TabVisible := False;
+    lvFlat.Columns[1].Caption := '% calls';
+    for I in [2, 3, 5, 6] do
+      lvFlat.Columns[I].Visible := False;
+  end;
 
   // Spawn DoFlat
   DoFlat;
@@ -125,12 +122,13 @@ begin
   ProfileAnalysisForm := nil;
 end;
 
-procedure TProfileAnalysisForm.DoFlat;
-{$IFDEF DARWIN}
+// clang's counters: always on macOS, and for Windows programs on both systems
+function TProfileAnalysisForm.UsesLLVM: Boolean;
 begin
-  DoFlatLLVM;
+  Result := {$IFDEF DARWIN}True{$ELSE}MainForm.Compiler.WindowsActive{$ENDIF};
 end;
-{$ELSE}
+
+procedure TProfileAnalysisForm.DoFlat;
 var
   Params: String;
   Dir: String;
@@ -140,6 +138,9 @@ var
   buffer: TStringList;
   addeditem: TListItem;
 begin
+  if UsesLLVM then begin
+    DoFlatLLVM; Exit;
+  end;
 
   // Set up GPROF execution...
   if not chkCustom.Checked then begin
@@ -227,17 +228,18 @@ begin
 
   flatloaded := true;
 end;
-{$ENDIF}
 
-{$IFDEF DARWIN}
 // The command that lists the counts: llvm-profdata reads the program's raw
 // profile as it is, with no .profdata merged first
 function TProfileAnalysisForm.LLVMCommand: String;
 begin
-  Result := devPlatform.FindDeveloperTool(devCompilerSets.CompilationSet.gprofName);
+  if MainForm.Compiler.WindowsActive then
+    Result := MainForm.Compiler.WindowsTool('llvm-profdata')
+  else
+    Result := devPlatform.FindDeveloperTool(devCompilerSets.CompilationSet.gprofName);
   if Result = '' then
     Result := devCompilerSets.CompilationSet.gprofName;
-  Result := '"' + Result + '" show --all-functions --counts ' + GPROF_CHECKFILE;
+  Result := '"' + Result + '" show --all-functions --counts ' + MainForm.ProfileDataFile;
 end;
 
 // macOS has no gprof. A program built with -fprofile-instr-generate counts
@@ -371,7 +373,7 @@ begin
 
     memFlat.Lines.BeginUpdate;
     memFlat.Lines.Clear;
-    memFlat.Lines.Add(Format(Lang[ID_PROF_LLVMNOTE], [Dir + GPROF_CHECKFILE]));
+    memFlat.Lines.Add(Format(Lang[ID_PROF_LLVMNOTE], [Dir + MainForm.ProfileDataFile]));
     memFlat.Lines.Add('');
     memFlat.Lines.AddStrings(Trailer);
     memFlat.Lines.EndUpdate;
@@ -383,7 +385,6 @@ begin
 
   flatloaded := true;
 end;
-{$ENDIF}
 
 procedure TProfileAnalysisForm.DoGraph;
 var
@@ -624,11 +625,11 @@ procedure TProfileAnalysisForm.CommandUpdate(Sender: TObject);
 var
   assembly: String;
 begin
-{$IFDEF DARWIN}
-  if not chkCustom.Checked then
-    editCustom.Text := LLVMCommand;
-  Exit;
-{$ENDIF}
+  if UsesLLVM then begin
+    if not chkCustom.Checked then
+      editCustom.Text := LLVMCommand;
+    Exit;
+  end;
   if not chkCustom.Checked then begin
     assembly := devCompilerSets.CompilationSet.gprofName;
     if Assigned(MainForm.Project) then

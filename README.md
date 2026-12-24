@@ -11,7 +11,7 @@ Conserva su entorno ligero para aprender C y C++, con una interfaz nativa.
 El IDE no necesita Wine; el modo opcional de compatibilidad lo utiliza para
 ejecutar programas compilados para Windows.
 
-> **Versión actual: [0.6.1](RELEASE_NOTES_0.6.1.md).** Corrige `system("pause")` en el modo Windows, añade `conio2.h` opcional con las funciones de Borland y una matriz de compatibilidad Windows.
+> **Versión actual: [0.6.2](RELEASE_NOTES_0.6.2.md).** Añade `graphics.h` en el modo Windows, permite depurar y perfilar programas Windows, completa `conio.h` (incluido `cscanf`) y `system("pause")`, y afina el modo Automático.
 
 > El IDE funciona en Linux Mint (paquete `.deb` y
 > repositorio APT, amd64) y en macOS 26 o posterior con Apple Silicon
@@ -133,7 +133,7 @@ tiene un error, lo anota en `penguin-cpp-errores.txt`, en el Escritorio.
 
 ### macOS 26 o posterior (Apple Silicon)
 
-Para incluir las herramientas Windows, descarga el [PKG completo 0.6.1](https://github.com/JuanFranG/Penguin-cpp/releases/download/v0.6.1/Penguin-cpp-0.6.1-COMPLETE-UNSIGNED.pkg). Incluye LLVM-MinGW, GNU Make y Wine ARM64/FEX dentro de la app. También está disponible el [DMG completo](https://github.com/JuanFranG/Penguin-cpp/releases/download/v0.6.1/Penguin-cpp-0.6.1-COMPLETE-UNSIGNED.dmg). Son experimentales y no tienen firma Developer ID ni notarización.
+Para incluir las herramientas Windows, descarga el [PKG completo 0.6.2](https://github.com/JuanFranG/Penguin-cpp/releases/download/v0.6.2/Penguin-cpp-0.6.2-COMPLETE-UNSIGNED.pkg). Incluye LLVM-MinGW, GNU Make y Wine ARM64/FEX dentro de la app. También está disponible el [DMG completo](https://github.com/JuanFranG/Penguin-cpp/releases/download/v0.6.2/Penguin-cpp-0.6.2-COMPLETE-UNSIGNED.dmg). Son experimentales y no tienen firma Developer ID ni notarización.
 
 Para una instalación nueva **solo del IDE nativo**, esta línea descarga la última versión, la pone en Aplicaciones y,
 si faltan, pide las Command Line Tools de Apple (clang, make y lldb):
@@ -142,7 +142,7 @@ si faltan, pide las Command Line Tools de Apple (clang, make y lldb):
 curl -fsSL https://juanfrang.github.io/Penguin-cpp/install-macos.sh | bash
 ```
 
-También se puede descargar el DMG nativo `Penguin-cpp-0.6.1-arm64.dmg` de
+También se puede descargar el DMG nativo `Penguin-cpp-0.6.2-arm64.dmg` de
 [Releases](https://github.com/JuanFranG/Penguin-cpp/releases/latest) y
 arrastrar *Penguin cpp* a Aplicaciones; como la app no está firmada por un
 desarrollador de Apple, la primera vez hay que abrirla, cerrar el aviso y
@@ -163,9 +163,9 @@ Ver [validación y límites](packaging/QA-pkg-macos.md).
 
 | Archivo | Herramientas Windows incluidas | Disponibilidad |
 |---|---|---|
-| `Penguin-cpp-0.6.1-arm64.dmg` | No; IDE nativo | GitHub Releases |
-| `Penguin-cpp-0.6.1-COMPLETE-UNSIGNED.pkg` | Sí: LLVM-MinGW, GNU Make y Wine ARM64/FEX | GitHub Releases (experimental) |
-| `Penguin-cpp-0.6.1-COMPLETE-UNSIGNED.dmg` | Sí: el mismo entorno del PKG completo | GitHub Releases (experimental) |
+| `Penguin-cpp-0.6.2-arm64.dmg` | No; IDE nativo | GitHub Releases |
+| `Penguin-cpp-0.6.2-COMPLETE-UNSIGNED.pkg` | Sí: LLVM-MinGW, GNU Make y Wine ARM64/FEX | GitHub Releases (experimental) |
+| `Penguin-cpp-0.6.2-COMPLETE-UNSIGNED.dmg` | Sí: el mismo entorno del PKG completo | GitHub Releases (experimental) |
 
 
 Con el `.pkg` completo descargado, la instalación desde Terminal es:
@@ -237,9 +237,9 @@ incluye capturas, historia, créditos y versiones; su tema sigue al sistema/nave
 La compatibilidad Windows es experimental. `windows.h`, `conio.h`, `math.h`
 y `stdlib.h` se usan mediante el compilador Windows; eso no convierte todas
 las APIs o bibliotecas Windows en bibliotecas nativas de macOS/Linux.
-`graphics.h`/WinBGIm no está integrado automáticamente; el prototipo SDL/Metal
-es limitado y separado. Tampoco se han implementado la depuración y el
-perfilado de programas Windows. Más detalles en [el estado del modo Windows](Compat/WINDOWS-MODE.md).
+`graphics.h` funciona en modo Windows; [las diferencias con WinBGIm](Compat/GRAPHICS-H.md)
+están documentadas. El prototipo nativo SDL/Metal es limitado y separado. Los programas
+Windows se pueden depurar y perfilar con el compilador incluido. Más detalles en [el estado del modo Windows](Compat/WINDOWS-MODE.md).
 
 ## Compilar desde el código
 
@@ -313,7 +313,7 @@ parte.
 - [Artistic Style](https://astyle.sourceforge.net/): formateo de código.
 - Temas [Monokai](https://github.com/rbardini/devcpp-monokai) y
   [Monokai Fresh](https://github.com/sspathare97/devcpp-monokai_fresh).
-- Fuentes Heebo y Source Code Pro (SIL Open Font License).
+- Fuentes Heebo, Source Code Pro y Liberation (SIL Open Font License).
 
 ## Aviso sobre marcas
 

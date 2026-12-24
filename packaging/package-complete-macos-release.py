@@ -102,8 +102,10 @@ shutil.rmtree(work / 'old')
 run('pkgutil', '--expand-full', package, work / 'complete')
 complete = work / 'complete/penguin.pkg/Payload/Penguin cpp.app'
 resources = complete / 'Contents/Resources'
-for relative in ['Compat/windows/console-startup.c', 'Compat/windows/self-test.cpp', 'Compat/windows/include/conio.h', 'Compat/windows/include/conio2.h', 'Compat/common/include/penguin/colors.h']:
+for relative in ['Compat/windows/console-startup.c', 'Compat/windows/self-test.cpp', 'Compat/windows/include/conio.h', 'Compat/windows/include/conio2.h', 'Compat/windows/include/graphics.h', 'Compat/windows/include/winbgim.h', 'Compat/windows/debug-server.c', 'Compat/common/include/penguin/colors.h']:
     assert (resources / relative).read_bytes() == (root / relative).read_bytes(), relative
+for font in (root / 'Fonts/Liberation').glob('*.ttf'):
+    assert (resources / 'Compat/windows/runtime/share/wine/fonts' / font.name).read_bytes() == font.read_bytes(), font.name
 run('codesign', '--verify', '--deep', '--strict', complete)
 # Build and run the same startup/self-test sources used by first launch.
 compiler = resources / 'Compat/windows/toolchain/bin'

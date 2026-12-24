@@ -116,6 +116,8 @@ type
     fArgs: array of String;
     fWorkDir: String;
     fTty: String;
+    fRemoteEntry: Boolean;   // its stop before main, which lldb-dap leaves by itself, is still to come
+    fRemotePort: Integer;    // a Windows program already waiting for LLDB there (0: launch it)
     // The session
     fAttached: Boolean;      // detach instead of terminating an existing process
     fAttaching: Boolean;     // only the initial stop is expected
@@ -187,6 +189,8 @@ type
     procedure UserCommand(const Command: String; Handler: TDebugDoneHandler = nil); override;
 
     procedure CancelHandlers(Owner: TObject); override;
+    // Run then connects to 127.0.0.1:RemotePort instead of launching the program
+    property RemotePort: Integer read fRemotePort write fRemotePort;
   end;
 
 // A value of lldb-dap that only names its members ("Punto @ 0x16f...",
@@ -915,6 +919,13 @@ begin
   fAttached := False;
   fAttaching := False;
   fStopAtMain := StopAtMain;
+  if fRemotePort > 0 then begin
+    fLaunched := True;
+    fRemoteEntry := True;
+    Send('attach', TJSONObject.Create(['program', fProgram, 'gdb-remote-port', fRemotePort,
+      'gdb-remote-hostname', '127.0.0.1', 'stopOnEntry', False]), hkLaunch, NoHandler);
+    Exit;
+  end;
   ArgList := TJSONArray.Create;
   for I := 0 to High(fArgs) do
     ArgList.Add(fArgs[I]);
@@ -1185,12 +1196,18 @@ begin
     DoRunning;
   end else if Name = 'stopped' then begin
     fThreadId := GetInt(Body, 'threadId', fThreadId);
+    Reason := GetStr(Body, 'reason');
+    if fRemoteEntry and ((Reason = 'exception') or (Reason = 'signal') or (Reason = 'entry')) and
+      (Pos('SIGTRAP', GetStr(Body, 'description', GetStr(Body, 'text', 'SIGTRAP'))) > 0) then begin
+      fRemoteEntry := False;
+      Exit;
+    end;
+    fRemoteEntry := False;
     fFrameId := 0;
     // Where: the top frame of that thread, then the event
     New(Stop);
     FillChar(Stop^, SizeOf(Stop^), 0);
     Stop^.BreakpointId := -1;
-    Reason := GetStr(Body, 'reason');
     if (Reason = 'breakpoint') or (Reason = 'function breakpoint') then
       Stop^.Reason := dsBreakpoint
     else if Reason = 'step' then
@@ -1383,8 +1400,13 @@ begin
 end;
 
 procedure TDapEngine.SetIntelSyntax(Intel: Boolean);
+const
+  Flavor: array[Boolean] of String = ('att', 'intel');
 begin
-  // Apple Silicon has a single assembly syntax
+  // Apple Silicon has a single assembly syntax; Windows programs are x64
+  if fRemotePort > 0 then
+    Send('evaluate', TJSONObject.Create(['expression', '`settings set target.x86-disassembly-flavor ' + Flavor[Intel],
+      'context', 'repl']));
 end;
 
 procedure TDapEngine.GetRegisters(Handler: TDebugRegistersHandler);

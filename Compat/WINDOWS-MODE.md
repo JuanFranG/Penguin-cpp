@@ -70,6 +70,13 @@ Tools > Windows compatibility offers Automatic / Native / Windows and advanced
 paths. Explicit project settings and legacy opt-outs are preserved. Standalone
 source files use the global selection. Computed preprocessor includes are not
 fully resolved by this heuristic; use explicit Windows mode for ambiguous cases.
+Conditionals that only ask about the system (`#ifdef _WIN32`, `#if
+defined(__linux__) || ...`) are evaluated for the host, so `windows.h` behind
+`#ifdef _WIN32` keeps portable code native; an `#error` on the host's side of
+such a conditional selects Windows. Any other condition counts as active.
+`system("...")` starting with `pause`, `cls`, `color`, `title`, `chcp` or `mode`
+also selects Windows, but only when a Windows compiler and runtime are
+configured; a string that also mentions `clear` is treated as portable.
 
 Compile and Compile & Run save/build the Windows executable using bundled Make.
 Console output uses Penguin's terminal launcher; GUI projects run directly.
@@ -82,23 +89,44 @@ launcher restores Unix keyboard mode and terminal style on exit. Program-control
 mode links no startup object. The 0.5.5 packages include the startup source;
 see [stage 3/4 validation and limits](../QA_STAGES_3_4.md).
 
-`system("pause")` workaround (December 2026): under Wine's `conhost --unix`, a
-wait on the console input handle (`WaitForSingleObject`) is never signalled by
-terminal keys, and `cmd.exe`'s `pause` waits on it, so it hangs. Other reads
-(`_getch`, `ReadConsole`, `ReadConsoleInput`, `fgets`/`cin`) work. The startup
-object therefore defines `__wrap_system`, and the IDE links it with
-`-Wl,--wrap=system` for standalone files and console project Makefiles.
-`pause`, `pause>nul` and `pause > nul` (any case or spacing) are answered by
-the program: the prompt (none for `>nul`), then a key press read with
-`ReadConsoleInputW`. Every other command, or input that is not a console, goes
-to `cmd.exe` unchanged. `__real_system` is a weak C reference, so links
-without the wrap (the first-run self-test builds this file as C++) still
-resolve; there `__wrap_system` is unused. This is a workaround, not a Wine fix. It covers only
-programs Penguin builds with the startup object, so not program-controlled
-mode, GUI projects, `.bat` files, `_wsystem`, `CreateProcess("cmd /c pause")`
-or `"cls & pause"`. The reproducible case matrix is
+`pause` (December 2026): Wine's `conhost --unix` does not process terminal keys
+while a program only waits on the console input handle, and that is what
+`cmd.exe`'s `pause` does, so it hung. Other reads (`_getch`, `ReadConsole`,
+`fgets`/`cin`) work. The startup object now runs a small thread that asks the
+console for its event count every 30 ms, which gets the input going. `cmd.exe`
+handles `pause` itself, so it works in `system("cls & pause")`, `if`, `for`,
+`.bat` files and children started with `CreateProcess`. No link option is
+needed. Program-controlled mode, GUI projects and programs built elsewhere do
+not have that thread. The report for Wine is in
+[upstream/WINE-BUGS.md](upstream/WINE-BUGS.md). The reproducible case matrix is
 `Source/Tests/WindowsCompatMatrix/run.py`; results and limits are in
 [PENDIENTES.md](../PENDIENTES.md).
+
+Debugging: builds with `-g3` also include
+[debug-server.c](windows/debug-server.c), and the IDE debugs them with the
+LLDB of the bundled LLVM-MinGW, on macOS and Linux. Wine's own `winedbg --gdb`
+could not start x64 programs on Apple Silicon. The program answers LLDB itself,
+from inside: breakpoints, steps, threads, variables, registers, crashes and the
+exit code. It listens on a loopback port chosen by the IDE, only when the IDE
+sets `PENGUIN_DEBUG_PORT`, and waits there before `main`. Not available:
+attaching to a running program, watchpoints, calling functions of the program
+from an expression, and builds made with GCC MinGW-w64 (no LLDB in that
+toolchain): Debug and Profile then offer to open Windows compatibility, and
+rebuild the program with LLVM if the user picks the included environment. While the program is paused every other thread of it is suspended.
+
+Profiling: Windows builds use Clang's counters
+(`-fprofile-instr-generate`, also when the option set says `-pg`) and the
+bundled `llvm-profdata`: calls per function, without times.
+
+Completion: the parser reads the headers and constants of the Windows compiler
+when the file or project is built for Windows.
+
+Header letter case: Windows and the default macOS disk ignore it, Linux does
+not. On Linux the IDE adds `windows/include-case`, which forwards `<Windows.h>`,
+`<Conio.h>`, `<Winsock2.h>` and `<MMSystem.h>` to MinGW's lowercase files. The
+`.deb` adds more spellings (`<WinSock2.h>`, `<WINDOWS.H>`, `<Graphics.h>`...) as
+links; a source checkout lacks them, because names that differ only in case
+cannot share a folder on a macOS disk.
 
 Version 0.5.5 explicitly rejects active `.rc`/`.res` inputs in generated
 builds, including resource files listed as extra linker inputs. Windows builds
@@ -146,10 +174,10 @@ No proprietary installer or Apple agreement is accepted by this flow. The base
 package does not use GPTK; its legacy advanced checkbox installs nothing.
 
 This does not promise complete Windows API or game compatibility. In particular,
-`graphics.h`/WinBGIm and arbitrary third-party libraries are not supplied by MinGW
-or Wine. The separate native SDL/Metal prototype exposes a limited API and is not
-automatically linked in this Windows target. Native Windows debugging/profiling
-and code completion using the Windows SDK are not implemented.
+`graphics.h` covers the 40 most used BGI/WinBGIm calls, not all 114
+([list and pending work](GRAPHICS-H.md)), and arbitrary third-party libraries are
+not supplied by MinGW or Wine. The separate native SDL/Metal prototype exposes a limited API and is not
+automatically linked in this Windows target. Debugging and profiling are described above.
 
 The pinned profile ships corresponding sources, patches, build recipes and
 notices in `Penguin-cpp-0.5.0-COMPAT-SOURCES.tar.gz`. The public packaging gate
@@ -182,6 +210,6 @@ The process regression checks an unrelated program in the same prefix, a cmd chi
 
 ### Local Windows conio extension
 
-The Windows target includes an MIT-licensed, opt-in `<conio2.h>` (the name Dev-C++'s historical conio2 package used): `clrscr`, `gotoxy`, `wherex`, `wherey`, `textcolor`, `textbackground`, and the 16 Borland-style `COLORS` names. `<conio.h>` stays MinGW's own, plus the `cputs`/`cgets` link aliases, so classroom programs that define their own `gotoxy`/`clrscr` or use names such as `RED` keep compiling; an earlier local version that put these functions in `<conio.h>` broke them. Automatic mode treats `conio2.h` as a Windows header. Coordinates are 1-based relative to the visible console viewport. Clearing preserves scrollback; invalid coordinates and colors are ignored. This does not implement all of Borland conio (`window`, `textmode`, video memory and blinking are outside the implemented scope), and it does not add `graphics.h`/WinBGIm. The directory is selected only for the Windows compiler profile, for both C and C++. These are local changes awaiting a rebuilt release.
+The Windows target includes an MIT-licensed, opt-in `<conio2.h>` (the name Dev-C++'s historical conio2 package used): `clrscr`, `gotoxy`, `wherex`, `wherey`, `textcolor`, `textbackground`, and the 16 Borland-style `COLORS` names. `<conio.h>` stays MinGW's own, plus the `cputs`/`cgets`/`cprintf` link aliases and a `cscanf` reader, so classroom programs that define their own `gotoxy`/`clrscr` or use names such as `RED` keep compiling; an earlier local version that put these functions in `<conio.h>` broke them. Automatic mode treats `conio2.h` as a Windows header. Coordinates are 1-based relative to the visible console viewport. Clearing preserves scrollback; invalid coordinates and colors are ignored. This does not implement all of Borland conio (`window`, `textmode`, video memory and blinking are outside the implemented scope), and `graphics.h` is a [separate header](GRAPHICS-H.md). The directory is selected only for the Windows compiler profile, for both C and C++. These are local changes awaiting a rebuilt release.
 
-The BGI/conio review is recorded in [API-AUDIT.md](API-AUDIT.md), with the per-function [inventory](API-COVERAGE.json). The thin `conio.h` wrapper forwards the old `cputs` and `cgets` names to their CRT implementations. `cscanf` remains unsupported by the shipped Wine engines: their `__conio_common_vcscanf` entry aborts at runtime. Native SDL graphics testing does not supply `graphics.h` to the Windows compiler.
+The BGI/conio review is recorded in [API-AUDIT.md](API-AUDIT.md), with the per-function [inventory](API-COVERAGE.json). The thin `conio.h` wrapper forwards the old `cputs` and `cgets` names to their CRT implementations. The shipped Wine engines abort in `__conio_common_vcscanf`, so `cscanf` is read by this header itself (`_getche` for the characters, `sscanf` for the conversion). `_cscanf_l` and the `_s` variants still reach Wine. Native SDL graphics testing does not supply `graphics.h` to the Windows compiler.

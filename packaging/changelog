@@ -1,3 +1,21 @@
+penguin-cpp (0.6.2) unstable; urgency=medium
+
+  * Add graphics.h in Windows mode: the 114 BGI and WinBGIm functions.
+  * Debug and profile Windows programs, and complete their headers.
+  * Read cscanf ourselves (Wine aborts in it) and make conio.h and
+    conio2.h build with GCC MinGW-w64 too.
+  * Make pause work wherever cmd runs it, batch files included; fix
+    system() crashing with GCC MinGW-w64.
+  * Complete functions declared in system headers again.
+  * Fix a crash when stopping a program that has just ended.
+  * Automatic mode evaluates system conditionals and detects
+    system("pause") and similar commands without Windows headers.
+  * Accept capitalized Windows header names on Linux.
+  * Ship Liberation fonts so Windows programs look the same everywhere.
+  * Do not ask to close a project that is being opened twice.
+
+ -- Juan Francisco Gonzalez Pacheco <jfgonzalez@unimagdalena.edu.co>  Wed, 23 Dec 2026 23:30:00 -0500
+
 penguin-cpp (0.6.1) unstable; urgency=medium
 
   * Make system("pause") wait for a key in Windows mode (Wine never

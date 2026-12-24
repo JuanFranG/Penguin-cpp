@@ -169,6 +169,10 @@ jobs:
           test -x /usr/share/penguin-cpp/Compat/windows/toolchain/bin/x86_64-w64-mingw32-clang++
           /usr/share/penguin-cpp/Compat/windows/toolchain/bin/x86_64-w64-mingw32-clang++ --version
           test -f /usr/share/penguin-cpp/Compat/windows/console-startup.c
+          test -f /usr/lib/penguin-cpp/windows-runtime/share/wine/fonts/LiberationMono-Regular.ttf
+          test -f /usr/lib/penguin-cpp/windows-runtime/share/wine/fonts/arial.ttf
+          test -f /usr/share/penguin-cpp/Compat/windows/include-case/WinSock2.h
+          test -f /usr/share/penguin-cpp/Compat/windows/include-case/Graphics.h
           test -x /usr/lib/penguin-cpp/penguin-cpp
           sudo apt-get remove -y penguin-cpp penguin-windows-runtime
           sudo rm /etc/apt/sources.list.d/penguin-cpp-test.list /usr/share/keyrings/penguin-cpp-test.gpg

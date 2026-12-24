@@ -1,5 +1,7 @@
 # Revisión BGI y conio — 12 de diciembre de 2026
 
+> Actualización del 2026-12-23: el modo Windows ya incluye un `graphics.h` propio con 40 de las 114 funciones. Estado y pendientes en [GRAPHICS-H.md](GRAPHICS-H.md). Lo que sigue describe la revisión del día 12.
+
 ## Qué usa realmente Penguin
 
 El código libre de compatibilidad del repositorio es una implementación **propia con licencia MIT**, no una copia del SDK de Borland ni una integración completa de WinBGIm:
@@ -49,7 +51,7 @@ Se probaron declaraciones de **30 nombres habituales de conio de Borland**. Esto
 | Perfil | Declaraciones encontradas | Ejecución comprobada / límites |
 |---|---|---|
 | Nativo | 7 de esos nombres; además `_getch` y `_kbhit` | Teclado por PTY, restauración normal, entrada gráfica ASCII y cierre. Las cuatro operaciones de pantalla de terminal usan ANSI; no ofrecen ventanas de texto DOS ni equivalencia de teclas extendidas. |
-| Windows local | 15 de esos nombres: seis extensiones propias y nueve de MinGW | Las seis extensiones pasan 9 comprobaciones C++ y 9 C; conio base pasa 11 y cgets una. `cscanf` compila, pero Wine aborta al llamar al punto UCRT sin implementar; queda como capacidad ausente. |
+| Windows local | 15 de esos nombres: seis extensiones propias y nueve de MinGW | Las seis extensiones pasan 9 comprobaciones C++ y 9 C; conio base pasa 11 y cgets una. `cscanf` abortaba en Wine; desde la 0.6.2 la lee la cabecera propia (9 comprobaciones). |
 
 Quedan ausentes operaciones de ventana y edición del texto, atributos completos, información de consola, modos, recuperación de regiones, contraseña y cursor de Borland. Los nombres exactos y su resultado de compilación están en el JSON. El acceso a vídeo DOS y otras cabeceras del SDK histórico quedan fuera de esta revisión BGI/conio. Los colores se definen una sola vez en `common/include/penguin/colors.h`: conio puede usarse sola y graphics/conio pueden incluirse en cualquier orden.
 
@@ -58,7 +60,7 @@ Quedan ausentes operaciones de ventana y edición del texto, atributos completos
 1. La prueba inicial gráfica produjo **9 fallos**: aceptar teclado/cierre de una ventana ajena, cuatro fallos de teclado derivados de ese cierre y tres límites aritméticos. UBSan identificó desbordamiento con signo en rectángulos, barras y círculos. Ahora se filtra el ID de ventana y se validan los cálculos antes de operar en `int`.
 2. `initwindow` podía devolver éxito después de fallar el primer borrado/presentación. Ahora devuelve fallo y libera los recursos si queda un error. Esta rama se revisó en código; no se forzó un fallo real del renderer durante su inicialización.
 3. El agregador nativo `bits/stdc++.h` podía reenviar circularmente al wrapper bajo GCC y dejar sin declarar la biblioteca estándar. Se reprodujo en GCC 13.3 ARM64; el wrapper resuelve ahora el encabezado siguiente antes de usar el respaldo relativo.
-4. MinGW/UCRT declaraba los nombres antiguos de `cputs` y `cgets` sin enlazarlos. La cabecera propia los dirige a `_cputs`/`_cgets` cuando están habilitados los nombres antiguos: ambas funciones se ejecutan correctamente. `cscanf` llega a `ucrtbase.dll.__conio_common_vcscanf`, que aborta por no estar implementada en los dos motores Wine. Se conserva un caso separado que identifica exactamente ese aborto; no se implementó una sustitución parcial de scanf.
+4. MinGW/UCRT declaraba los nombres antiguos de `cputs` y `cgets` sin enlazarlos. La cabecera propia los dirige a `_cputs`/`_cgets` cuando están habilitados los nombres antiguos: ambas funciones se ejecutan correctamente. `cscanf` llega a `ucrtbase.dll.__conio_common_vcscanf`, que aborta por no estar implementada en los dos motores Wine. En la 0.6.2 se sustituyó por un lector propio en `conio.h`; el caso separado `conio_scan` lo comprueba.
 5. Los nombres de colores no estaban disponibles al incluir solo conio nativa. Se centralizó su definición y se comprobaron ambos órdenes de inclusión desde C/C++.
 
 ## Evidencia y reproducción

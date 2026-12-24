@@ -60,8 +60,9 @@ type
     fStandaloneConfig, fActiveConfig: TWindowsGameConfig;
     fWindowsActive: Boolean;
     fSucceeded: Boolean;
-    function SourceExecutable: String;
     function HasConsoleSupport: Boolean;
+    function HasDebugServer: Boolean;
+    function ConsoleDefines: String;
     function ConsoleObject(ForMake: Boolean = False): String;
     function ConsoleSource: String;
     function ConsoleCodePage: String;
@@ -69,7 +70,6 @@ type
     procedure SetCompilerSet(Value: TdevCompilerSet);
     function ConfigureWindowsGameCompiler: Boolean;
     function CheckResources: Boolean;
-    procedure RunWindowsGame;
     procedure DoLogEntry(const msg: String);
     procedure DoOutput(const s1, s2, s3, s4: String);
     function GetMakeFile: String;
@@ -83,6 +83,11 @@ type
     constructor Create;
     function SelectCompatibility: Boolean;
     property WindowsActive: Boolean read fWindowsActive;
+    // DebugPort: the program waits there for LLDB before main (0: a plain run)
+    procedure RunWindowsGame(DebugPort: Integer = 0);
+    function SourceExecutable: String;
+    // A program of the Windows compiler's folder (lldb-dap, llvm-profdata); '' when it has none
+    function WindowsTool(const Name: String): String;
     property StandaloneConfig: TWindowsGameConfig read fStandaloneConfig write fStandaloneConfig;
     destructor Destroy; override;
     procedure BuildMakeFile(ForClean: Boolean = False);
@@ -158,9 +163,31 @@ end;
 
 function TCompiler.HasConsoleSupport: Boolean;
 begin
-  Result := fWindowsActive and not fCheckSyntax and (fActiveConfig.ConsoleProfile <> wcProgram) and
+  Result := fWindowsActive and not fCheckSyntax and
     (((fTarget = ctFile) and (GetFileTyp(fSourceFile) in [utcSrc, utcppSrc])) or
-     ((fTarget = ctProject) and Assigned(fProject) and (fProject.Options.typ = dptCon)));
+     ((fTarget = ctProject) and Assigned(fProject) and (fProject.Options.typ in [dptCon, dptGUI]))) and
+    ((ConsoleCodePage <> '0') or HasDebugServer);
+end;
+
+// Builds with debug information answer LLDB themselves (Compat/windows/debug-server.c)
+function TCompiler.HasDebugServer: Boolean;
+begin
+  if (fTarget = ctProject) and Assigned(fProject) then Result := fProject.GetCompilerOption('-g3') <> 0
+  else Result := Assigned(fCompilerSet) and (fCompilerSet.GetOption('-g3') <> 0);
+end;
+
+function TCompiler.ConsoleDefines: String;
+begin
+  Result := ' -DPENGUIN_CONSOLE_CP=' + ConsoleCodePage;
+  if HasDebugServer then Result := Result + ' -DPENGUIN_DEBUG';
+end;
+
+function TCompiler.WindowsTool(const Name: String): String;
+var C, Cpp: String;
+begin
+  Result := '';
+  if ResolveWindowsCompilers(fActiveConfig, C, Cpp) = wgOK then Result := ExtractFilePath(C) + Name;
+  if not FileExists(Result) then Result := '';
 end;
 
 function TCompiler.ConsoleSource: String;
@@ -175,9 +202,12 @@ end;
 
 function TCompiler.ConsoleCodePage: String;
 begin
+  // 0: the program manages its console, or is a window application
+  if (fTarget = ctProject) and Assigned(fProject) and (fProject.Options.typ = dptGUI) then Exit('0');
   case fActiveConfig.ConsoleProfile of
     wcOEM437: Result := '437';
     wcANSI1252: Result := '1252';
+    wcProgram: Result := '0';
   else Result := '65001' end;
 end;
 
@@ -197,7 +227,7 @@ begin
     CommandToList(Command, Args); Link := '';
     for I := 0 to Args.Count-1 do Link := Link + ' ' + ShellArgument(Args[I]);
     Build := ShellArgument(C) + ' -std=c11 -c ' + ShellArgument(ConsoleSource) +
-      ' -DPENGUIN_CONSOLE_CP=' + ConsoleCodePage + ' -o ' + ShellArgument(ConsoleObject);
+      ConsoleDefines + ' -o ' + ShellArgument(ConsoleObject);
     Result := Build + ' &&' + Link;
   finally Args.Free end;
 end;
@@ -214,7 +244,8 @@ begin
     fActiveConfig := fStandaloneConfig;
     case fActiveConfig.Mode of
       cmWindows: fWindowsActive := True;
-      cmAutomatic: fWindowsActive := FileNeedsWindows(fSourceFile) or
+      cmAutomatic: fWindowsActive := FileNeedsWindows(fSourceFile, nil,
+          (fActiveConfig.Toolchain <> '') and (fActiveConfig.Runner <> '')) or
         (Assigned(fCompilerSet) and (Pos('w64-mingw32', fCompilerSet.gccName) > 0));
     end;
     fActiveConfig.Enabled := fWindowsActive;
@@ -269,6 +300,11 @@ begin
     fGameCompilerSet.BinDir.Clear;
     fGameCompilerSet.BinDir.Add(ExtractFileDir(C));
     fGameCompilerSet.CDir.Clear; fGameCompilerSet.CppDir.Clear; fGameCompilerSet.LibDir.Clear;
+    {$IFNDEF DARWIN}
+    // <Windows.h> works on Windows and macOS; Linux file names are case-sensitive.
+    fGameCompilerSet.CDir.Add(IncludeTrailingPathDelimiter(fActiveConfig.DataDirectory) + 'Compat/windows/include-case');
+    fGameCompilerSet.CppDir.Add(IncludeTrailingPathDelimiter(fActiveConfig.DataDirectory) + 'Compat/windows/include-case');
+    {$ENDIF}
     fGameCompilerSet.CDir.Add(IncludeTrailingPathDelimiter(fActiveConfig.DataDirectory) + 'Compat/windows/include');
     fGameCompilerSet.CppDir.Add(IncludeTrailingPathDelimiter(fActiveConfig.DataDirectory) + 'Compat/windows/include');
     fGameCompilerSet.CppDir.Add(IncludeTrailingPathDelimiter(fActiveConfig.DataDirectory) + 'Compat/common/include');
@@ -288,7 +324,7 @@ begin
   Result := True;
 end;
 
-procedure TCompiler.RunWindowsGame;
+procedure TCompiler.RunWindowsGame(DebugPort: Integer);
 var Command, Args: TStringList; Error: TWindowsGameError; ProgramName, Terminal, Prefix, FileName, Params: String; GUI: Boolean;
 begin
   Command := TStringList.Create; Args := TStringList.Create;
@@ -297,7 +333,7 @@ begin
     GUI := Assigned(fProject) and (fProject.Options.typ = dptGUI);
     if Assigned(fProject) then begin FileName := fProject.Executable; Params := fProject.Options.CmdLineArgs end
     else begin FileName := SourceExecutable; Params := fRunParams end;
-    Error := WindowsGameCommand(fActiveConfig, FileName, Params, Prefix, Command);
+    Error := WindowsGameCommand(fActiveConfig, FileName, Params, Prefix, Command, DebugPort);
     if Error <> wgOK then begin
       MessageDlg(WindowsGameErrorText(Error), mtError, [mbOK], 0); Exit;
     end;
@@ -606,7 +642,7 @@ begin
     Writeln(F);
     Writeln(F, MakeRuleName(ConsoleObject(True)) + ': ' + MakeRuleName(ConsoleSource) + ' $(MAKEFILE_LIST)');
     Writeln(F, #9 + '$(CC) -std=c11 -c ' + MakeShellArg(ConsoleSource) +
-      ' -DPENGUIN_CONSOLE_CP=' + ConsoleCodePage + ' -o ' + MakeShellArg(ConsoleObject(True)));
+      ConsoleDefines + ' -o ' + MakeShellArg(ConsoleObject(True)));
   end;
   for I := 0 to fProject.Units.Count - 1 do begin
     if not UnitIsBuilt(fProject, I) then
@@ -765,6 +801,12 @@ begin
     if Length(fProject.Options.CppCompilerCmd) > 0 then
       fCppCompileParams := fCppCompileParams + ' ' + Trim(StringReplace(fProject.Options.CppCompilerCmd, '_@@_', ' ',
         [rfReplaceAll]));
+  end;
+
+  // gprof cannot read a Windows program; clang's own counters work there.
+  if fWindowsActive and (PROFILE_OPTION <> WINDOWS_PROFILE_OPTION) then begin
+    fCompileParams := StringReplace(fCompileParams + ' ', ' ' + PROFILE_OPTION + ' ', ' ' + WINDOWS_PROFILE_OPTION + ' ', []);
+    fCppCompileParams := StringReplace(fCppCompileParams + ' ', ' ' + PROFILE_OPTION + ' ', ' ' + WINDOWS_PROFILE_OPTION + ' ', []);
   end;
 
   fCompileParams := Trim(ParseMacros(fCompileParams));
@@ -1451,10 +1493,13 @@ begin
     end;
   end;
 
+  if fWindowsActive and (PROFILE_OPTION <> WINDOWS_PROFILE_OPTION) then
+    fLibrariesParams := StringReplace(fLibrariesParams + ' ', ' ' + PROFILE_OPTION + ' ', ' ' + WINDOWS_PROFILE_OPTION + ' ', []);
   fLibrariesParams := Trim(fLibrariesParams);
   if HasConsoleSupport then
-    // The console object provides __wrap_system: Wine's cmd pause never sees terminal keys.
-    fLibrariesParams := fLibrariesParams + ' ' + Quote(ConsoleObject(Assigned(fProject))) + ' -Wl,--wrap=system';
+    fLibrariesParams := fLibrariesParams + ' ' + Quote(ConsoleObject(Assigned(fProject)));
+  // The debug server learns the exit code from this wrapper.
+  if HasConsoleSupport and HasDebugServer then fLibrariesParams := fLibrariesParams + ' -Wl,--wrap=exit';
 end;
 
 procedure TCompiler.GetIncludesParams(Quote: TArgQuote = nil); // see GetLibrariesParams

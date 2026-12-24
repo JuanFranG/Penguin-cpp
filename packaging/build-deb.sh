@@ -38,6 +38,13 @@ for DIR in Lang Templates Manual Icons AStyle/doc ClangFormat/doc Compat/common 
   done
 done
 
+# More spellings of the Windows headers. They cannot be in the repository:
+# a macOS disk keeps only one of the names that differ just in letter case.
+# Real files, not links: Clang warns about a link whose target differs in case.
+for NAME in WINDOWS.H CONIO.H Conio2.h WinSock2.h WINSOCK2.H Mmsystem.h MMSYSTEM.H Graphics.h GRAPHICS.H; do
+  printf '#pragma GCC system_header\n#include_next <%s>\n' "$(echo "$NAME" | tr A-Z a-z)" > "$SHARE/Compat/windows/include-case/$NAME"
+done
+
 # Fonts the interface and the editor prefer
 FONTS=$STAGE/usr/share/fonts/truetype/penguin-cpp
 mkdir -p "$FONTS"
@@ -72,6 +79,10 @@ if [ "$ARCH" = amd64 ]; then
   packaging/prepare-linux-toolchain.sh "$STAGE"
   python3 packaging/build-linux-runtime.py --strip "$STAGE/usr/lib/penguin-cpp/windows-toolchain/bin/llvm-strip"
   ln -s ../../../../lib/penguin-cpp/windows-runtime "$SHARE/Compat/windows/runtime"
+  # Only Wine sees these: Liberation, and its copies named Arial, Courier New and Times New Roman.
+  WINE_FONTS=$STAGE/usr/lib/penguin-cpp/windows-runtime/share/wine/fonts
+  mkdir -p "$WINE_FONTS"
+  install -m 644 Fonts/Liberation/*.ttf Fonts/Liberation/windows-names/*.ttf "$WINE_FONTS"
 fi
 
 # The libraries the program links to (libc6, libqt5pas1...), as dpkg sees them

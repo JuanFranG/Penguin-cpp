@@ -20,7 +20,8 @@ function HasIncludedWindowsEnvironment(const DataDirectory: String): Boolean;
 procedure DiscoverWindowsGameConfig(const DataDirectory: String; out Config: TWindowsGameConfig);
 procedure ReadWindowsGameConfig(Ini: TCustomIniFile; var Config: TWindowsGameConfig);
 procedure WriteWindowsGameConfig(Ini: TCustomIniFile; const Config: TWindowsGameConfig);
-function FileNeedsWindows(const FileName: String; IncludeDirs: TStrings = nil): Boolean;
+// ShellCommands: system("pause"), "cls"... also need Windows. Pass False when there is no Windows environment to run them.
+function FileNeedsWindows(const FileName: String; IncludeDirs: TStrings = nil; ShellCommands: Boolean = False): Boolean;
 function WindowsMakeProgram(const Config: TWindowsGameConfig): String;
 function WindowsDefaultPrefix(const UserDataDirectory: String): String;
 function WindowsPrefixIsReady(const Prefix: String): Boolean;
@@ -35,15 +36,75 @@ function WindowsPEMachine(const FileName: String): Word;
 function ResolveWindowsCompilers(const Config: TWindowsGameConfig;
   out CCompiler, CppCompiler: String): TWindowsGameError;
 function WindowsGameCommand(const Config: TWindowsGameConfig; const ProgramFile,
-  Parameters, DefaultPrefix: String; Command: TStrings): TWindowsGameError;
+  Parameters, DefaultPrefix: String; Command: TStrings; DebugPort: Integer = 0): TWindowsGameError;
 implementation
 uses BaseUnix, Process, StrUtils, Math;
 const Section = 'WindowsGame';
-function FileNeedsWindows(const FileName: String; IncludeDirs: TStrings): Boolean;
+const Unknown = 0; Yes = 1; No = -1;
+{ Value of a preprocessor condition for this host when it only asks about the
+  system (#ifdef _WIN32, #if defined(__linux__) || ...); Unknown otherwise. }
+function HostCondition(const Text: String): Integer;
+var P: Integer; Bad: Boolean;
+  function Accept(const Token: String): Boolean;
+  begin
+    while (P <= Length(Text)) and (Text[P] in [' ',#9]) do Inc(P);
+    Result := Copy(Text,P,Length(Token)) = Token;
+    if Result then Inc(P,Length(Token));
+  end;
+  function Word: String;
+  var Start: Integer;
+  begin
+    Accept(''); Start := P;
+    while (P <= Length(Text)) and (Text[P] in ['A'..'Z','a'..'z','0'..'9','_']) do Inc(P);
+    Result := Copy(Text,Start,P-Start);
+  end;
+  function Macro(const Name: String): Integer;
+  begin
+    case Name of
+      '_WIN32','WIN32','__WIN32','__WIN32__','_WIN64','WIN64','__WIN64','__WIN64__','_WINDOWS',
+      '__MINGW32__','__MINGW64__','_MSC_VER','0': Result := No;
+      '1': Result := Yes;
+      '__linux__','__linux','linux','__gnu_linux__','__unix__','__unix','unix':
+        Result := {$IFDEF DARWIN}No{$ELSE}Yes{$ENDIF};
+      '__APPLE__','__MACH__': Result := {$IFDEF DARWIN}Yes{$ELSE}No{$ENDIF};
+    else Result := Unknown end;
+  end;
+  function AnyOf: Integer; forward;
+  function Term: Integer;
+  var Name: String; Paren: Boolean;
+  begin
+    if Accept('!') then Exit(-Term());
+    if Accept('(') then begin
+      Result := AnyOf; if not Accept(')') then Bad := True; Exit;
+    end;
+    Name := Word; if Name = '' then Bad := True;
+    if Name = 'defined' then begin
+      Paren := Accept('('); Name := Word;
+      if Paren and not Accept(')') then Bad := True;
+    end;
+    Result := Macro(Name);
+  end;
+  function AllOf: Integer;
+  begin
+    Result := Term;
+    while not Bad and Accept('&&') do Result := Min(Result,Term);
+  end;
+  function AnyOf: Integer;
+  begin
+    Result := AllOf;
+    while not Bad and Accept('||') do Result := Max(Result,AllOf);
+  end;
+begin
+  P := 1; Bad := False; Result := AnyOf; Accept('');
+  if Bad or (P <= Length(Text)) then Result := Unknown;
+end;
+function FileNeedsWindows(const FileName: String; IncludeDirs: TStrings; ShellCommands: Boolean): Boolean;
 var Seen: TStringList;
   function Scan(const Name: String; Depth: Integer): Boolean;
   var F: TFileStream; Text, Header, Delimiter, FullName, Candidate: String;
-    I, J, K, Finish, Dir: Integer; StartOfLine: Boolean; Quote: Char;
+    I, J, K, Finish, Dir: Integer; StartOfLine, Active: Boolean; Quote: Char;
+    // One entry per open #if: Branch is No in a branch this host never compiles.
+    Blocks: array of record Branch: Integer; Taken, Host: Boolean end;
     // A preprocessing comment is whitespace, including between # and include.
     procedure SkipDirectiveSpace(var Position: Integer);
     begin
@@ -56,7 +117,55 @@ var Seen: TStringList;
         end else Break;
       end;
     end;
+    procedure Conditional(const Directive: String; Position: Integer);
+    var Condition: String; Value, B: Integer;
+    begin
+      Condition := '';
+      if (Directive <> 'else') and (Directive <> 'endif') then
+        while Position <= Length(Text) do begin
+          if Copy(Text,Position,2) = '/*' then begin SkipDirectiveSpace(Position); Condition := Condition + ' '; Continue end;
+          if (Text[Position] in [#10,#13]) or (Copy(Text,Position,2) = '//') then Break;
+          Condition := Condition + Text[Position]; Inc(Position);
+        end;
+      Value := HostCondition(Condition);
+      if Directive = 'ifndef' then Value := -Value;
+      B := High(Blocks);
+      if Copy(Directive,1,2) = 'if' then begin
+        Inc(B); SetLength(Blocks,B+1);
+        Blocks[B].Branch := Value; Blocks[B].Taken := Value = Yes; Blocks[B].Host := Value <> Unknown;
+      end else if B >= 0 then begin
+        if Directive = 'endif' then SetLength(Blocks,B)
+        else if Blocks[B].Taken then Blocks[B].Branch := No
+        else if Directive = 'else' then Blocks[B].Branch := Unknown
+        else begin
+          Blocks[B].Branch := Value; Blocks[B].Taken := Value = Yes;
+          Blocks[B].Host := Blocks[B].Host or (Value <> Unknown);
+        end;
+      end;
+      Active := True;
+      for B := 0 to High(Blocks) do if Blocks[B].Branch = No then Active := False;
+    end;
+    // system("pause") and other cmd.exe-only commands; "cls || clear" is portable.
+    function WindowsShellCall(Position: Integer): Boolean;
+    var Command: String; Start: Integer;
+    begin
+      Result := False;
+      if (Copy(Text,Position,6) <> 'system') or
+        ((Position > 1) and (Text[Position-1] in ['A'..'Z','a'..'z','0'..'9','_'])) then Exit;
+      Inc(Position,6); SkipDirectiveSpace(Position);
+      if Copy(Text,Position,1) <> '(' then Exit;
+      Inc(Position); SkipDirectiveSpace(Position);
+      if Copy(Text,Position,1) <> '"' then Exit;
+      Inc(Position); Start := Position;
+      while (Position <= Length(Text)) and not (Text[Position] in ['"',#10,#13]) do Inc(Position);
+      Command := LowerCase(Copy(Text,Start,Position-Start));
+      if Pos('clear',Command) > 0 then Exit;
+      case ExtractWord(1,Command,[' ','@','>','&','|']) of
+        'pause','cls','color','title','chcp','mode': Result := True;
+      end;
+    end;
   begin
+    Blocks := nil; Active := True;
     Result := False; FullName := ExpandFileName(Name);
     if (Depth > 64) or (Seen.IndexOf(FullName) >= 0) or not FileExists(FullName) then Exit;
     Seen.Add(FullName);
@@ -86,8 +195,16 @@ var Seen: TStringList;
         Inc(I,2); Continue;
       end;
       if StartOfLine and (Text[I] = '#') then begin
-        J := I + 1; SkipDirectiveSpace(J);
-        if Copy(Text,J,7) = 'include' then begin
+        J := I + 1; SkipDirectiveSpace(J); K := J;
+        while (J <= Length(Text)) and (Text[J] in ['a'..'z']) do Inc(J);
+        Header := Copy(Text,K,J-K);
+        case Header of
+          'if','ifdef','ifndef','elif','else','endif': Conditional(Header,J);
+          // "#else #error Windows only": the program itself asks for Windows.
+          'error': if Active and (Length(Blocks) > 0) and Blocks[High(Blocks)].Host then Exit(True);
+        end;
+        J := K;
+        if Active and (Copy(Text,J,7) = 'include') then begin
           Inc(J,7); SkipDirectiveSpace(J);
           if (J <= Length(Text)) and (Text[J] in ['<','"']) then begin
             Quote := Text[J]; Inc(J); K := J;
@@ -110,6 +227,7 @@ var Seen: TStringList;
         end;
       end;
       StartOfLine := False;
+      if ShellCommands and Active and WindowsShellCall(I) then Exit(True);
       // Raw C++ strings can span lines containing text that looks like a directive.
       if Copy(Text,I,2) = 'R"' then begin
         J := I+2; while (J <= Length(Text)) and (J-I <= 18) and (Text[J] <> '(') do Inc(J);
@@ -122,7 +240,8 @@ var Seen: TStringList;
       if Text[I] in ['"',#39] then begin
         Quote := Text[I]; Inc(I);
         while I <= Length(Text) do begin
-          if Text[I] = '\' then Inc(I,2)
+          if Text[I] in [#10,#13] then Break // An apostrophe in #error text opens nothing.
+          else if Text[I] = '\' then Inc(I,2)
           else if Text[I] = Quote then begin Inc(I); Break end
           else Inc(I);
         end;
@@ -384,7 +503,7 @@ begin
   Result := wgOK;
 end;
 function WindowsGameCommand(const Config: TWindowsGameConfig; const ProgramFile,
-  Parameters, DefaultPrefix: String; Command: TStrings): TWindowsGameError;
+  Parameters, DefaultPrefix: String; Command: TStrings; DebugPort: Integer): TWindowsGameError;
 var Prefix: String;
 begin
   Prefix := Config.Prefix;
@@ -394,6 +513,8 @@ begin
   if WindowsPEMachine(ProgramFile) = 0 then begin Command.Clear; Exit(wgInvalidPE) end;
   // Opt in only target programs, not setup/runtime administration commands.
   Command.Insert(Command.Count - 1, 'PENGUIN_MANAGED_RUN=1');
+  // Compat/windows/debug-server.c waits there for LLDB.
+  if DebugPort > 0 then Command.Insert(Command.Count - 1, 'PENGUIN_DEBUG_PORT=' + IntToStr(DebugPort));
   // No shell: project arguments remain individual strings.
   Command.Add(ExpandFileName(ProgramFile)); CommandToList(Parameters, Command);
 end;

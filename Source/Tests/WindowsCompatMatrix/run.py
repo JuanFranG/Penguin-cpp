@@ -8,7 +8,7 @@ The IDE command it mirrors (Source/Compiler.pas, ConfigureWindowsGameCompiler an
 ConsoleCompileCommand; Source/WindowsGameCore.pas, WindowsRuntimeCommand and
 WrapWindowsConsoleCommand):
   clang -std=c11 -c Compat/windows/console-startup.c -DPENGUIN_CONSOLE_CP=65001
-  clang++ CASE.cpp -I Compat/common/include -static  (+ startup object) -Wl,--wrap=system -lgdi32 -lwinmm -lws2_32
+  clang++ CASE.cpp -I Compat/common/include -static  (+ startup object) -lgdi32 -lwinmm -lws2_32
   env WINEPREFIX=... WINEDEBUG=-all WINEDLLOVERRIDES=mscoree,mshtml= wine CASE.exe
 The Windows profile includes GDI, WinMM and Winsock import libraries. A case
 that needs further libraries is reported separately and retried with them.
@@ -29,8 +29,8 @@ CASES = {
     'conio':         dict(inputs={'letter': 'a', 'arrow_up': '\x1b[A', 'enter': '\r', 'line': 'hola mundo\r',
                                  'echo': 'e'}),
     'conio_cgets':   dict(inputs={'cgets': 'hello\r'}),
-    'conio_scan':    dict(inputs={'scan': '42\r'},
-                          runtime_gap='unimplemented function ucrtbase.dll.__conio_common_vcscanf'),
+    'conio_scan':    dict(inputs={'scan': '42\r', 'many': '24/12\r2.5 hola x 9000000000\r',
+                                 'next': '3 4 abc\r1234\r56\b7\rz'}),
     'time':          dict(),
     'files':         dict(),
     'threads':       dict(),
@@ -39,10 +39,15 @@ CASES = {
     'sound':         dict(libs=['-lwinmm']),
     'winsock':       dict(libs=['-lws2_32']),
     # pause>nul prints nothing, so the key follows the case's own marker.
-    'system_cmd':    dict(prompts={'QUIET_PAUSE_NOW': 'x'}),
-    'graphics':      dict(expect='compile_fail'),
+    'system_cmd':    dict(prompts={'QUIET_PAUSE_NOW': 'x', 'QUIET_WPAUSE_NOW': 'x',
+                                  'AMP_PAUSE_NOW': 'x', 'AND_PAUSE_NOW': 'x', 'WAMP_PAUSE_NOW': 'x',
+                                  'BLOCK_PAUSE_NOW': 'x', 'FOR_PAUSE_NOW': 'x', 'BAT_PAUSE_NOW': 'x'}),
+    'graphics':      dict(sources=['graphics_other.cpp']),
+    'graphics_more': dict(),
+    'graphics_c':    dict(),
     # Own gotoxy/clrscr and RED/GREEN with <conio.h> must keep compiling.
     'conio_user_code': dict(),
+    'header_case':   dict(),
     'borland_conio': dict(),
     'borland_conio_c': dict(),
 }
@@ -69,8 +74,11 @@ def compile_case(name, cc, cxx, startup, out_dir, extra_libs):
     if not source.is_file():
         source = source.with_suffix('.c')
         compiler = cc
-    cmd = [compiler, str(source), '-I' + str(ROOT / 'Compat/windows/include'), '-I' + str(ROOT / 'Compat/common/include'),
-           '-static', str(startup), '-Wl,--wrap=system', '-lgdi32', '-lwinmm', '-lws2_32', *extra_libs, '-o', str(exe)]
+    # As in the IDE: only Linux needs the capitalized header spellings.
+    spellings = ['-I' + str(ROOT / 'Compat/windows/include-case')] if platform.system() == 'Linux' else []
+    more = [str(HERE / 'cases' / other) for other in CASES[name].get('sources', [])]
+    cmd = [compiler, str(source), *more, *spellings, '-I' + str(ROOT / 'Compat/windows/include'), '-I' + str(ROOT / 'Compat/common/include'),
+           '-static', str(startup), '-lgdi32', '-lwinmm', '-lws2_32', *extra_libs, '-o', str(exe)]
     r = subprocess.run(cmd, capture_output=True, text=True)
     return exe, r.returncode, (r.stdout + r.stderr).strip()
 
@@ -159,7 +167,9 @@ def main():
     marker.touch()
     prefix = str(prefix_path)
     bin_dir = Path(args.toolchain) / 'bin' if (Path(args.toolchain) / 'bin').is_dir() else Path(args.toolchain)
-    cc, cxx = str(bin_dir / 'x86_64-w64-mingw32-clang'), str(bin_dir / 'x86_64-w64-mingw32-clang++')
+    # Same order as ResolveWindowsCompilers: LLVM first, then GCC MinGW-w64.
+    names = ('clang', 'clang++') if (bin_dir / 'x86_64-w64-mingw32-clang++').is_file() else ('gcc', 'g++')
+    cc, cxx = (str(bin_dir / ('x86_64-w64-mingw32-' + name)) for name in names)
     out_dir = HERE / 'build' / args.label
     shutil.rmtree(out_dir, ignore_errors=True)
     out_dir.mkdir(parents=True)

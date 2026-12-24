@@ -93,5 +93,5 @@ La prueba de terminal cubre todas las funciones de conio nativas, eco, ANSI
 y restauración normal. Los colores se comparten con la cabecera Windows y
 conio puede incluirse sola. Se corrigió también el reenvío circular de bits
 bajo GCC. El [inventario](../API-COVERAGE.json) distingue las funciones
-disponibles, parciales y ausentes. Este prototipo sigue sin proporcionar
-WinBGIm al perfil Windows de F11.
+disponibles, parciales y ausentes. El modo Windows de F11 no usa este prototipo:
+tiene su propio [`graphics.h`](../GRAPHICS-H.md).

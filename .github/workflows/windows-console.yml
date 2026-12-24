@@ -15,7 +15,7 @@ jobs:
         run: |
           sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends fpc xvfb libgl1-mesa-dri libglx-mesa0
+          sudo apt-get install -y --no-install-recommends fpc xvfb libgl1-mesa-dri libglx-mesa0 g++-mingw-w64-x86-64-posix
       - name: Verify and install upstream WineHQ x64 in this disposable runner
         run: |
           python3 - <<'PY'
@@ -61,9 +61,14 @@ jobs:
           export WINEDLLOVERRIDES="mscoree,mshtml="
           xvfb-run -a -s "-screen 0 1280x1024x24" sh -ec '
             trap "wineserver -k || :; wineserver -w || :" EXIT
+            sudo cp Fonts/Liberation/*.ttf /opt/wine-stable/share/wine/fonts/ # as the packages do
             python3 Source/Tests/WindowsCompatMatrix/run.py \
               --toolchain "$RUNNER_TEMP/compiler-stage/usr/lib/penguin-cpp/windows-toolchain" \
               --runner /opt/wine-stable/bin/wine --prefix "$WINEPREFIX" --label linux-ci
+            # The other compiler the IDE accepts; its linker resolves the wrappers differently.
+            python3 Source/Tests/WindowsCompatMatrix/run.py --toolchain /usr/bin \
+              --runner /opt/wine-stable/bin/wine --prefix "$WINEPREFIX" --label linux-ci-gcc \
+              console conio conio_cgets conio_scan conio_user_code system_cmd header_case borland_conio borland_conio_c graphics graphics_more graphics_c
             python3 Source/Tests/WindowsCompatMatrix/process_lifetime.py \
               --toolchain "$RUNNER_TEMP/compiler-stage/usr/lib/penguin-cpp/windows-toolchain" \
               --runner /opt/wine-stable/bin/wine \

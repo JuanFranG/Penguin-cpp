@@ -612,8 +612,10 @@ begin
     CurrentClass := GetLastCurrentClass;
     if Assigned(CurrentClass) and (CurrentClass^._Type = 'class') then
       fClassScope := scsPrivate // classes are private by default
+    else if Assigned(CurrentClass) then
+      fClassScope := scsPublic
     else
-      fClassScope := scsPublic;
+      fClassScope := scsNone; // back in a namespace or extern "C" block
   end;
 end;
 
@@ -1942,7 +1944,8 @@ procedure TCppParser.AddIncludePath(const Value: String);
 var
   S: String;
 begin
-  S := AnsiDequotedStr(Value, '"');
+  // "dir//file.h" would lose its name: // starts a comment for the tokenizer
+  S := ExcludeTrailingPathDelimiter(AnsiDequotedStr(Value, '"'));
   if fIncludePaths.IndexOf(S) = -1 then
     fIncludePaths.Add(S);
 end;
@@ -1951,7 +1954,8 @@ procedure TCppParser.AddProjectIncludePath(const Value: String);
 var
   S: String;
 begin
-  S := AnsiDequotedStr(Value, '"');
+  // "dir//file.h" would lose its name: // starts a comment for the tokenizer
+  S := ExcludeTrailingPathDelimiter(AnsiDequotedStr(Value, '"'));
   if fProjectIncludePaths.IndexOf(S) = -1 then
     fProjectIncludePaths.Add(S);
 end;

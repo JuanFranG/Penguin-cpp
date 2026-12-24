@@ -82,7 +82,6 @@ type
     fOptions: TList;
 
     // Initialization
-    procedure SetProperties(const BinDir, BinFile: String);
     procedure ReadDefaultIncludes(const Output: String);
     procedure SetExecutables;
     procedure SetDirectories;
@@ -116,6 +115,7 @@ type
 
     // Obtain response from compiler
     function GetCompilerOutput(const BinDir, BinFile, Input: String): String;
+    procedure SetProperties(const BinDir, BinFile: String);
 
     // Executables
     property gccName: String read fgccName write fgccName;
@@ -1613,7 +1613,7 @@ end;
 function TdevCompilerSet.GetCompilerOutput(const BinDir, BinFile, Input: String): String;
 begin
   // English: the version and the include folders are found by gcc's own words
-  result := Trim(RunAndGetOutput(BinDir + pd + BinFile + ' ' + Input, BinDir, nil, nil, false, true))
+  result := Trim(RunAndGetOutput('"' + BinDir + pd + BinFile + '" ' + Input, BinDir, nil, nil, false, true))
 end;
 
 function TdevCompilerSet.ValidateDirs: boolean;

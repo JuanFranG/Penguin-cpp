@@ -18,6 +18,11 @@ Files: usr/share/fonts/truetype/penguin-cpp/Heebo-*
 Copyright: 2014 The Heebo Project Authors (https://github.com/OdedEzer/heebo)
 License: OFL-1.1
 
+Files: usr/lib/penguin-cpp/windows-runtime/share/wine/fonts/*
+Copyright: 2010 Google Corporation, with Reserved Font Arimo, Tinos and Cousine
+ 2012 Red Hat, Inc., with Reserved Font Name Liberation
+License: OFL-1.1
+
 Files: usr/share/fonts/truetype/penguin-cpp/SourceCodePro-*
 Copyright: 2010, 2012 Adobe Systems Incorporated (http://www.adobe.com/),
  with Reserved Font Name 'Source'.

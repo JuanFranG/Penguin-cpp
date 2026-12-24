@@ -99,7 +99,9 @@ procedure TGameForm.RefreshStatus(Sender: TObject);
 var Config: TWindowsGameConfig; C, Cpp: String; Command: TStringList; Valid: Boolean;
 begin
   Config := CurrentConfig;
-  IncludedButton.Visible := HasIncludedWindowsEnvironment(Config.DataDirectory) and
+  // Linux packages have the folders without the manifest macOS uses.
+  IncludedButton.Visible := (HasIncludedWindowsEnvironment(Config.DataDirectory) or
+    DirectoryExists(IncludeTrailingPathDelimiter(Config.DataDirectory) + 'Compat/windows/toolchain')) and
     ((Config.Toolchain <> IncludedConfig.Toolchain) or (Config.Runner <> IncludedConfig.Runner) or
      (Config.Prefix <> '') or Config.UsesGPTK);
   Command := TStringList.Create;

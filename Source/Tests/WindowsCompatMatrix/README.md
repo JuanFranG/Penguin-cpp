@@ -8,7 +8,9 @@ python3 Source/Tests/WindowsCompatMatrix/run.py \
   --prefix /absolute/path/to/new/disposable-prefix --label my-test
 ```
 
-The console build mirrors the IDE: startup object, `-static`, `--wrap=system`, GDI/WinMM/Winsock import libraries and `PENGUIN_MANAGED_RUN=1`. The wrapper handles simple `system("pause")` forms; other commands still go through cmd.exe.
+The console build mirrors the IDE: startup object, `-static`, GDI/WinMM/Winsock import libraries and `PENGUIN_MANAGED_RUN=1`. `system` always reaches cmd.exe; the startup object keeps the console input awake so its `pause` returns.
+
+`--toolchain` also accepts GCC MinGW-w64 (for example `/usr/bin` on Linux) when the folder has no LLVM compiler. All cases build with both compilers.
 
 The prefix must be new/empty or marked as belonging to this matrix. Existing user prefixes, symlinks and labels containing directory components are refused. Results under `build/<label>` are replaced on each run. Only reuse disposable test environments. Stop the server for that test prefix after use; never stop an unrelated Wine server.
 
@@ -26,7 +28,7 @@ The IDE opts target programs into an anonymous Windows job using `PENGUIN_MANAGE
 
 Coverage is limited to programs rebuilt with this console object and a runtime supporting the job APIs. Program-controlled profiles, GUI targets and old/precompiled root executables do not acquire this guard automatically. Precompiled children of a managed root are covered by inherited job membership. Explicit ExitProcess/abort/crash paths bypass CRT cleanup and are treated as abrupt exits. Programs using custom jobs or requesting breakaway need specific compatibility checks. This is not a test of every terminal application's close behavior or the complete F11 UI flow.
 
-Linux GUI cases need a display, such as `xvfb-run -a -s "-screen 0 1280x1024x24"`. Sound API checks do not certify audible hardware output. `graphics.h`/WinBGIm remains a known gap. The local opt-in `<conio2.h>` implements `clrscr`, `gotoxy`, `wherex`, `wherey`, `textcolor`, `textbackground` and the 16 `COLORS` names; MinGW still provides the CRT/keyboard functions. This is not the complete Borland API: `window`, `textmode`, `getch` extended-key equivalence, blinking and direct video-memory operations are not certified. CI integration is prepared in `windows-console.yml`; local changes are not a new published release.
+Linux GUI cases need a display, such as `xvfb-run -a -s "-screen 0 1280x1024x24"`. Sound API checks do not certify audible hardware output. `graphics`, `graphics_more` and `graphics_c` cover [`graphics.h`](../../../Compat/GRAPHICS-H.md) except `printimage` and the file dialogs. `graphics_more` needs the Liberation fonts in the Wine runtime, as the packages install them. The local opt-in `<conio2.h>` implements `clrscr`, `gotoxy`, `wherex`, `wherey`, `textcolor`, `textbackground` and the 16 `COLORS` names; MinGW still provides the CRT/keyboard functions. This is not the complete Borland API: `window`, `textmode`, `getch` extended-key equivalence, blinking and direct video-memory operations are not certified. CI integration is prepared in `windows-console.yml`; local changes are not a new published release.
 
 ## Local review results (12 December 2026)
 
@@ -48,4 +50,4 @@ The native BGI prototype and the Windows target are separate: see `Compat/API-AU
 
 Conio now checks the old CRT names as well: 11 base checks plus one bounded cgets input check, and 9 extension checks each in C++ and C. The bundled UCRT declares `cputs`/`cgets` without linkable old-name aliases; the extension forwards those two spellings to their CRT equivalents when old names are enabled.
 
-`conio_scan` is an explicit **known runtime gap**: Wine aborts in the unimplemented `ucrtbase.dll.__conio_common_vcscanf`. The harness accepts this diagnostic only when the program exits nonzero, did not finish, did not time out, and did not report a failed assertion. Any other failure remains a failure. A matching gap is reported as `known_runtime_gap`, never `pass`; aggregate success means the supported contracts passed and the documented gap reproduced. `graphics` remains a separately expected compile failure. The original combined input abort is preserved under `*-bgi-input-before-separation`. No formatted-input shim was added.
+`conio_scan` was a **known runtime gap** until 0.6.2 (Wine aborts in `ucrtbase.dll.__conio_common_vcscanf`). `Compat/windows/include/conio.h` now reads `cscanf` itself, and the case checks types, literals, sets, widths, several lines, backspace and the pending character. The harness keeps the `known_runtime_gap` status for future cases; it is never reported as `pass`.

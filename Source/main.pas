@@ -865,6 +865,8 @@ type
     fProject: TProject;
     fDebugger: TDebugger;
     fCompiler: TCompiler;
+    fParserTarget: String;            // folder of the Windows compiler the parser reads headers from, '' native
+    fParserSet: TdevCompilerSet;      // what that compiler answered
     fUpdatePending: Boolean;
     fZoomDelta: Integer; // wheel turned towards the next zoom step
 {$IFDEF DARWIN}
@@ -904,6 +906,7 @@ type
     procedure BuildOpenWith;
     procedure RebuildClassesToolbar;
     procedure PrepareDebugger;
+    procedure DebugWindowsProgram(const Exe: String);
     procedure ClearCompileMessages;
     procedure ClearMessageControl;
     procedure UpdateClassBrowsing;
@@ -939,6 +942,9 @@ type
     procedure ReleaseTabImages; // before closing without FormClose (Halt)
     procedure CloseTabProc(Sender: TObject);
     procedure ScanActiveProject;
+    function ProfileDataFile: String;
+    function WindowsToolReady(const Tool: String; out Changed: Boolean): Boolean;
+    procedure SelectParserTarget(const FileName: String; Rescan: Boolean = True);
     procedure UpdateCompilerList;
     function GetCompileTarget: TTarget;
     procedure UpdateAppTitle;
@@ -957,6 +963,7 @@ type
 
     // Hide variables
     property AutoSaveTimer: TTimer read fAutoSaveTimer write fAutoSaveTimer;
+    property Compiler: TCompiler read fCompiler;
     property Project: TProject read fProject write fProject;
     property Debugger: TDebugger read fDebugger write fDebugger;
     property EditorList: TEditorList read fEditorList write fEditorList;
@@ -1142,6 +1149,7 @@ begin
   FreeAndNil(devImageThemes);
   FreeAndNil(fEditorList);
   FreeAndNil(fCompiler);
+  FreeAndNil(fParserSet);
   FreeAndNil(fDebugger);
   FreeAndNil(dmMain);
   devExecutor.Free; // sets itself to nil
@@ -1655,6 +1663,9 @@ var
   s2: String;
 begin
   if Assigned(fProject) then begin
+    // Already open. macOS also delivers command line files as dropped files.
+    if SameFileName(ExpandFileName(s), ExpandFileName(fProject.FileName)) then
+      Exit;
     if fProject.Name = '' then
       s2 := fProject.FileName
     else
@@ -1731,6 +1742,7 @@ begin
 
   // Parse it after is has been shown so the user will not see random unpainted stuff for a while.
   if not Assigned(fProject) then
+    SelectParserTarget(e.FileName);
     CppParser.ParseFile(e.FileName, e.InProject, True);
 end;
 
@@ -3275,15 +3287,50 @@ begin
   LayoutDebugControls(nil);
 end;
 
+// LLDB and llvm-profdata come with LLVM, not with GCC MinGW-w64. The user can
+// go to the compatibility window to change it, or leave it and get the error.
+// Changed: the program must be built again with the new choice
+function TMainForm.WindowsToolReady(const Tool: String; out Changed: Boolean): Boolean;
+begin
+  Changed := False;
+  Result := not fCompiler.WindowsActive or (fCompiler.WindowsTool(Tool) <> '');
+  if Result then Exit;
+  if QuestionDlg(Lang[80100], Lang[80114], mtWarning, [mrYes, Lang[80115], 'IsDefault', mrNo, Lang[80116], 'IsCancel'],
+    0) = mrYes then begin
+    actStopExecuteExecute(nil);
+    WindowsGameClick(nil);
+    if not fCompiler.SelectCompatibility then Exit;
+    Result := not fCompiler.WindowsActive or (fCompiler.WindowsTool(Tool) <> '');
+    Changed := Result;
+  end;
+  if not Result then
+    MessageDlg(Lang[80113], mtError, [mbOK], 0);
+end;
+
+// The program runs in its terminal as with F11, waiting for the debugger
+procedure TMainForm.DebugWindowsProgram(const Exe: String);
+var
+  Port: Integer;
+  Adapter: String;
+begin
+  Adapter := fCompiler.WindowsTool('lldb-dap');
+  if devExecutor.Running then
+    devExecutor.Reset;
+  PrepareDebugger;
+  if fDebugger.StartWindows(Exe, Adapter, Port) then
+    fCompiler.RunWindowsGame(Port);
+end;
+
 procedure TMainForm.actDebugExecute(Sender: TObject);
 var
   e: TEditor;
   filepath: String;
-  DebugEnabled, StripEnabled: boolean;
+  DebugEnabled, StripEnabled, Changed: boolean;
 begin
   if not BindExistingTarget or not fCompiler.SelectCompatibility then Exit;
-  if fCompiler.WindowsActive then begin
-    MessageDlg(Lang[80111], mtInformation, [mbOK], 0); Exit;
+  if not WindowsToolReady('lldb-dap', Changed) then Exit;
+  if Changed then begin
+    StartCompilation(True, csaDebug); Exit;
   end;
   case GetCompileTarget of
     ctProject: begin
@@ -3320,6 +3367,10 @@ begin
             MessageDlg(Lang[ID_ERR_HOSTNOTEXIST], mtWarning, [mbOK], 0);
             exit;
           end;
+        end;
+
+        if fCompiler.WindowsActive then begin
+          DebugWindowsProgram(fProject.Executable); Exit;
         end;
 
         // Reset UI, remove invalid breakpoints
@@ -3360,7 +3411,7 @@ begin
         if Assigned(e) then begin
 
           // Did we compile?
-          if not FileExists(ChangeFileExt(e.FileName, EXE_EXT)) then begin
+          if not FileExists(fCompiler.SourceExecutable) then begin
             if MessageDlg(Lang[ID_ERR_SRCNOTCOMPILEDSUGGEST], mtConfirmation, [mbYes, mbNo], 0) = mrYes then begin
               StartCompilation(False, csaDebug);
             end;
@@ -3372,6 +3423,9 @@ begin
             if not e.Save then // save it first
               Exit;
 
+          if fCompiler.WindowsActive then begin
+            DebugWindowsProgram(fCompiler.SourceExecutable); Exit;
+          end;
           PrepareDebugger;
 
           filepath := ChangeFileExt(e.FileName, EXE_EXT);
@@ -4311,6 +4365,7 @@ begin
   CppParser.OnStartParsing := CppParserStartParsing;
   CppParser.OnEndParsing := CppParserEndParsing;
   CppParser.OnTotalProgress := CppParserTotalProgress;
+  fParserTarget := '';
 
   // Set options depending on the current compiler set
   // TODO: do this every time OnCompilerSetChanged
@@ -4353,6 +4408,66 @@ begin
   actBrowserShowInherited.Checked := ClassBrowser.ShowInheritedMembers;
 end;
 
+// Completion reads the headers and constants of the compiler that will build
+// the file: MinGW-w64's for a Windows program, the system's otherwise
+procedure TMainForm.SelectParserTarget(const FileName: String; Rescan: Boolean);
+var
+  Config: TWindowsGameConfig;
+  Windows: Boolean;
+  C, Cpp, Target, Data: String;
+  I: Integer;
+  Source: TdevCompilerSet;
+begin
+  if not CppParser.Enabled then
+    Exit;
+  if Assigned(fProject) then begin
+    fProject.ResolveCompatibility;
+    Config := fProject.Options.WindowsGame;
+    Windows := Config.Enabled;
+  end else begin
+    Config := fCompiler.StandaloneConfig;
+    Windows := (Config.Mode = cmWindows) or ((Config.Mode = cmAutomatic) and
+      FileNeedsWindows(FileName, nil, (Config.Toolchain <> '') and (Config.Runner <> '')));
+  end;
+  Target := '';
+  if Windows and (ResolveWindowsCompilers(Config, C, Cpp) = wgOK) then
+    Target := ExtractFileDir(Cpp);
+  if Target = fParserTarget then
+    Exit;
+  fParserTarget := Target;
+  CppParser.Reset;
+  RebuildClassesToolbar; // its lists point to the statements just freed
+  CppParser.ClearIncludePaths;
+  Source := devCompilerSets.DefaultSet;
+  if Target <> '' then begin
+    if not Assigned(fParserSet) or (fParserSet.BinDir.Count = 0) or (fParserSet.BinDir[0] <> Target) then begin
+      fParserSet.Free;
+      fParserSet := TdevCompilerSet.Create;
+      fParserSet.BinDir.Add(Target);
+      fParserSet.SetProperties(Target, ExtractFileName(Cpp));
+    end;
+    Source := fParserSet;
+    Data := IncludeTrailingPathDelimiter(Config.DataDirectory) + 'Compat/';
+    {$IFNDEF DARWIN}CppParser.AddIncludePath(Data + 'windows/include-case');{$ENDIF}
+    CppParser.AddIncludePath(Data + 'windows/include');
+    CppParser.AddIncludePath(Data + 'common/include');
+  end;
+  CppParser.ResetDefines;
+  if not Assigned(Source) then
+    Exit;
+  for I := 0 to Source.CDir.Count - 1 do
+    CppParser.AddIncludePath(Source.CDir[I]);
+  for I := 0 to Source.CppDir.Count - 1 do
+    CppParser.AddIncludePath(Source.CppDir[I]);
+  for I := 0 to Source.DefInclude.Count - 1 do
+    CppParser.AddIncludePath(Source.DefInclude[I]);
+  for I := 0 to Source.Defines.Count - 1 do
+    CppParser.AddHardDefineByLine(Source.Defines[I]);
+  // The caller reads its own file again; a project needs all of them
+  if Rescan and Assigned(fProject) then
+    ScanActiveProject;
+end;
+
 procedure TMainForm.ScanActiveProject;
 var
   I: integer;
@@ -4360,6 +4475,10 @@ var
 begin
   // The class toolbar's lists point to the statements Reset frees; ParseFileList
   // rebuilds it, but does nothing when code completion is off
+  e := fEditorList.GetEditor;
+  if Assigned(fProject) or Assigned(e) then begin
+    if Assigned(e) then SelectParserTarget(e.FileName, False) else SelectParserTarget('', False);
+  end;
   CppParser.Reset;
   CppParser.ClearProjectIncludePaths;
   RebuildClassesToolbar;
@@ -4534,6 +4653,11 @@ begin
     // Update focus so user can keep typing
     if e.Text.CanFocus then // TODO: can fail for some reason
       e.Text.SetFocus; // this should trigger then OnEnter even of the Text control
+    // The other tab may be for Windows, and its headers are not these
+    if not Assigned(fProject) and CppParser.Enabled then begin
+      SelectParserTarget(e.FileName);
+      CppParser.ParseFile(e.FileName, False, True);
+    end;
 
     // No editors are visible
   end else begin
@@ -4898,15 +5022,22 @@ begin
   devClassBrowsing.ShowFilter := Ord(ClassBrowser.ShowFilter);
 end;
 
+// The counts a profiled run leaves next to the program
+function TMainForm.ProfileDataFile: String;
+begin
+  if fCompiler.WindowsActive then Result := WINDOWS_PROFILE_FILE else Result := GPROF_CHECKFILE;
+end;
+
 procedure TMainForm.actProfileExecute(Sender: TObject);
 var
-  ProfilingEnabled, StripEnabled: boolean;
+  ProfilingEnabled, StripEnabled, Changed: boolean;
   path: String;
   e: TEditor;
 begin
   if not BindExistingTarget or not fCompiler.SelectCompatibility then Exit;
-  if fCompiler.WindowsActive then begin
-    MessageDlg(Lang[80111], mtInformation, [mbOK], 0); Exit;
+  if not WindowsToolReady('llvm-profdata', Changed) then Exit;
+  if Changed then begin
+    StartCompilation(True, csaProfile); Exit;
   end;
   case GetCompileTarget of
     ctProject: begin
@@ -4956,12 +5087,12 @@ begin
   path := '';
   case GetCompileTarget of
     ctProject: begin
-        path := ExtractFilePath(fProject.Executable) + GPROF_CHECKFILE;
+        path := ExtractFilePath(fProject.Executable) + ProfileDataFile;
       end;
     ctFile: begin
         e := fEditorList.GetEditor;
         if Assigned(e) then
-          path := ExtractFilePath(ChangeFileExt(e.FileName, EXE_EXT)) + GPROF_CHECKFILE;
+          path := ExtractFilePath(ChangeFileExt(e.FileName, EXE_EXT)) + ProfileDataFile;
       end;
     ctNone: Exit;
   end;
@@ -5987,12 +6118,12 @@ begin
   path := '';
   case GetCompileTarget of
     ctProject: begin
-        path := ExtractFilePath(fProject.Executable) + GPROF_CHECKFILE;
+        path := ExtractFilePath(fProject.Executable) + ProfileDataFile;
       end;
     ctFile: begin
         e := fEditorList.GetEditor;
         if Assigned(e) then
-          path := ExtractFilePath(ChangeFileExt(e.FileName, EXE_EXT)) + GPROF_CHECKFILE;
+          path := ExtractFilePath(ChangeFileExt(e.FileName, EXE_EXT)) + ProfileDataFile;
       end;
     ctNone: Exit;
   end;

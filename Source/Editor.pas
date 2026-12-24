@@ -1856,6 +1856,7 @@ begin
         fEncoding := PreviousEncoding;
         Exit;
       end;
+      MainForm.SelectParserTarget(fFileName);
       MainForm.CppParser.ParseFile(fFileName, InProject);
     end else if fNew then begin
       Result := SaveAs;
@@ -1948,6 +1949,7 @@ begin
     // Update class browser, redraw once
     MainForm.ClassBrowser.BeginUpdate;
     try
+      MainForm.SelectParserTarget(SaveFileName);
       MainForm.CppParser.ParseFile(SaveFileName, InProject);
       MainForm.ClassBrowser.CurrentFile := SaveFileName;
     finally

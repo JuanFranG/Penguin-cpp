@@ -11,6 +11,9 @@
 #include <conio.h> /* MinGW conio plus the UCRT cputs/cgets aliases */
 /* Console declarations only: leave windows.h available to later includes. */
 #include <windef.h>
+#ifndef LF_FACESIZE
+#define LF_FACESIZE 32 /* GCC's wincon.h needs it and only wingdi.h, not included here, defines it */
+#endif
 #include <winbase.h>
 #include <wincon.h>
 #include <stdio.h>

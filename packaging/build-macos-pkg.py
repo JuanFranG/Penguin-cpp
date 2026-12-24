@@ -161,7 +161,7 @@ def main():
                         run('codesign', '--force', '--sign', '-', path)
         shutil.copytree(repo/'Compat/common', resources/'Compat/common', dirs_exist_ok=True)
         shutil.copytree(repo/'Compat/windows/include', resources/'Compat/windows/include', dirs_exist_ok=True)
-        for name in ('self-test.cpp','console-startup.c','LICENSE'):
+        for name in ('self-test.cpp','console-startup.c','debug-server.c','LICENSE'):
             target = resources/'Compat/windows'/name
             target.parent.mkdir(parents=True,exist_ok=True)
             shutil.copy2(repo/'Compat/windows'/name,target)
@@ -177,6 +177,9 @@ def main():
                         if magic in (b'\xcf\xfa\xed\xfe',b'\xfe\xed\xfa\xcf',b'\xca\xfe\xba\xbe',b'\xca\xfe\xba\xbf'):
                             run('lipo',path,'-verify_arch','arm64')
                             run('codesign','--force','--sign','-',path)
+            # The runtime already has the Arial, Courier New and Times New Roman copies.
+            for font in (repo/'Fonts/Liberation').glob('*.ttf'):
+                shutil.copy2(font,resources/'Compat/windows/runtime/share/wine/fonts')
             environment = {'schema':1,'toolchain':'llvm-mingw-20261104-ucrt','make':'4.4.1',
                            'runtime':runtime_info,'self_test_sha256':hashlib.sha256((resources/'Compat/windows/self-test.cpp').read_bytes()).hexdigest()}
             (resources/'Compat/windows/environment.json').write_text(json.dumps(environment,indent=2)+'\n')

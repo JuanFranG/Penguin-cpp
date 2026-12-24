@@ -31,7 +31,7 @@ unit Debugger;
 interface
 
 uses
-  SysUtils, Classes, Forms, Controls, ComCtrls, Dialogs, Editor, DebugEngine, GdbEngine, DapEngine,
+  SysUtils, Classes, Forms, Controls, ComCtrls, ExtCtrls, Dialogs, Editor, DebugEngine, GdbEngine, DapEngine,
   DebugTerminal, MultiLangSupport;
 
 type
@@ -66,6 +66,11 @@ type
     fWatchPending: String;    // the one being evaluated
     fSignalText: String;
     fErrorText: String;
+    fWindowsPort: Integer;    // a Windows program answers LLDB there (0: a native session)
+    fWindowsWait: TTimer;     // until it does: Wine may take a while to start
+    fWindowsSince: QWord;
+    fProgramEnded: Boolean;   // its terminal stays for the user to read
+    procedure WindowsWaitTick(Sender: TObject);
     procedure EngineStopped(Sender: TObject; const Info: TDebugStopInfo);
     procedure EngineRunning(Sender: TObject);
     procedure EngineExited(Sender: TObject; ExitCode: Integer);
@@ -82,7 +87,7 @@ type
     procedure ShowErrorAndStop(Data: PtrInt);
     procedure AddOutput(const Text: String);
     function FindWatch(const Name: String): PWatchVar;
-    function StartEngine: Boolean;
+    function StartEngine(const WindowsDebugger: String = ''): Boolean;
     procedure OpenTerminal(const Exe: String; out TtyName: String);
   public
     constructor Create;
@@ -92,6 +97,9 @@ type
     // command line as the user typed it, and its folder
     function Start(const Exe, Args, WorkDir: String): Boolean;
     function Attach(const Exe: String; Pid: Integer): Boolean;
+    // A program built for Windows. LldbDap: the Windows compiler's. The caller
+    // then starts the program with DebugPort; the session follows it
+    function StartWindows(const Exe, LldbDap: String; out DebugPort: Integer): Boolean;
     procedure Stop;
 
     // While paused
@@ -139,7 +147,7 @@ type
 implementation
 
 uses
-  Process, Math, main, devCFG, Utils, CPUFrm, GdbMI, Version, devPlatform;
+  Process, Math, Sockets, devExec, main, devCFG, Utils, CPUFrm, GdbMI, Version, devPlatform;
 
 const
   MaxWatchChildren = 200; // long arrays: the first ones are enough
@@ -153,6 +161,10 @@ begin
   fWatchVarList := TList.Create;
   fWatchQueue := TStringList.Create;
   fTerminal := TDebugTerminal.Create;
+  fWindowsWait := TTimer.Create(nil);
+  fWindowsWait.Enabled := False;
+  fWindowsWait.Interval := 200;
+  fWindowsWait.OnTimer := WindowsWaitTick;
 end;
 
 destructor TDebugger.Destroy;
@@ -162,6 +174,7 @@ begin
   Application.RemoveAsyncCalls(Self);
   Stop;
   FreeAndNil(fEngine);
+  fWindowsWait.Free;
   fTerminal.Free;
   fWatchQueue.Free;
 
@@ -176,20 +189,25 @@ begin
   inherited;
 end;
 
-function TDebugger.StartEngine: Boolean;
+function TDebugger.StartEngine(const WindowsDebugger: String): Boolean;
 var
   CompilerSet: TdevCompilerSet;
   GdbFile, Error: String;
 begin
   Result := False;
   CompilerSet := devCompilerSets.CompilationSet;
-  if not Assigned(CompilerSet) or (CompilerSet.gdbName = '') then begin
+  if (WindowsDebugger = '') and (not Assigned(CompilerSet) or (CompilerSet.gdbName = '')) then begin
     MessageDlg(Lang[ID_ERR_GDBNOUTFOUND], mtError, [mbOK], 0);
     Exit;
   end;
   // The compiler set's debugger, or the one in PATH (or Xcode's, lldb-dap)
-  GdbFile := CompilerSet.gdbName;
-  if (CompilerSet.BinDir.Count > 0) and FileExists(CompilerSet.BinDir[0] + pd + CompilerSet.gdbName) then
+  if WindowsDebugger = '' then
+    GdbFile := CompilerSet.gdbName
+  else
+    GdbFile := WindowsDebugger;
+  if WindowsDebugger <> '' then
+    // as given
+  else if (CompilerSet.BinDir.Count > 0) and FileExists(CompilerSet.BinDir[0] + pd + CompilerSet.gdbName) then
     GdbFile := CompilerSet.BinDir[0] + pd + CompilerSet.gdbName
   else if FindDeveloperTool(GdbFile) <> '' then
     GdbFile := FindDeveloperTool(GdbFile);
@@ -273,6 +291,80 @@ begin
   Application.HintHidePause := 5000;
 end;
 
+// A free loopback port, or 0. Another program could take it before ours
+// does: the session then reports that the program did not answer
+function FreeLoopbackPort: Integer;
+var
+  S: LongInt;
+  Address: TInetSockAddr;
+  Size: TSockLen;
+begin
+  Result := 0;
+  S := fpSocket(AF_INET, SOCK_STREAM, 0);
+  if S < 0 then
+    Exit;
+  FillChar(Address, SizeOf(Address), 0);
+  Address.sin_family := AF_INET;
+  Address.sin_addr := StrToNetAddr('127.0.0.1');
+  Size := SizeOf(Address);
+  if (fpBind(S, @Address, SizeOf(Address)) = 0) and (fpGetSockName(S, @Address, @Size) = 0) then
+    Result := NToHs(Address.sin_port);
+  CloseSocket(S);
+end;
+
+function LoopbackPortAnswers(Port: Integer): Boolean;
+var
+  S: LongInt;
+  Address: TInetSockAddr;
+begin
+  S := fpSocket(AF_INET, SOCK_STREAM, 0);
+  if S < 0 then
+    Exit(False);
+  FillChar(Address, SizeOf(Address), 0);
+  Address.sin_family := AF_INET;
+  Address.sin_port := HToNs(Port);
+  Address.sin_addr := StrToNetAddr('127.0.0.1');
+  Result := fpConnect(S, @Address, SizeOf(Address)) = 0;
+  CloseSocket(S);
+end;
+
+function TDebugger.StartWindows(const Exe, LldbDap: String; out DebugPort: Integer): Boolean;
+var
+  I: integer;
+begin
+  Stop;
+  DebugPort := FreeLoopbackPort;
+  Result := (DebugPort > 0) and StartEngine(LldbDap);
+  if not Result then
+    Exit;
+  fExecuting := True;
+  fPaused := False;
+  fPartialOutput := '';
+  fWindowsPort := DebugPort;
+  TDapEngine(fEngine).RemotePort := DebugPort;
+  fEngine.LoadProgram(Exe, ProgramLoaded);
+  for I := 0 to fBreakPointList.Count - 1 do
+    AddBreakPoint(I);
+  fWindowsSince := GetTickCount64;
+  fWindowsWait.Enabled := True;
+  MainForm.UpdateAppTitle;
+  Application.HintHidePause := 5000;
+end;
+
+procedure TDebugger.WindowsWaitTick(Sender: TObject);
+begin
+  if LoopbackPortAnswers(fWindowsPort) then begin
+    fWindowsWait.Enabled := False;
+    fEngine.Run(True); // pauses at the start of main
+  end else if not devExecutor.Running or (GetTickCount64 - fWindowsSince > 120000) then begin
+    // An old executable, built without debug information, never answers
+    fWindowsWait.Enabled := False;
+    fProgramEnded := not devExecutor.Running;
+    fErrorText := Lang[80112];
+    Application.QueueAsyncCall(ShowErrorAndStop, 0);
+  end;
+end;
+
 function TDebugger.Attach(const Exe: String; Pid: Integer): Boolean;
 var
   I: integer;
@@ -302,6 +394,7 @@ begin
   fExecuting := False;
   fPaused := False;
   fActiveFile := '';
+  fWindowsWait.Enabled := False;
 
   if fWatchVarList.Count = 0 then // nothing worth showing, restore view
     MainForm.LeftPageControl.ActivePageIndex := LeftPageIndexBackup;
@@ -312,6 +405,10 @@ begin
   // gdb ends the program it started, then itself; no event comes after it
   if Assigned(fEngine) then
     fEngine.Quit;
+  if (fWindowsPort > 0) and not fProgramEnded and devExecutor.Running then
+    devExecutor.Reset;
+  fWindowsPort := 0;
+  fProgramEnded := False;
   fTerminal.Close;
   fWatchQueue.Clear;
   fWatchPending := '';
@@ -398,6 +495,7 @@ end;
 
 procedure TDebugger.EngineExited(Sender: TObject; ExitCode: Integer);
 begin
+  fProgramEnded := True;
   // The terminal stays until the user reads it and presses Enter
   fTerminal.ProgramEnded(Format(Lang[ID_DEBUG_PROGRAMENDED], [ExitCode]));
   AddOutput(Format(Lang[ID_DEBUG_EXITCODE], [ExitCode]) + LineEnding); // no window to close here

@@ -8,6 +8,11 @@ begin
   if not Condition then begin WriteLn('FAIL: ', Name); Halt(1) end;
   WriteLn('OK: ', Name);
 end;
+procedure Needs(const Source: String; Expected: Boolean; const Name: String; Environment: Boolean = True);
+begin
+  with TStringList.Create do try Text := Source; SaveToFile(Temp + 'native.cpp') finally Free end;
+  Check(FileNeedsWindows(Temp + 'native.cpp', nil, Environment) = Expected, Name);
+end;
 begin
   Temp := GetTempDir(False) + 'penguin-game-test-' + IntToStr(GetProcessID) + '/';
   ForceDirectories(Temp);
@@ -60,6 +65,24 @@ begin
       Check(FileNeedsWindows(Temp + 'conio.c'), 'comments between include tokens still select Windows');
       Text := '#include <bits/stdc++.h>'; SaveToFile(Temp + 'native.cpp');
       Check(not FileNeedsWindows(Temp + 'native.cpp'), 'portable convenience header does not force Windows');
+      Needs('#ifdef _WIN32'#10'#include <windows.h>'#10'#else'#10'#include <unistd.h>'#10'#endif', False, 'guarded windows.h is portable code');
+      Needs('#if defined(_WIN32) || defined(_WIN64) // Windows'#10'#include <windows.h>'#10'#endif', False, 'guard with || is portable code');
+      Needs('#ifndef _WIN32'#10'#include <unistd.h>'#10'#else'#10'#include <windows.h>'#10'#endif', False, 'inverted guard is portable code');
+      Needs('#if !defined(_WIN32) && !defined _WIN64'#10'#else'#10'#include <windows.h>'#10'#endif', False, 'negated guard is portable code');
+      Needs('#if !(defined(_WIN32))'#10'#include <conio.h>'#10'#endif', True, 'branch active on this host is still read');
+      Needs('#if defined(__linux__)'#10'#elif defined(__APPLE__)'#10'#else'#10'#include <windows.h>'#10'#endif', False, 'host branch wins over the Windows fallback');
+      Needs('#ifdef _WIN32'#10'#endif'#10'#include <windows.h>', True, 'include after a closed guard still selects Windows');
+      Needs('#ifdef _WIN32'#10'#include <windows.h>'#10'#else'#10'#error "Windows only"'#10'#endif', True, 'explicit Windows-only error selects Windows');
+      Needs('#if 0'#10'don''t'#10'#endif'#10'#include <conio.h>', True, 'apostrophe in a directive does not hide later lines');
+      Needs('#ifdef USE_WINDOWS'#10'#include <windows.h>'#10'#endif', True, 'unknown conditions keep selecting Windows');
+      Needs('#if _WIN32_WINNT >= 0x0600'#10'#include <windows.h>'#10'#endif', True, 'unsupported expressions stay unknown');
+      Needs('#if 0'#10'#include <windows.h>'#10'#endif', False, 'disabled code is ignored');
+      Needs('int main() { std::system ("PAUSE > nul"); }', True, 'system pause selects Windows');
+      Needs('int main() { system("cls"); }', True, 'system cls selects Windows');
+      Needs('int main() { system("cls"); }', False, 'without an environment, system cls stays native', False);
+      Needs('int main() { system("cls || clear"); system("clear"); }', False, 'portable clear idiom stays native');
+      Needs('#ifdef _WIN32'#10'void c() { system("cls"); }'#10'#endif'#10'// system("cls")', False, 'guarded or commented command stays native');
+      Needs('void ecosystem(const char *); void f() { ecosystem("cls"); puts("system(\"cls\")"); }', False, 'only system calls count');
       DeleteFile(Temp + 'native.cpp'); DeleteFile(Temp + 'platform.h'); DeleteFile(Temp + 'windows.cpp');
       DeleteFile(Temp + 'cycle.h'); DeleteFile(Temp + 'conio.c');
     finally Free end;

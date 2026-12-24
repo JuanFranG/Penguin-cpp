@@ -243,13 +243,14 @@ begin
   Previous := fExec;
   fOnTermEvent := nil;
   if Assigned(Previous) then begin
-    // Detach the callback before waiting; the thread is owned until WaitFor ends.
-    Previous.OnTerminate := nil;
+    // TerminateEvent ignores a thread that is not fExec. Clearing OnTerminate
+    // instead would crash when the program has just ended by itself: its thread
+    // may already be waiting for that very call.
+    fExec := nil;
     Previous.FreeOnTerminate := False;
     Previous.TerminateProcess;
     Previous.WaitFor;
     Previous.Free;
-    if fExec = Previous then fExec := nil;
   end;
   fIsRunning := False;
 end;

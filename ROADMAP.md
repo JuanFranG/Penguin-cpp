@@ -9,11 +9,11 @@ funciona en Windows.
 Este documento explica de dónde viene, qué se ha hecho hasta ahora y qué
 falta.
 
-*Última actualización: 12 de diciembre de 2026. Publicación vigente: 0.6.1.*
+*Última actualización: 23 de diciembre de 2026. Versión en preparación: 0.6.2; publicación vigente: 0.6.1.*
 
 ---
 
-## Estado actual: versión 0.6.1
+## Estado actual: versión 0.6.2
 
 El IDE nativo se distribuye en Linux amd64 mediante `.deb`/APT y en macOS
 **26 o posterior, Apple Silicon**, mediante `.dmg`. El `.pkg` con todo el
@@ -27,6 +27,10 @@ el historial del port: los pendientes vigentes se resumen aquí.
 | 0.4.0 | Clipping de vistas LCL para corregir repintado Cocoa; barras adaptables observadas a 1440/1000 puntos; modos Automático/Nativo/Windows, objetos `.win.o`, LLVM-MinGW y Wine. | El análisis automático es heurístico; no garantiza compatibilidad con todas las APIs Windows. |
 | 0.5.0 | Diálogo compacto con estado del entorno; rutas avanzadas opcionales; `.pkg` completo por defecto; comprobación al arrancar desde Terminal; rechazo de un DMG nativo sobre una instalación completa. | PKG/DMG completos y fuentes publicados; canal completo probado con simulaciones. Instalación real, notarización y actualización futura pendientes. |
 | 0.5.5 | Guardado/ejecución recuperables, perfiles de consola, LLVM-MinGW/UCRT y Wine 11 privado en Linux, Acerca de compacto y adaptable, bienvenida Qt5 ordenada, CI y actualización APT desde 0.3.0; instalación PKG real. | Compatibilidad Windows experimental, WinBGIm y depuración Windows pendientes; Mac limpio y notarización pendientes. |
+
+### Versión 0.6.2
+
+`graphics.h` en el modo Windows, depuración, perfilado y autocompletado de programas Windows, `cscanf`, `conio.h` y `conio2.h` también con GCC MinGW-w64, `pause` en cualquier orden o archivo `.bat`, modo Automático que evalúa `#ifdef _WIN32` y reconoce `system("pause")` sin cabeceras Windows, cabeceras con mayúsculas en Linux y fuentes Liberation incluidas. Véanse las [notas de 0.6.2](RELEASE_NOTES_0.6.2.md) y [QA 0.6.2](packaging/QA-0.6.2.md).
 
 ### Versión 0.6.1
 
@@ -102,8 +106,8 @@ El siguiente trabajo se concentra en compatibilidad Windows en macOS y Linux:
 
 1. **Compilar y ejecutar desde Penguin:** verificar programas con `windows.h`, `conio.h`, `bits/stdc++.h`, `math.h` y `stdlib.h`; cubrir selección automática del entorno, cabeceras, enlazado, errores y F11 sin modificar el código del usuario.
 2. **Consola:** ampliar las regresiones de caracteres, páginas de códigos, colores, teclado, cursor, cancelación y restauración del terminal.
-3. **Gráficos:** implementar y comprobar por función el alcance de `graphics.h`/WinBGIm, con ejemplos de dibujo, interacción y cierre. El prototipo nativo SDL/Metal y la ruta Windows tienen capacidades distintas y se documentarán por separado.
-4. **Integración:** autocompletado con cabeceras Windows y revisión de depuración/perfilado según lo que permita el motor. Registrar resultados independientes por plataforma y añadir las pruebas de CI correspondientes a cada capacidad.
+3. **Gráficos:** `graphics.h` cubre las 114 funciones de BGI y WinBGIm en modo Windows, con las diferencias de [GRAPHICS-H.md](Compat/GRAPHICS-H.md).
+4. **Integración:** hechos el autocompletado con cabeceras Windows, la depuración y el perfilado con el LLVM incluido. Falta adjuntarse a un programa en marcha.
 
 El criterio es una matriz de ejemplos y resultados verificables, no una promesa de compatibilidad total. Se conserva el objetivo ARM64/FEX sin dependencia de Rosetta en macOS. La revisión de dependencias, fuentes y redistribución se repite cuando cambien los componentes; el perfil actual y sus exclusiones están en [Compat/REDISTRIBUTION.md](Compat/REDISTRIBUTION.md). No se abre un trabajo independiente de instaladores o actualizador dentro de este plan.
 

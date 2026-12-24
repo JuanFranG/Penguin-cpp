@@ -1,6 +1,38 @@
 # Seguimiento de Penguin cpp
 
-Última revisión: 2026-12-12. Se prepara la 0.6.1 (corrección de compatibilidad Windows); su estado de publicación y evidencia están en [QA 0.6.1](packaging/QA-0.6.1.md). La 0.6.0 sigue documentada abajo; su etiqueta v0.6.0 corresponde al commit 5de57198d9f0db5a88d1b9be9a3d17182ead931a. La anterior 0.5.8 QoL queda conservada en el historial.
+Última revisión: 2026-12-24. Se prepara la 0.6.2 (`graphics.h`, depuración y consola Windows); su evidencia está en [QA 0.6.2](packaging/QA-0.6.2.md). La última publicada es la 0.6.1, en [QA 0.6.1](packaging/QA-0.6.1.md). La 0.6.0 sigue documentada abajo; su etiqueta v0.6.0 corresponde al commit 5de57198d9f0db5a88d1b9be9a3d17182ead931a. La anterior 0.5.8 QoL queda conservada en el historial.
+
+## Preparación de la 0.6.2 — 2026-12-24 (sin publicar)
+
+Reúne los cambios locales del 2026-12-22, detallados más abajo, y cierra lo que quedaba de la 0.6.1.
+
+| Punto | Estado | Evidencia / qué falta |
+|---|---|---|
+| `cscanf` | Hecho | Wine aborta en `__conio_common_vcscanf`; `conio.h` lee ahora la consola. `conio_scan` 9/9 en macOS y Linux, con LLVM y GCC. `_cscanf_l` y las variantes `_s` siguen llegando a Wine. |
+| `conio.h` y `conio2.h` con GCC MinGW-w64 | Hecho | Los casos compilan con GCC. La integración Qt5 completa pasaba 443/443 el 2026-12-23, antes de añadir el depurador; la comprobación del locale UTF-8 se limita a UCRT, porque MSVCRT no lo tiene. |
+| `pause` en cualquier orden | Hecho | Causa hallada: `conhost --unix` no procesa las teclas mientras un programa solo espera. Un hilo del objeto de consola consulta la entrada cada 30 ms y el `pause` de `cmd` funciona en órdenes compuestas, `if`, `for` y `.bat`. Sustituye al `pause` propio y a las opciones `--wrap`. `system_cmd` 20/20. |
+| `graphics.h` completo | Hecho | Las 114 funciones; tres solo devuelven error (controladores y archivos de letras de DOS) y el compilador avisa a quien las usa. 96 comprobaciones en macOS y Linux. Sin probar: `printimage` y los cuadros de elegir archivo. Ejemplo `rebote.cpp` visto en la app real de macOS. |
+| Depurar programas Windows | Hecho | `Compat/windows/debug-server.c` atiende a LLDB desde dentro del programa; `winedbg` no arrancaba programas x64 en Apple Silicon. Comprobado en la app real de macOS (parada, pila, registros, ventana CPU, código de salida) y por integración en Linux. No permite adjuntarse ni funciona con GCC. |
+| Aviso al depurar o perfilar con GCC | Hecho | «Llévame allí» abre Compatibilidad con Windows; al elegir el entorno incluido y guardar, recompila con LLVM y sigue. «Seguir con GCC» no cambia nada y muestra el error. Traducido al español y al inglés; los demás idiomas lo muestran en inglés. Aviso visto en Cocoa y Qt5. Los dos caminos tienen prueba de integración; el primero se siguió en la app real de macOS. El botón «Usar entorno incluido» aparece ahora también en Linux. |
+| Perfilar programas Windows | Hecho | Contadores de Clang y `llvm-profdata`: llamadas por función, sin tiempos. La ventana de análisis no se ha revisado visualmente con un programa Windows. |
+| Autocompletado con cabeceras Windows | Hecho | El analizador usa las cabeceras y macros del compilador Windows; `windows.h` tarda alrededor de un segundo la primera vez. |
+| Autocompletado nativo incompleto | Corregido | Las carpetas con barra final formaban `//`, que el analizador tomaba por un comentario: se perdían las funciones declaradas en las cabeceras del sistema. |
+| Detener un programa que acaba de terminar | Corregido | `TdevExecutor.Reset` borraba el aviso que el otro hilo iba a usar; el IDE podía cerrarse. |
+| Modo Automático con condicionales | Hecho | `windows.h` dentro de `#ifdef _WIN32` ya no envía a Windows un programa portable. Un `#error` en la rama del sistema anfitrión sí lo envía. Las condiciones que no preguntan por el sistema cuentan como activas. Un programa que use funciones de Windows fuera de ese `#ifdef` hay que fijarlo en modo Windows. |
+| Modo Automático con `system("pause")` y `system("cls")` sin cabeceras Windows | Hecho | Elige Windows si hay compilador y motor configurados; si no, sigue en nativo. Detector: 53 comprobaciones en macOS. |
+| `<WinSock2.h>`, `<WINDOWS.H>`, `<Graphics.h>`… en Linux | Hecho en el `.deb` | Se generan al construir el paquete, porque un disco de macOS no admite nombres que solo difieran en mayúsculas. Al compilar desde las fuentes siguen faltando. |
+| DEB real | Construido e instalado en Docker amd64 | Actualiza la 0.5.6 instalada. Un programa con esas cabeceras, Arial y Liberation funciona. `lintian` sin errores. |
+| PKG completo real | Construido en local, no instalado | Con el motor de la app 0.5.6 y las firmas originales restauradas. Rehecho el 2026-12-24 con el código final. Extraído, la firma ad hoc es válida y los casos pasan con su compilador y su motor. |
+| `winsock` en Linux emulado | Aclarado | En Docker con Rosetta, 6 cortes en 16 repeticiones, con `ThreadContextSignals.cpp:414 rt_sigreturn`. En una máquina virtual con núcleo Linux amd64 (QEMU), 12 de 12 correctas: el corte es del emulador de Docker. |
+| Un arranque de Wine parado en Linux emulado | Observado una vez | En una pasada con cinco tandas a la vez, `console` y `conio` agotaron el tiempo sin llegar a arrancar. La matriz repetida sola pasó entera. |
+
+**Queda pendiente:**
+
+- Que una persona pruebe `pause` con una tecla real en la Terminal de macOS, y todo lo anterior en Linux Mint físico.
+- Enviar a Wine el [informe](Compat/upstream/WINE-BUGS.md): requiere una cuenta en su Bugzilla.
+- Publicar: Actions no ha ejecutado los pasos nuevos (matriz con GCC, fuentes y nombres de cabecera del `.deb`).
+- Adjuntarse a un programa Windows en marcha, y depurarlo si se compila con GCC MinGW-w64.
+- `printimage` con una impresora.
 
 ## Entrega 0.6.1 — 2026-12-12
 
@@ -11,8 +43,25 @@ Petición del usuario: publicar como 0.6.1 el arreglo de `system("pause")`, `con
 | Código y pruebas | Listo en local | Matriz macOS y Linux amd64 (Docker), integración Cocoa 430, detector 35, procesos 19. Qt5 no repetido. |
 | Guía `Manual/es/windows.html` | Lista en local | Capturas reales de la app 0.6.1 de prueba en macOS: compilación con LLVM-MinGW, `pause` esperando, `conio2.h` con colores, `gotoxy` propio y Snake Unicode. Pong/Tetris reutilizan las capturas de la 0.6.0. Solo en español. |
 | Prueba de `pause` con tecla real | Pendiente del usuario | Las capturas muestran la espera; la tecla no se pudo enviar desde la automatización (Terminal solo admite clics). |
-| Observado al capturar | Por revisar | Abrir `Matrix.dev` pasándolo por línea de órdenes mostró «¿Cerrar el proyecto…?» al arrancar; se respondió No y el proyecto quedó abierto. No investigado. |
+| Observado al capturar | Por revisar | Abrir `Matrix.dev` pasándolo por línea de órdenes mostró «¿Cerrar el proyecto…?» al arrancar; se respondió No y el proyecto quedó abierto. Corregido en local el 2026-12-22; ver «Cambios locales del 2026-12-22». |
 | Publicación | Publicada 2026-12-12 | Release latest con 17 adjuntos, APT y web; ver QA 0.6.1. |
+
+## Cambios locales del 2026-12-22 (sin publicar)
+
+| Punto | Estado | Evidencia / qué falta |
+|---|---|---|
+| `_wsystem(L"pause")` se colgaba | Corregido en local | `<stdlib.h>` lo declara `dllimport`, así que el programa llama a `__imp__wsystem` y `--wrap=_wsystem` no lo intercepta. Se enlaza con `--wrap=__imp__wsystem`; las órdenes que no son `pause` siguen yendo a `cmd.exe`. Sin el arreglo, `system_cmd` termina en TIMEOUT; con él, 11/11. La comprobación va al principio del caso: detrás de otras órdenes, el `pause` de Wine puede volver y ocultar el fallo. |
+| «¿Cerrar el proyecto…?» al abrir un `.dev` por línea de órdenes en macOS | Corregido en local | Cocoa entrega el argumento como archivo soltado y `FormShow` lo abre otra vez. `OpenProject` ya no hace nada si ese proyecto está abierto. Con `lldb`, la app instalada (0.5.6) llama dos veces a `OpenProject` y llega a `MessageDlg`; la compilada con el arreglo recibe las dos llamadas y no pregunta. |
+| Pruebas en macOS | Correctas | Matriz completa sin fallos (`conio_scan` y `graphics` siguen como límites conocidos), integración Cocoa 431/431 con compilación Windows real, detector y `process_lifetime.py` correctos. El objeto de consola también enlaza y funciona sin `--wrap`, en C y C++. Toolchain y Wine de la app 0.5.6 instalada. |
+| Pruebas en Linux amd64 (Docker con Rosetta en Apple Silicon, Xvfb, Wine 11.0 privado) | Correctas, con un corte intermitente del emulador | Integración Qt5 431/431 con compilación Windows real y usuario sin privilegios (como `root` falla la prueba de plantilla ilegible, porque `root` ignora los permisos). Matriz: `system_cmd` 11/11 y el resto correcto; `conio_scan` y `graphics` siguen como límites conocidos. `winsock` pasa 7/7, pero a veces se corta con `ThreadContextSignals.cpp … rt_sigreturn`, un error de Rosetta: en 12 repeticiones por versión, 1 corte con estos cambios y 1 sin ellos. |
+| Preparar el modo Windows con GCC MinGW-w64 | Corregido en local el 2026-12-23 | El arreglo de `_wsystem` rompía el enlace de la autoprueba (`undefined reference to __real___imp__wsystem`); no llegó a publicarse. La autoprueba usa ahora las mismas opciones de enlace que los programas (`WindowsConsoleLinkOption`). |
+| `system("cls")` y cualquier orden que no fuera `pause` cerraba el programa con GCC (en la 0.6.1 publicada) | Corregido en local el 2026-12-23 | GNU ld no busca en las bibliotecas los símbolos débiles y `__real_system` quedaba nulo. Las referencias ya no son débiles. `system_cmd` 11/11 con GCC. Con LLVM no fallaba. |
+| `<Windows.h>`, `<Conio.h>`, `<Winsock2.h>` y `<MMSystem.h>` en Linux | Corregido en local el 2026-12-23 | Cabeceras puente en `Compat/windows/include-case`, solo fuera de macOS. Caso `header_case` 4/4 con LLVM y GCC; sin la carpeta, no compila. Otras grafías, como `<WinSock2.h>`, se añadieron después al `.deb`. |
+| Pruebas del 2026-12-23 | Correctas con LLVM; GCC con límites | macOS: matriz sin fallos, integración Cocoa 432/432, `console_test.py` y `process_lifetime.py`. Linux amd64 en Docker con Rosetta: matriz sin fallos e integración Qt5 432/432 con LLVM. Con GCC: la preparación real del entorno pasa; la integración completa se detiene en la comprobación UTF-8, porque MSVCRT no tiene ese locale. En una copia sin esa comprobación avanza hasta `conio2.h`. `winsock` con GCC: 5 pases y 2 cortes en 7 ejecuciones, causa no confirmada. El paso GCC añadido a `windows-console.yml` no se ha ejecutado en Actions. |
+| `conio.h` y `conio2.h` con GCC MinGW-w64 | Corregido después; ver «Preparación de la 0.6.2» | Antes: `cputs`, `cprintf`, `cgets` y `cscanf` no enlazan con MSVCRT, y `conio2.h` no compila (`LF_FACESIZE`). Con el LLVM incluido, `conio.h` y `conio2.h` funcionan salvo `cscanf`. |
+| `graphics.h` en modo Windows (W3) | Parcial, en local el 2026-12-23 | Implementación propia MIT con las 38 funciones más usadas (33 % de 114) más `getimage` e `imagesize`. `graphics` 40/40 y `graphics_c` 2/2 en macOS y Linux Docker, con LLVM y GCC. Las 74 restantes se añadieron el 2026-12-24. |
+| Fuentes iguales en macOS y Linux | Corregido en local el 2026-12-23 | Wine usaba las fuentes de cada sistema. Se incluye Liberation (OFL) en los dos paquetes y, en Linux, sus copias con nombre Arial, Courier New y Times New Roman para los demás programas Windows. El mismo dibujo pasa de 7.207 a 18 píxeles distintos de 307.200. En macOS, un programa que pida Arial sigue usando la del sistema. La prueba copió las fuentes al entorno de Wine: los DEB y PKG reales se comprobaron después. |
+| Linux amd64 físico | Por verificar | Docker emulado no equivale a un equipo real. |
 
 ## Entrega 0.6.0
 
@@ -42,8 +91,8 @@ El **bloque 6, Compatibilidad Windows**, pasa a ser la prioridad absoluta en mac
 |---|---|---|
 | W1 | Compilación y ejecución desde el IDE | Programas reproducibles con `windows.h`, `conio.h`, `bits/stdc++.h` y bibliotecas estándar como `math.h` y `stdlib.h`. Comprobar detección del modo Automático, compilador, cabeceras, enlazado y F11 en ambos sistemas, conservando el código del usuario. Registrar las funciones concretas usadas y los errores encontrados. |
 | W2 | Consola Windows | Comparar salida esperada y real para ASCII, acentos, UTF-8, CP437/1252, colores, cursor y teclado. Verificar restauración del terminal, errores y cancelación. Ampliar las pruebas existentes y conservar una regresión por fallo corregido. |
-| W3 | Gráficos y bibliotecas adicionales | Definir una matriz de funciones de `graphics.h`/WinBGIm y comprobar cada una con ejemplos: compilación, apertura de ventana, dibujo, entrada y cierre. Distinguir el entorno Windows del prototipo nativo y registrar los límites de cada ruta. |
-| W4 | Integración con el IDE | Autocompletado con las cabeceras del compilador Windows, diagnósticos en el editor y revisión de depuración/perfilado Windows según las capacidades reales del motor. Cada capacidad debe tener una prueba y un estado separado para macOS y Linux. |
+| W3 | Gráficos y bibliotecas adicionales | Hecho en la 0.6.2; diferencias en [GRAPHICS-H.md](Compat/GRAPHICS-H.md). Criterio original: Definir una matriz de funciones de `graphics.h`/WinBGIm y comprobar cada una con ejemplos: compilación, apertura de ventana, dibujo, entrada y cierre. Distinguir el entorno Windows del prototipo nativo y registrar los límites de cada ruta. |
+| W4 | Integración con el IDE | Hecho en la 0.6.2 para LLVM. Criterio original: autocompletado con las cabeceras del compilador Windows, diagnósticos en el editor y revisión de depuración/perfilado Windows según las capacidades reales del motor. Cada capacidad debe tener una prueba y un estado separado para macOS y Linux. |
 
 ### Avance W1 — 2026-12-12
 
@@ -71,9 +120,9 @@ macOS usó el compilador y el runtime de la app 0.5.6 instalada, que es el mismo
 
 **Causa del cuelgue de `system("pause")`.** En Wine `conhost --unix` (consola sobre terminal Unix), `WaitForSingleObject` sobre el handle de entrada de la consola nunca se activa con las teclas de la terminal: devuelve `WAIT_TIMEOUT` aunque las teclas lleguen. El `pause` de `cmd.exe` pone la entrada en modo `0x1f5`, vacía el búfer y espera sobre ese handle, así que no termina nunca. Se reprodujo en macOS, en una PTY y en Terminal real, con `cmd /c pause` directo, y también en Linux amd64. El resto de lecturas funciona en la misma consola: `_getch`, `ReadConsoleA/W`, `ReadConsoleInputW`, `ReadFile`, `fgets`/`cin` y `set /p` de `cmd`, también desde un hijo lanzado con `system`.
 
-**Arreglo (rodeo, no corrección de fondo).** `Compat/windows/console-startup.c` define `__wrap_system`, y el IDE enlaza el objeto de consola con `-Wl,--wrap=system`, tanto en archivos sueltos como en el Makefile de proyectos de consola. `pause`, `pause>nul` y `pause > nul` (sin importar mayúsculas ni espacios) escriben "Press any key to continue . . ." (nada en la variante `>nul`), vacían la entrada pendiente como hace `cmd` y esperan una pulsación con `ReadConsoleInputW`, ignorando Mayús, Control, Alt y Bloq Mayús. Cualquier otro comando, o una entrada que no sea consola, va a `__real_system`, es decir, a `cmd.exe`. Se comprobó antes que `lld` de LLVM-MinGW acepta y aplica `--wrap=system`. Como la autoprueba de la configuración inicial compila ese archivo como C++ y lo enlaza sin el wrap (igual que `console_test.py` y el script de release de macOS), `__real_system` es una referencia débil con enlace C: sin `--wrap` se resuelve sola y `__wrap_system` no se usa. La primera pasada de integración, sin la referencia débil, falló justo ahí (`undefined symbol: __real_system(char const*)`). Con el código final: `lazbuild -B` (Cocoa) correcto, integración Cocoa con compilación Windows real de archivos y proyectos por Makefile 422/422, regresión de consola `console_test.py` en macOS correcta (UTF-8, 437 y 1252 en C y C++, más la autoprueba del entorno incluido) y 34 comprobaciones del detector. Qt5 no se repitió en esta pasada.
+**Arreglo (rodeo, no corrección de fondo).** `Compat/windows/console-startup.c` define `__wrap_system`, y el IDE enlaza el objeto de consola con `-Wl,--wrap=system`, tanto en archivos sueltos como en el Makefile de proyectos de consola. `pause`, `pause>nul` y `pause > nul` (sin importar mayúsculas ni espacios) escriben "Press any key to continue . . ." (nada en la variante `>nul`), vacían la entrada pendiente como hace `cmd` y esperan una pulsación con `ReadConsoleInputW`, ignorando Mayús, Control, Alt y Bloq Mayús. Cualquier otro comando, o una entrada que no sea consola, va a `__real_system`, es decir, a `cmd.exe`. Se comprobó antes que `lld` de LLVM-MinGW acepta y aplica `--wrap=system`. Como la autoprueba de la configuración inicial compila ese archivo como C++ y lo enlaza sin el wrap (igual que `console_test.py` y el script de release de macOS), `__real_system` es una referencia débil con enlace C: sin `--wrap` se resuelve sola y `__wrap_system` no se usa. La primera pasada de integración, sin la referencia débil, falló justo ahí (`undefined symbol: __real_system(char const*)`). (Sustituido el 2026-12-23: la referencia débil rompía `system()` con GCC.) Con el código final: `lazbuild -B` (Cocoa) correcto, integración Cocoa con compilación Windows real de archivos y proyectos por Makefile 422/422, regresión de consola `console_test.py` en macOS correcta (UTF-8, 437 y 1252 en C y C++, más la autoprueba del entorno incluido) y 34 comprobaciones del detector. Qt5 no se repitió en esta pasada.
 
-**Límites.** Solo cubre programas compilados por Penguin con el objeto de consola. No cubre el perfil «controlado por el programa» ni los proyectos GUI, que no enlazan ese objeto. Tampoco cubre `.bat`, `_wsystem`, `CreateProcess("cmd /c pause")`, `"cls & pause"`, bibliotecas precompiladas que llamen a `system` por su cuenta ni el `pause` dentro de un `cmd` interactivo. Sigue pendiente la corrección en Wine.
+**Límites.** Solo cubre programas compilados por Penguin con el objeto de consola. No cubre el perfil «controlado por el programa» ni los proyectos GUI, que no enlazan ese objeto. Tampoco cubre `.bat`, `_wsystem` (cubierto en local desde el 2026-12-22), `CreateProcess("cmd /c pause")`, `"cls & pause"`, bibliotecas precompiladas que llamen a `system` por su cuenta ni el `pause` dentro de un `cmd` interactivo. Sigue pendiente la corrección en Wine.
 
 **Recorrido F11 en la app 0.6.0 real** (HOME y prefijo aislados, carpeta con espacios), antes del arreglo:
 - Correcto: preparación del entorno en el primer uso, compilación, salida continua en Terminal, Detener (`killed`, sin procesos restantes), cerrar Terminal con el programa en marcha (macOS pide confirmar y no quedan huérfanos) y salto de un error de compilación a su línea.
@@ -84,7 +133,7 @@ macOS usó el compilador y el runtime de la app 0.5.6 instalada, que es el mismo
 **Pendiente, fuera de este cambio:**
 - Hallazgo original: Detener dejaba huérfano el `cmd.exe` hijo, porque el árbol de procesos Unix no incluye todos los procesos de Wine. La revisión local posterior añade gestión por Job Object para los programas que enlazan el objeto de consola; los límites y pruebas se registran abajo.
 - Reportar a Wine el fallo de `WaitForSingleObject` sobre la entrada de `conhost --unix`.
-- Decidir si el modo Automático debe tratar `system("pause")`/`system("cls")`, o un `windows.h` bajo `#ifdef`, de otra forma.
+- Modo Automático con `system("pause")`/`system("cls")` y con `windows.h` bajo `#ifdef`: resuelto en la 0.6.2.
 - Las bibliotecas comunes de GDI/WinMM/Winsock se incorporan en la revisión local posterior. Las bibliotecas externas continúan siendo explícitas.
 - `graphics.h`/WinBGIm (W3).
 

@@ -30,7 +30,7 @@ with tempfile.TemporaryDirectory(prefix='penguin-process-lifetime-') as temporar
     subprocess.run([str(bin_dir / 'x86_64-w64-mingw32-clang'), '-std=c11', '-Wall', '-Wextra', '-Werror',
                     '-c', str(ROOT / 'Compat/windows/console-startup.c'), '-o', str(obj)], check=True)
     subprocess.run([str(bin_dir / 'x86_64-w64-mingw32-clang++'), '-std=c++17', '-Wall', '-Wextra', '-Werror',
-                    '-static', str(HERE / 'process_lifetime.cpp'), str(obj), '-Wl,--wrap=system', '-o', str(exe)], check=True)
+                    '-static', str(HERE / 'process_lifetime.cpp'), str(obj), '-o', str(exe)], check=True)
     base = dict(os.environ, WINEPREFIX=str(directory / 'prefix'), WINEDEBUG='-all', WINEDLLOVERRIDES='mscoree,mshtml=')
     processes = []
 

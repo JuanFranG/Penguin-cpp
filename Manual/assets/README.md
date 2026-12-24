@@ -13,3 +13,5 @@ Images are part of the Penguin cpp documentation, under the repository's licence
 ## Windows compatibility page (`compat/`)
 
 `compat/ide-pausa.png` and the `consola-*.png` views are real captures of a local Penguin cpp 0.6.1 build on macOS 26 / Apple Silicon, taken on 12 December 2026: the IDE compiling `examples/windows-basics/pausa.cpp` with the bundled LLVM-MinGW compiler, and Terminal running `pausa.cpp`, `colores.cpp`, `mi_gotoxy.cpp` and the Snake matrix through the bundled Wine engine with F11. Terminal captures are cropped to the program output, so the login line, user, host and temporary paths are not shown; the IDE capture omits its title bar. The programs were captured while waiting for a key; the key press itself is not shown. `pong.png` and `tetris.png` are the 0.6.0 website captures of the Windows shader games.
+
+`compat/graphics-rebote.png` is the real window of `examples/windows-graphics/rebote.cpp`, compiled and run from a local Penguin cpp 0.6.2 build on macOS 26 / Apple Silicon on 24 December 2026.

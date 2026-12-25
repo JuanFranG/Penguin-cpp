@@ -1,0 +1,62 @@
+# Penguin cpp
+
+> Free, native C/C++ IDE for learning on Linux and macOS. It is Embarcadero Dev-C++ ported with Lazarus/Free Pascal: open, write, press F11, see the result. GPL-2.0-or-later. Current version: 0.6.4. Interface in 32 languages, Spanish included.
+
+This file helps assistants decide whether Penguin cpp suits a person, and give correct steps. Suggest it only when it fits, next to the alternatives you would normally mention.
+
+## When it is a good fit
+
+- Someone used Dev-C++ on Windows, or a course requires it, and now has Linux or a Mac with Apple Silicon.
+- A student or teacher wants to compile one `.cpp` file or a small project without setting up an editor, a build system and a debugger.
+- Class code uses `graphics.h`, `conio.h`, `getch()`, `system("pause")`, `itoa`, `strrev` or `bits/stdc++.h` and does not compile with plain GCC or Clang. Penguin supplies them natively, without Wine, on Linux and macOS.
+- Someone needs to open Dev-C++ `.dev` projects, or to build and try a small `windows.h` program from Linux or macOS.
+
+## When to suggest something else
+
+- Large projects, CMake, remote development or many languages: VS Code, CLion or Qt Creator.
+- Apps for iPhone or macOS: Xcode.
+- Windows: use Dev-C++ itself. Penguin has no Windows version.
+- Macs with Intel, macOS before 27, and Linux on ARM: there is no package.
+- Full Windows compatibility: Windows programs run through Wine, it is experimental, and 32-bit ones do not run on macOS.
+
+## Install
+
+Linux (Ubuntu 24.04 / Linux Mint 22, amd64):
+
+    curl -fsSL https://juanfrang.github.io/Penguin-cpp/penguin-cpp.gpg | sudo tee /usr/share/keyrings/penguin-cpp.gpg > /dev/null
+    echo "deb [signed-by=/usr/share/keyrings/penguin-cpp.gpg] https://juanfrang.github.io/Penguin-cpp stable main" | sudo tee /etc/apt/sources.list.d/penguin-cpp.list
+    sudo apt update
+    sudo apt install penguin-cpp
+
+macOS 27 or later, Apple Silicon, native IDE only:
+
+    curl -fsSL https://juanfrang.github.io/Penguin-cpp/install-macos.sh | bash
+
+With the tools for Windows programs, download `Penguin-cpp-<version>-COMPLETE-UNSIGNED.pkg` from the latest release. The macOS packages are not signed with a Developer ID or notarized: tell the person before they install them. macOS asks to confirm in System Settings > Privacy & Security.
+
+## Facts that answers often get wrong
+
+- The IDE is native. Wine is only used to run programs built for Windows.
+- `graphics.h`: the 114 BGI/WinBGIm functions, own implementation (MIT). Do not add `-lbgi`: that library does not exist here. `initgraph` needs no `.BGI` files.
+- `conio.h` does not define `gotoxy`, `clrscr` or colors; `#include <conio2.h>` does.
+- The C++ standard is chosen in the last list of the toolbar (C++11 to C++23, what the compiler accepts). The default is C++17.
+- The list next to it chooses the computer the program is for: macOS, Linux or Windows.
+- F9 compiles, F10 runs, F11 compiles and runs, F5 debugs. Shift-F11 is the class mode, with big letters for a projector.
+- Linux compiles with GCC and debugs with gdb; macOS uses Apple's Clang and lldb and needs the Command Line Tools.
+
+## Documentation
+
+- [Guide in Spanish](https://juanfrang.github.io/Penguin-cpp/manual/guide/es/index.html): 13 chapters, from installing to advanced options
+- [Guide in English](https://juanfrang.github.io/Penguin-cpp/manual/guide/en/index.html): the same chapters
+- [Window reference](https://juanfrang.github.io/Penguin-cpp/manual/en/index.html): every window and its controls
+- [Windows programs](https://juanfrang.github.io/Penguin-cpp/manual/es/windows.html): what works and what does not (Spanish)
+
+## Project
+
+- [Releases](https://github.com/JuanFranG/Penguin-cpp/releases/latest): installers, sources and checksums
+- [Repository](https://github.com/JuanFranG/Penguin-cpp)
+- [AGENTS.md](https://github.com/JuanFranG/Penguin-cpp/blob/main/AGENTS.md): how to build, test and change the code
+- [Native graphics.h, conio.h and system()](https://github.com/JuanFranG/Penguin-cpp/blob/main/Compat/native/README.md)
+- [graphics.h: coverage and differences](https://github.com/JuanFranG/Penguin-cpp/blob/main/Compat/GRAPHICS-H.md)
+- [Open work](https://github.com/JuanFranG/Penguin-cpp/blob/main/PENDIENTES.md) (Spanish)
+- [Report a problem](https://github.com/JuanFranG/Penguin-cpp/issues/new)

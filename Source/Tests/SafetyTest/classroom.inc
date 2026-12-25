@@ -137,6 +137,7 @@ begin
   Args:=TStringList.Create;
   try
    Args.Add('/bin/true'); Text:=''; BuildTerminalCommand(Args,True,'%s %d','Enter',Text,Args,'xterm');
+   {$IFNDEF DARWIN}if ExeSearch('xterm',GetEnvironmentVariable('PATH'))='' then WriteLn('[SKIP] big letters in the console: xterm is not installed') else{$ENDIF}
    Check({$IFDEF DARWIN}Pos('set font size of t to 22',Args.Text)>0{$ELSE}(Args.IndexOf('-fs')>0) and (Args.IndexOf('-fs')<Args.IndexOf('-e')){$ENDIF},'also in the console');
    MainForm.ZoomEditors(240); devEditor.SaveSettings;
    Check(devEditor.Font.Size=24,'saving the settings does not change what is seen');

@@ -21,6 +21,9 @@
 <ul><li><strong>Your system</strong> (<em>macOS</em> or <em>Linux</em>): the program runs directly on your computer. This is the usual choice for learning.</li><li><strong><em>Windows</strong></em>: creates an <code>.exe</code>. Choose it if your teacher asks for an <code>.exe</code> or if the code uses <code>windows.h</code>.</li><li><strong>The other system</strong>: Penguin tests it here, and then you send the code to compile it there.</li></ul>
 <p>If you are not sure, press <kbd>Enter</kbd>: the recommended option works.</p>
 <p class="note"><em>Use it for my new programs until I close Penguin</em> skips the question for the other new programs of today. When you open Penguin again, it asks again.</p>
+<h2>Choose the C++ standard</h2>
+<p>The last list of the toolbar has C++11, 14, 17, 20 and 23. It only shows the ones your compiler accepts: Clang on macOS, GCC on Linux and the included one for Windows. If you do not choose, it is C++17 in all three, so an exercise builds the same in any of them. In a project, the choice is saved with it.</p>
+<p><code>itoa</code>, <code>strrev</code>, <code>strupr</code>, <code>strlwr</code> and <code>stricmp</code>, which only Windows brings, also work on macOS and Linux.</p>
 <h2>Change your mind</h2>
 <p>The target is in the toolbar, beside the compiler list. Change it there and press <kbd>F11</kbd>. <em>Automatic</em> lets Penguin decide from the headers that you use.</p>
 <h2>What works in each target</h2>
@@ -34,7 +37,7 @@
 <aside class="check"><h2>How to check it</h2><ul><li>Open <code>hello.cpp</code>, choose your system and press <kbd>F11</kbd>. In <em>Compile Log</em>, the result is called <code>hello</code>, without <code>.exe</code>.</li><li>Change the target to <em>Windows</em> in the toolbar and press <kbd>F11</kbd>. Now the result is <code>hello.exe</code> and it shows the same.</li></ul></aside>
 </article>
 <nav class="turn" aria-label="Previous / Next"><a rel="prev" href="first-program.html"><small>Previous</small>Your first program</a><a rel="next" href="window.html"><small>Next</small>Know the window</a></nav>
-<footer><p>Penguin cpp 0.6.3</p></footer>
+<footer><p>Penguin cpp 0.6.4</p></footer>
 </main>
 </div>
 <dialog id="image-viewer" aria-labelledby="viewer-caption"><div class="viewer-bar"><a id="viewer-original" href="#">Open the original picture</a><button type="button" id="viewer-close">Close</button></div><img id="viewer-image" alt=""><p id="viewer-caption"></p></dialog>

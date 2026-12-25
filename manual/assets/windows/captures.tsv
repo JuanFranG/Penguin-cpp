@@ -1,7 +1,7 @@
-welcome	TMainForm	Penguin cpp 0.6.3	1200	792
-workspace	TMainForm	Tutorial - [Tutorial.dev] - Penguin cpp 0.6.3	1200	792
-header	TMainForm	Tutorial - [Tutorial.dev] - Penguin cpp 0.6.3	1200	792
-new-project	TNewProjectForm	New Project	540	465
+welcome	TMainForm	Penguin cpp 0.6.4	1200	792
+workspace	TMainForm	Tutorial - [Tutorial.dev] - Penguin cpp 0.6.4	1200	792
+header	TMainForm	Tutorial - [Tutorial.dev] - Penguin cpp 0.6.4	1200	792
+new-project	TNewProjectForm	New Project	540	478
 project-options	TProjectOptionsFrm	Project Options	636	414
 project-files	TProjectOptionsFrm	Project Options	636	414
 project-compiler	TProjectOptionsFrm	Project Options	636	414
@@ -17,7 +17,7 @@ compiler-flags	TCompOptForm	Compiler Options	677	672
 compiler-settings	TCompOptForm	Compiler Options	677	672
 find	TFindForm	Find	620	502
 go-to-line	TGotoLineForm	Go to line...	246	113
-file-properties	TFilePropertiesForm	Properties	436	367
+file-properties	TFilePropertiesForm	Properties	432	367
 arguments	TParamsForm	Parameters	299	202
 cpu	TCPUForm	CPU Window	910	550
 profiler	TProfileAnalysisForm	Profile Analysis	669	524
@@ -27,16 +27,16 @@ windows	TWindowListForm	Window List	600	433
 add-todo	TAddToDoForm	Add TODO item...	295	239
 todo	TViewToDoForm	TODO List...	621	277
 template	TNewTemplateForm	New Template From Project	465	355
-new-class	TNewClassForm	New Class	487	370
-new-function	TNewFunctionForm	New Function	553	302
-new-variable	TNewVarForm	New Variable	535	406
+new-class	TNewClassForm	New Class	487	394
+new-function	TNewFunctionForm	New Function	553	324
+new-variable	TNewVarForm	New Variable	535	422
 functions	TFunctionSearchForm	Goto Function...	471	411
 remove-file	TRemoveUnitForm	Remove from project	342	228
 print	TPrintForm	Print File	372	254
 incremental-find	TIncrementalForm	Incremental Search	520	80
 tips	TTipOfTheDayForm	Tip Of The Day	485	295
 astyle	TAStyleFormatterOptionsForm	Formatting Options	716	632
-clang-format	TClangFormatterOptionsForm	Formatting Options	600	630
+clang-format	TClangFormatterOptionsForm	Formatting Options	600	576
 attach-process	TProcessListForm	Attach to process...	572	171
 first-run	TLangForm	Penguin cpp first time configuration	560	368
 about	TAboutForm	About Penguin cpp	480	404
@@ -46,5 +46,5 @@ setup-ready	TSetupForm	Preparing Windows compatibility	540	232
 updates	TUpdateForm	Check for updates	600	332
 program-target	TTargetForm	hello.cpp	520	422
 export-program	TExportForm	Export for another computer	560	516
-debugger	TMainForm	Tutorial - [Tutorial.dev] - [Debugging] - Penguin cpp 0.6.3	1200	792
+debugger	TMainForm	Tutorial - [Tutorial.dev] - [Debugging] - Penguin cpp 0.6.4	1200	792
 cpu-active	TCPUForm	CPU Window	910	550

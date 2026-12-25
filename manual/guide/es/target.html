@@ -26,6 +26,9 @@
 <h2>Qué funciona en cada destino</h2>
 <ul><li><code>iostream</code>, <code>string</code>, <code>vector</code> y el resto de C++: en todos.</li><li><code>conio.h</code>, <code>conio2.h</code> y <code>system(&quot;pause&quot;)</code>: en todos.</li><li><code>graphics.h</code>: en todos, con el mismo dibujo.</li><li><code>windows.h</code>: solo en <em>Windows</em>. Si eliges otro, Penguin te avisa y ofrece cambiarlo.</li></ul>
 <figure class="screenshot" style="max-width:640px"><a href="../../assets/guide/graphics-native.png" data-viewer title="Ampliar la imagen"><img src="../../assets/guide/graphics-native.png" width="640" height="512" loading="lazy" decoding="async" alt="rebote.cpp como programa de macOS: no necesita el entorno Windows."></a><figcaption><a href="../../examples/windows-graphics/rebote.cpp">rebote.cpp</a> como programa de macOS: no necesita el entorno Windows.</figcaption></figure>
+<h2>Elige el estándar de C++</h2>
+<p>La última lista de la barra tiene C++11, 14, 17, 20 y 23. Solo salen los que acepta tu compilador: Clang en macOS, GCC en Linux y el incluido para Windows. Si no eliges, es C++17 en los tres, así que un ejercicio compila igual en cualquiera. En un proyecto, la elección se guarda con él.</p>
+<p><code>itoa</code>, <code>strrev</code>, <code>strupr</code>, <code>strlwr</code> y <code>stricmp</code>, que solo trae Windows, también funcionan en macOS y Linux.</p>
 <h2>Entrega tu programa a otra persona</h2>
 <ol><li>Elige <strong>File → Export → For another computer</strong>.</li><li>Marca dónde se va a usar.</li><li>Si tu programa lee archivos, márcalos o añádelos con <em>Add files</em>.</li><li>Pulsa <em>Save .zip</em>.</li></ol>
 <figure class="screenshot" style="max-width:560px"><a href="../../assets/windows/export-program.png" data-viewer title="Ampliar la imagen"><img src="../../assets/windows/export-program.png" width="560" height="516" loading="lazy" decoding="async" alt="El .zip lleva el código y una guía breve; si se puede, también el programa ya creado."></a><figcaption>El <code>.zip</code> lleva el código y una guía breve; si se puede, también el programa ya creado.</figcaption></figure>
@@ -34,7 +37,7 @@
 <aside class="check"><h2>Cómo comprobarlo</h2><ul><li>Abre <code>hello.cpp</code>, elige tu sistema y pulsa <kbd>F11</kbd>. En <em>Compile Log</em>, el resultado se llama <code>hello</code>, sin <code>.exe</code>.</li><li>Cambia el destino a <em>Windows</em> en la barra y pulsa <kbd>F11</kbd>. Ahora el resultado es <code>hello.exe</code> y muestra lo mismo.</li></ul></aside>
 </article>
 <nav class="turn" aria-label="Anterior / Siguiente"><a rel="prev" href="first-program.html"><small>Anterior</small>Tu primer programa</a><a rel="next" href="window.html"><small>Siguiente</small>Conoce la ventana</a></nav>
-<footer><p>Penguin cpp 0.6.3</p></footer>
+<footer><p>Penguin cpp 0.6.4</p></footer>
 </main>
 </div>
 <dialog id="image-viewer" aria-labelledby="viewer-caption"><div class="viewer-bar"><a id="viewer-original" href="#">Abrir la imagen original</a><button type="button" id="viewer-close">Cerrar</button></div><img id="viewer-image" alt=""><p id="viewer-caption"></p></dialog>

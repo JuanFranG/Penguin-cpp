@@ -27,6 +27,9 @@
 <h2>Gráficos con graphics.h</h2>
 <p>Penguin incluye su propia versión de <code>graphics.h</code>. Dibuja en una ventana, y lee el teclado y el ratón.</p>
 <figure class="screenshot" style="max-width:640px"><a href="../../assets/guide/graphics.png" data-viewer title="Ampliar la imagen"><img src="../../assets/guide/graphics.png" width="640" height="508" loading="lazy" decoding="async" alt="rebote.cpp: una pelota que rebota en una ventana gráfica."></a><figcaption><a href="../../examples/windows-graphics/rebote.cpp">rebote.cpp</a>: una pelota que rebota en una ventana gráfica.</figcaption></figure>
+<h2>Ventanas propias</h2>
+<p><strong>File → New → Project</strong> trae cuatro programas de Windows que ya funcionan, para partir de ellos: una ventana con una caja de texto y un botón (<em>Basic → Windows Application</em>), y en <em>Win32</em> una animación, un editor de texto y un editor con pestañas.</p>
+<figure class="screenshot" style="max-width:1000px"><a href="../../assets/guide/windows-templates.png" data-viewer title="Ampliar la imagen"><img src="../../assets/guide/windows-templates.png" width="1000" height="747" loading="lazy" decoding="async" alt="Tres de las plantillas, ejecutadas desde Penguin en macOS."></a><figcaption>Tres de las plantillas, ejecutadas desde Penguin en macOS.</figcaption></figure>
 <h2>Menús, diálogos e icono</h2>
 <p>Un proyecto con destino <em>Windows</em> también compila archivos de recursos (<code>.rc</code>). Añádelos con <strong>Project → Add To Project</strong>. El icono, la versión y el aspecto del <code>.exe</code> se eligen en <em>Project Options → Windows program</em>. Los errores de un <code>.rc</code> salen en la pestaña <em>Compiler</em> con su línea.</p>
 <figure class="screenshot" style="max-width:636px"><a href="../../assets/windows/project-windows.png" data-viewer title="Ampliar la imagen"><img src="../../assets/windows/project-windows.png" width="636" height="414" loading="lazy" decoding="async" alt="El icono, los estilos visuales y los datos de versión del .exe."></a><figcaption>El icono, los estilos visuales y los datos de versión del <code>.exe</code>.</figcaption></figure>
@@ -37,7 +40,7 @@
 <aside class="check"><h2>Cómo comprobarlo</h2><ul><li>Descarga <a href="../../examples/windows-resources.zip">los archivos del ejemplo</a>, abre <code>Recursos.dev</code> y pulsa <kbd>F11</kbd>. Sale una ventana con menú e icono.</li><li>Abre <a href="../../examples/windows-basics/pausa.cpp">pausa.cpp</a> y pulsa <kbd>F11</kbd>. Al pulsar una tecla, el programa termina.</li><li>En <em>Windows compatibility</em>, el botón <em>Verify environment</em> acaba en «Environment ready».</li></ul></aside>
 </article>
 <nav class="turn" aria-label="Anterior / Siguiente"><a rel="prev" href="profiling.html"><small>Anterior</small>Medir tu programa</a><a rel="next" href="customize.html"><small>Siguiente</small>Déjalo a tu gusto</a></nav>
-<footer><p>Penguin cpp 0.6.3</p></footer>
+<footer><p>Penguin cpp 0.6.4</p></footer>
 </main>
 </div>
 <dialog id="image-viewer" aria-labelledby="viewer-caption"><div class="viewer-bar"><a id="viewer-original" href="#">Abrir la imagen original</a><button type="button" id="viewer-close">Cerrar</button></div><img id="viewer-image" alt=""><p id="viewer-caption"></p></dialog>

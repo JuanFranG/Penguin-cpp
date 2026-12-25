@@ -1,6 +1,6 @@
 # Screenshot provenance
 
-The window reference and the step-by-step guide document Penguin cpp **0.6.3**, with its interface in **English**, on macOS 27 / Apple Silicon (24 December 2026). These are native window captures, not mockups or AI-generated images, reduced to 256 colours. macOS window frames are included; its global menu bar is outside the captured window.
+The window reference and the step-by-step guide document Penguin cpp **0.6.4**, with its interface in **English**, on macOS 27 / Apple Silicon (25 December 2026). These are native window captures, not mockups or AI-generated images, reduced to 256 colours. macOS window frames are included; its global menu bar is outside the captured window.
 
 They were taken with `Source/Tools/ManualCapture/`, which opens the real application forms with disposable preferences, a disposable home folder and small sample projects. No private projects or recent-file lists are used. `windows/captures.tsv` records view name, form class, caption and PNG dimensions. The name of the printer is blanked in `windows/print.png`.
 
@@ -13,6 +13,8 @@ The legacy icon-library form could not be constructed (`IconView.Items.ItemData`
 The packages install the manual without these pictures (`packaging/build-offline-manual.py`); they are on the website.
 
 Images are part of the Penguin cpp documentation, under the repository's licence. `penguin.png`, `Heebo.ttf` and `OFL.txt` are copied from the existing website assets; the font retains its SIL Open Font License notice. See `packaging/site/assets/README.md` for their upstream provenance.
+
+`guide/windows-templates.png` joins three windows of the 0.6.4 templates, run by the included Wine on macOS and reduced in size.
 
 ## Windows compatibility page (`compat/`)
 

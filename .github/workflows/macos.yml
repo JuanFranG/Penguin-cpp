@@ -22,6 +22,8 @@ jobs:
           path: ${{ runner.temp }}/penguin-toolchain
           key: cocoa-macos27-fpc324rc2-laz38-${{ runner.arch }}-${{ hashFiles('packaging/bootstrap-macos-ci.sh') }}
       - name: Prepare pinned Cocoa toolchain
+        env:
+          OVERRIDEVERSIONCHECK: 1 # Homebrew's fpc is 3.2.4 now; make asks for 3.2.2, and builds the compiler with itself afterwards
         run: |
           bash packaging/bootstrap-macos-ci.sh "$RUNNER_TEMP/penguin-toolchain"
           echo "$RUNNER_TEMP/penguin-toolchain/fpc/bin" >> "$GITHUB_PATH"

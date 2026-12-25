@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<meta name="description" content="Find out which functions are used the most.">
+<meta name="description" content="Find out which functions take the longest.">
 <title>Measure your program — Penguin cpp</title>
 <link rel="stylesheet" href="../../manual.css"><script src="../../manual.js" defer></script>
 <link rel="alternate" hreflang="es" href="../es/profiling.html"><link rel="alternate" hreflang="en" href="profiling.html">
@@ -12,18 +12,21 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-header"><a class="brand" href="index.html"><img src="../../assets/penguin.png" alt="" width="44" height="44"><span>Penguin cpp<small>DOCUMENTATION</small></span></a><nav aria-label="Project"><a href="https://juanfrang.github.io/Penguin-cpp/">Project</a><a href="../../index.html">Window reference</a><a href="../../es/windows.html">Windows programs (Spanish)</a><a href="https://github.com/JuanFranG/Penguin-cpp/issues">Ask for help</a><a href="../es/profiling.html" lang="es" hreflang="es">Español</a></nav></header>
 <div class="manual-shell">
-<aside><details class="contents" open><summary>Chapters</summary><nav aria-label="Chapters"><strong>Start here</strong><a href="install.html">1. Install and open for the first time</a><a href="first-program.html">2. Your first program</a><a href="window.html">3. Know the window</a><a href="errors.html">4. Understand and fix errors</a><strong>Every day</strong><a href="editing.html">5. Write faster</a><a href="projects.html">6. Projects with several files</a><a href="debugging.html">7. Debug step by step</a><strong>Advanced</strong><a href="profiling.html" aria-current="page">8. Measure your program</a><a href="windows.html">9. Windows programs</a><a href="customize.html">10. Make it yours</a><a href="advanced.html">11. Advanced options</a><a href="help.html">12. Update and solve problems</a></nav></details></aside>
+<aside><details class="contents" open><summary>Chapters</summary><nav aria-label="Chapters"><strong>Start here</strong><a href="install.html">1. Install and open for the first time</a><a href="first-program.html">2. Your first program</a><a href="target.html">3. Choose which computer it is for</a><a href="window.html">4. Know the window</a><a href="errors.html">5. Understand and fix errors</a><strong>Every day</strong><a href="editing.html">6. Write faster</a><a href="projects.html">7. Projects with several files</a><a href="debugging.html">8. Debug step by step</a><strong>Advanced</strong><a href="profiling.html" aria-current="page">9. Measure your program</a><a href="windows.html">10. Windows programs</a><a href="customize.html">11. Make it yours</a><a href="advanced.html">12. Advanced options</a><a href="help.html">13. Update and solve problems</a></nav></details></aside>
 <main id="main">
-<article><h1>Measure your program</h1><p class="lead">Find out which functions are used the most.</p>
+<article><h1>Measure your program</h1><p class="lead">Find out which functions take the longest.</p>
 <p>If a program is slow, measure before changing it.</p>
 <ol><li>In the compiler list, choose the one that ends in <em>Profiling</em>.</li><li>Press <kbd>F12</kbd> to build the program again, then <kbd>F10</kbd> to run it to the end.</li><li>Open <strong>Execute → Profile Analysis</strong>.</li></ol>
-<figure class="screenshot" style="max-width:669px"><a href="../../assets/windows/profiler.png" data-viewer title="Enlarge the picture"><img src="../../assets/windows/profiler.png" width="669" height="524" loading="lazy" decoding="async" alt="Each function with the number of times it was called."></a><figcaption>Each function with the number of times it was called.</figcaption></figure>
-<p>On macOS and in Windows programs, the table counts <strong>calls</strong>, not time. On Linux, gprof can also give times.</p>
-<p>To delete the data and start again, use <strong>Execute → Delete Profiling Information</strong>. When you finish, go back to the <em>Release</em> compiler: measuring makes the program slower.</p>
-<aside class="check"><h2>How to check it</h2><ul><li>With the sample project, <code>main</code> and <code>add</code> appear with 1 call each.</li><li>Call <code>add</code> twice in <code>main.cpp</code>, build, run and open the analysis. Now <code>add</code> has 2.</li></ul></aside>
+<figure class="screenshot" style="max-width:669px"><a href="../../assets/windows/profiler.png" data-viewer title="Enlarge the picture"><img src="../../assets/windows/profiler.png" width="669" height="524" loading="lazy" decoding="async" alt="addOneByOne takes almost all the time."></a><figcaption><code>addOneByOne</code> takes almost all the time.</figcaption></figure>
+<h2>How to read the table</h2>
+<ul><li><strong>Own</strong> time is what the function spends in its own code. Start with the one that has the most.</li><li><strong>Total</strong> time includes the functions that it calls. In <code>main</code> it is almost everything.</li><li><em>Calls</em> says how many times it was called.</li></ul>
+<p>A pause or a wait for the keyboard does not count: what is measured is the work of the processor. It works on macOS, in Windows programs and, with gprof, on Linux.</p>
+<p class="note">Measuring makes the program slower. Compare functions with each other, not with the clock. If you stop the program with <kbd>F6</kbd>, there is no data.</p>
+<p>To delete the data and start again, use <strong>Execute → Delete Profiling Information</strong>. When you finish, go back to the <em>Release</em> compiler.</p>
+<aside class="check"><h2>How to check it</h2><ul><li>Download <a href="../../examples/first-steps/slow.cpp">slow.cpp</a>, which adds in two ways. <code>addOneByOne</code> must come first, with almost all the time and 3 calls.</li><li>In <code>main</code>, use <code>addWithFormula</code> inside the <code>for</code> too. Build, run and open the analysis: the program now takes almost no time.</li></ul></aside>
 </article>
 <nav class="turn" aria-label="Previous / Next"><a rel="prev" href="debugging.html"><small>Previous</small>Debug step by step</a><a rel="next" href="windows.html"><small>Next</small>Windows programs</a></nav>
-<footer><p>Penguin cpp 0.6.2</p></footer>
+<footer><p>Penguin cpp 0.6.3</p></footer>
 </main>
 </div>
 <dialog id="image-viewer" aria-labelledby="viewer-caption"><div class="viewer-bar"><a id="viewer-original" href="#">Open the original picture</a><button type="button" id="viewer-close">Close</button></div><img id="viewer-image" alt=""><p id="viewer-caption"></p></dialog>

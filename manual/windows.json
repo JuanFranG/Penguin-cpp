@@ -36,7 +36,7 @@
     "controls": [
       [
         "Toolbar and compiler list",
-        "Choose the build configuration and compilation actions."
+        "Choose the build configuration, the computer that the program is for and the compilation actions."
       ],
       [
         "Project / Classes / Debug",
@@ -80,6 +80,62 @@
     "image": "new-project.png"
   },
   {
+    "id": "program-target",
+    "title": "Which computer is this program for?",
+    "group": "Basics",
+    "open": "Appears once when a program is opened, created or compiled",
+    "purpose": "Choose whether the program is for macOS, Windows or Linux.",
+    "controls": [
+      [
+        "This system",
+        "Creates a program that runs directly on this computer."
+      ],
+      [
+        "Windows",
+        "Creates an .exe, which Penguin runs with its Windows environment."
+      ],
+      [
+        "The other system",
+        "Penguin builds and tests it here; the code is compiled again on that computer."
+      ],
+      [
+        "Use it for my new programs…",
+        "Skips the question for other new programs until Penguin is closed."
+      ]
+    ],
+    "result": "The answer is saved for that program. Change it at any time in the toolbar, beside the compiler list.",
+    "note": "The recommended option depends on the headers of the code.",
+    "image": "program-target.png"
+  },
+  {
+    "id": "export-program",
+    "title": "Export for another computer",
+    "group": "Projects",
+    "open": "File → Export → For another computer",
+    "purpose": "Prepare a .zip with everything needed to use the program on another computer.",
+    "controls": [
+      [
+        "macOS / Windows / Linux",
+        "Where the program will be used."
+      ],
+      [
+        "Files for the .zip",
+        "Tick the data files that the program reads. The code is always included."
+      ],
+      [
+        "Add files",
+        "Add files that Penguin did not find by itself."
+      ],
+      [
+        "Save .zip",
+        "Creates the .zip, with a Makefile, a short guide and, when possible, the finished program."
+      ]
+    ],
+    "result": "The other person unzips it and follows README.txt.",
+    "note": "A Linux program is compiled on Linux and a macOS one on a Mac.",
+    "image": "export-program.png"
+  },
+  {
     "id": "project-options",
     "title": "Project Options",
     "group": "Projects",
@@ -104,7 +160,7 @@
       ]
     ],
     "result": "OK applies the working copy. Cancel discards this dialog’s changes.",
-    "note": "Project metadata inherited from Windows does not make a native macOS/Linux build support every Windows resource.",
+    "note": "The icon, version and .rc resources are only for projects whose target is Windows.",
     "image": "project-options.png"
   },
   {
@@ -348,7 +404,7 @@
     "title": "Profile Analysis",
     "group": "Tools",
     "open": "Execute → Profile Analysis",
-    "purpose": "Inspect measurements collected from an instrumented native program.",
+    "purpose": "See how long each function takes and how many times it is called.",
     "controls": [
       [
         "Function table",
@@ -364,7 +420,7 @@
       ]
     ],
     "result": "Use the Profiling configuration, rebuild and execute the program first.",
-    "note": "On macOS the LLVM view counts calls; it does not measure time or show the gprof call graph. The screenshot contains real output from the tutorial program.",
+    "note": "Windows programs and native macOS ones show times and calls; native Linux programs use gprof, which also draws the call graph. The screenshot contains real output from the tutorial program.",
     "image": "profiler.png"
   },
   {
@@ -768,7 +824,7 @@
       ]
     ],
     "result": "Use a process you own and compiled with debug information.",
-    "note": "macOS permissions and signing can prevent attachment. This does not enable debugging arbitrary Windows programs through Wine.",
+    "note": "macOS permissions and signing can prevent attachment. When a Windows program that you ran from Penguin is open, this action attaches to it without showing the list.",
     "image": "attach-process.png"
   },
   {
@@ -844,7 +900,7 @@
       ]
     ],
     "result": "Save the selection, then use Compile & Run. Rebuild after changing the console profile.",
-    "note": "The complete macOS PKG/DMG includes LLVM-MinGW, Make and Wine ARM64/FEX. Compatibility is experimental; graphics.h/WinBGIm and Windows debugging are not fully covered.",
+    "note": "The complete macOS PKG/DMG includes LLVM-MinGW, Make and Wine ARM64/FEX. Compatibility is experimental. graphics.h, debugging and profiling work with the included compiler.",
     "image": "windows-compatibility.png"
   },
   {
@@ -1018,6 +1074,30 @@
     "result": "Rebuild after changing output locations.",
     "note": "",
     "image": "project-output.png"
+  },
+  {
+    "id": "project-windows",
+    "title": "Project Options: Windows program",
+    "group": "Projects",
+    "open": "Project → Project Options → Windows program",
+    "purpose": "Choose the icon and the data that Windows shows for the .exe.",
+    "controls": [
+      [
+        "Icon of the .exe",
+        "Choose an .ico file, take one from the library or remove it."
+      ],
+      [
+        "Visual styles",
+        "Give buttons and menus the modern look of Windows."
+      ],
+      [
+        "Version information",
+        "The numbers and texts that Windows shows in the properties of the file."
+      ]
+    ],
+    "result": "They are compiled with the project when its target is Windows.",
+    "note": "macOS and Linux programs do not use them.",
+    "image": "project-windows.png"
   },
   {
     "id": "compiler-flags",

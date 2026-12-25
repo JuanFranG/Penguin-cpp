@@ -12,7 +12,7 @@
 <a class="skip" href="#main">Ir al contenido</a>
 <header class="site-header"><a class="brand" href="index.html"><img src="../../assets/penguin.png" alt="" width="44" height="44"><span>Penguin cpp<small>DOCUMENTACIÓN</small></span></a><nav aria-label="Proyecto"><a href="https://juanfrang.github.io/Penguin-cpp/">Proyecto</a><a href="../../es/index.html">Referencia de ventanas</a><a href="../../es/windows.html">Programas Windows</a><a href="https://github.com/JuanFranG/Penguin-cpp/issues">Pedir ayuda</a><a href="../en/debugging.html" lang="en" hreflang="en">English</a></nav></header>
 <div class="manual-shell">
-<aside><details class="contents" open><summary>Capítulos</summary><nav aria-label="Capítulos"><strong>Empieza aquí</strong><a href="install.html">1. Instalar y abrir por primera vez</a><a href="first-program.html">2. Tu primer programa</a><a href="window.html">3. Conoce la ventana</a><a href="errors.html">4. Entender y corregir errores</a><strong>El día a día</strong><a href="editing.html">5. Escribir más rápido</a><a href="projects.html">6. Proyectos con varios archivos</a><a href="debugging.html" aria-current="page">7. Depurar paso a paso</a><strong>Avanzado</strong><a href="profiling.html">8. Medir tu programa</a><a href="windows.html">9. Programas de Windows</a><a href="customize.html">10. Déjalo a tu gusto</a><a href="advanced.html">11. Opciones avanzadas</a><a href="help.html">12. Actualizar y resolver problemas</a></nav></details></aside>
+<aside><details class="contents" open><summary>Capítulos</summary><nav aria-label="Capítulos"><strong>Empieza aquí</strong><a href="install.html">1. Instalar y abrir por primera vez</a><a href="first-program.html">2. Tu primer programa</a><a href="target.html">3. Elige para qué equipo es</a><a href="window.html">4. Conoce la ventana</a><a href="errors.html">5. Entender y corregir errores</a><strong>El día a día</strong><a href="editing.html">6. Escribir más rápido</a><a href="projects.html">7. Proyectos con varios archivos</a><a href="debugging.html" aria-current="page">8. Depurar paso a paso</a><strong>Avanzado</strong><a href="profiling.html">9. Medir tu programa</a><a href="windows.html">10. Programas de Windows</a><a href="customize.html">11. Déjalo a tu gusto</a><a href="advanced.html">12. Opciones avanzadas</a><a href="help.html">13. Actualizar y resolver problemas</a></nav></details></aside>
 <main id="main">
 <article><h1>Depurar paso a paso</h1><p class="lead">Detén el programa donde quieras y mira cuánto vale cada variable.</p>
 <p>Cuando el resultado no es el que esperabas, el depurador te deja avanzar línea a línea.</p>
@@ -28,10 +28,13 @@
 <p>Pulsa <em>Add watch</em> y escribe un nombre. Su valor aparece a la izquierda y cambia mientras avanzas. En <em>Evaluate</em> puedes calcular una expresión, como <code>left + right</code>.</p>
 <figure class="screenshot" style="max-width:1200px"><a href="../../assets/windows/debugger.png" data-viewer title="Ampliar la imagen"><img src="../../assets/windows/debugger.png" width="1200" height="792" loading="lazy" decoding="async" alt="Detenido en calculator.cpp: left vale 2, right vale 3 y total vale 5."></a><figcaption>Detenido en <code>calculator.cpp</code>: left vale 2, right vale 3 y total vale 5.</figcaption></figure>
 <p class="note">En macOS el depurador puede detenerse primero al entrar en <code>main</code>. Pulsa <em>Continue</em> para llegar a tu punto de parada.</p>
+<h2>Un programa Windows que ya está abierto</h2>
+<p>¿Lo ejecutaste con <kbd>F10</kbd> y se quedó en un bucle? No hace falta empezar de nuevo:</p>
+<ol><li>Compílalo con el compilador <em>Debug</em> y ejecútalo desde Penguin.</li><li>Cuando se quede parado, elige <strong>Execute → Attach to process</strong>.</li><li>Penguin lo detiene y muestra la línea en la que está. <em>Continue</em> lo deja seguir.</li></ol>
 <aside class="check"><h2>Cómo comprobarlo</h2><ul><li>Pon la parada en la línea 5 de <code>calculator.cpp</code>, pulsa <kbd>F5</kbd> y vigila <code>total</code>. Debe valer 5.</li><li>Pulsa <kbd>F6</kbd>. El título deja de mostrar «[Debugging]».</li></ul></aside>
 </article>
 <nav class="turn" aria-label="Anterior / Siguiente"><a rel="prev" href="projects.html"><small>Anterior</small>Proyectos con varios archivos</a><a rel="next" href="profiling.html"><small>Siguiente</small>Medir tu programa</a></nav>
-<footer><p>Penguin cpp 0.6.2</p></footer>
+<footer><p>Penguin cpp 0.6.3</p></footer>
 </main>
 </div>
 <dialog id="image-viewer" aria-labelledby="viewer-caption"><div class="viewer-bar"><a id="viewer-original" href="#">Abrir la imagen original</a><button type="button" id="viewer-close">Cerrar</button></div><img id="viewer-image" alt=""><p id="viewer-caption"></p></dialog>

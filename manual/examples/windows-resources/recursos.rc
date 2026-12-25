@@ -1,0 +1,26 @@
+// El menu, el dialogo y el icono del programa
+#include <windows.h>
+#include "recursos.h"
+
+IDI_PENGUIN ICON "penguin.ico"
+
+IDM_PRINCIPAL MENU
+{
+    POPUP "&Archivo"
+    {
+        MENUITEM "&Saludar...\tF2", IDM_SALUDAR
+        MENUITEM SEPARATOR
+        MENUITEM "Sa&lir", IDM_SALIR
+    }
+}
+
+IDD_NOMBRE DIALOGEX 0, 0, 200, 80
+STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "¿Cómo te llamas?"
+FONT 9, "MS Shell Dlg"
+{
+    LTEXT         "Escribe tu nombre:", -1, 10, 10, 180, 10
+    EDITTEXT      IDC_NOMBRE, 10, 24, 180, 14, ES_AUTOHSCROLL
+    DEFPUSHBUTTON "Aceptar", IDOK, 86, 54, 50, 16
+    PUSHBUTTON    "Cancelar", IDCANCEL, 140, 54, 50, 16
+}

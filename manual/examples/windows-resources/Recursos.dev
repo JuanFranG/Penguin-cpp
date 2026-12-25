@@ -1,0 +1,41 @@
+[Project]
+Name=Recursos de Windows
+FileName=Recursos.dev
+Type=0
+Ver=2
+IsCpp=1
+UnitCount=3
+CompilerSet=0
+Icon=penguin.ico
+IncludeVersionInfo=1
+SupportXPThemes=1
+
+[WindowsGame]
+Mode=2
+
+[VersionInfo]
+Major=1
+Minor=0
+Release=0
+Build=0
+FileDescription=Ejemplo de recursos
+ProductName=Penguin cpp
+
+[Unit1]
+FileName=saludo.cpp
+CompileCpp=1
+Compile=1
+Link=1
+Priority=1000
+
+[Unit2]
+FileName=recursos.rc
+Folder=Resources
+Compile=1
+Link=0
+Priority=1000
+
+[Unit3]
+FileName=recursos.h
+Compile=0
+Link=0

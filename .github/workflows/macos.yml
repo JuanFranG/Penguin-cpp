@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   cocoa:
-    runs-on: macos-26
+    runs-on: xcode-27 # the image with macOS 27, the minimum
     steps:
       - uses: actions/checkout@v5
 
@@ -45,6 +45,11 @@ jobs:
       - name: Printing tools have a bounded wait
         run: sh Source/Tests/PdfPrintTest/build.sh
 
+      - name: Native conio.h, system() and graphics.h
+        run: |
+          Compat/native/build-library.sh
+          Compat/native/build-graphics.sh
+          python3 Compat/native/tests/run.py
       - name: IDE failure paths and release links
         run: WS=cocoa sh Source/Tests/SafetyTest/integration.sh
       - name: Dialog geometry in both themes and font sizes

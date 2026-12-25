@@ -32,11 +32,21 @@ ln -s ../lib/penguin-cpp/penguin-cpp "$STAGE/usr/bin/penguin-cpp"
 
 # Its files: only what git tracks, nothing left over from a build
 SHARE=$STAGE/usr/share/penguin-cpp
-for DIR in Lang Templates Icons AStyle/doc ClangFormat/doc Compat/common Compat/windows; do
+for DIR in Lang Templates Icons AStyle/doc ClangFormat/doc Compat/common Compat/windows Compat/native/include Compat/native/src \
+    Compat/native/graphics Compat/native/build-library.sh Compat/native/build-graphics.sh; do
   git ls-files -z -- "$DIR" | while IFS= read -r -d '' FILE; do
     install -D -m 644 "$FILE" "$SHARE/$FILE"
   done
 done
+# conio.h, system() and graphics.h for the programs compiled for this system
+Compat/native/build-library.sh "$STAGE/usr/lib/penguin-cpp/native"
+Compat/native/build-graphics.sh "$STAGE/usr/lib/penguin-cpp/native"
+ln -s ../../../../lib/penguin-cpp/native "$SHARE/Compat/native/lib"
+install -m 644 Compat/native/LICENSE "$SHARE/Compat/native/LICENSE"
+# "Export for another computer" sends their sources, with the fonts they need
+chmod 755 "$SHARE/Compat/native/"build-*.sh
+install -d "$SHARE/Fonts/Liberation"
+install -m 644 Fonts/Liberation/LICENSE Fonts/Liberation/Liberation*-Regular.ttf "$SHARE/Fonts/Liberation/"
 # The documentation without its pictures, which are on the website
 python3 packaging/build-offline-manual.py "$SHARE/Manual"
 

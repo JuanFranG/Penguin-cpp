@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Build a local, unsigned macOS 26 ARM64 installer validation artifact.
+"""Build a local, unsigned macOS 27 ARM64 installer validation artifact.
 
 Does not install, publish, download dependencies, or accept third-party terms.
 Optional curated runtime/tools form a complete local test environment. Public distribution still requires corresponding sources, signing and compliance review.
@@ -12,6 +12,7 @@ import os
 from pathlib import Path
 import plistlib
 import re
+import runpy
 import shutil
 import subprocess
 import tempfile
@@ -53,6 +54,7 @@ def main():
     parser.add_argument('--stage-app', type=Path, help='Prepare a review/test app instead of producing a pkg; destination must not exist')
     args = parser.parse_args()
     repo = Path(__file__).resolve().parent.parent
+    engine = runpy.run_path(str(repo/'packaging/prepare-windows-runtime.py'))
     if args.native_only:
         if args.runtime or args.tools:
             fail('--native-only cannot include a runtime or bundled Make.')
@@ -73,13 +75,13 @@ def main():
         fail('A complete environment also requires --toolchain.')
     app = args.app.resolve()
     info = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
-    if info.get('LSMinimumSystemVersion') != '26.0':
-        fail('The app must declare macOS 26.0 as its minimum.')
+    if info.get('LSMinimumSystemVersion') != '27.0':
+        fail('The app must declare macOS 27.0 as its minimum.')
     binary = app / 'Contents/MacOS' / info['CFBundleExecutable']
     run('lipo', binary, '-verify_arch', 'arm64')
     load_commands = capture('otool', '-arch', 'arm64', '-l', binary)
-    if not re.search(r'\bminos\s+26\.0(?:\s|$)', load_commands):
-        fail('The app binary must be linked for macOS 26.0; changing Info.plist alone is insufficient.')
+    if not re.search(r'\bminos\s+27\.0(?:\s|$)', load_commands):
+        fail('The app binary must be linked for macOS 27.0; changing Info.plist alone is insufficient.')
     if (app / 'Contents/Resources/Compat/windows/runtime').exists():
         fail('The runtime redistribution audit is not complete; do not package this app wholesale.')
     if args.toolchain:
@@ -93,7 +95,7 @@ def main():
     runtime_info = None
     if args.runtime:
         runtime_info = json.loads((args.runtime / 'penguin-runtime.json').read_text())
-        if runtime_info['archive_sha256'] != '574199696623371d6c4abfe5d242c86403cc4ba4b4b5643f5e6187a6d5b86d4b':
+        if runtime_info['archive_sha256'] != engine['SHA256']:
             fail('Unpinned Wine/FEX runtime.')
         listed = runtime_info.get('files',{})
         if not listed: fail('Curated runtime manifest has no file hashes.')
@@ -108,7 +110,7 @@ def main():
                 with path.open('rb') as stream:
                     for chunk in iter(lambda:stream.read(4*1024*1024),b''):digest.update(chunk)
                 if digest.hexdigest() != stamp['sha256']: fail('Runtime file changed: '+relative)
-        for excluded in ('share/metalsharp','share/wine/shadercompilers','share/wine/mono','share/wine/gecko','lib/libmetalirconverter.dylib','lib/linuxhost'):
+        for excluded in engine['EXCLUDE']:
             if (args.runtime / excluded).exists(): fail('Excluded payload has returned: ' + excluded)
         for required in ('bin/wine','bin/wineserver','share/licenses/wine/COPYING.LIB','share/licenses/fex/LICENSE'):
             if not (args.runtime / required).is_file(): fail('Missing runtime file: ' + required)
@@ -130,7 +132,7 @@ def main():
             for chunk in iter(lambda:stream.read(4*1024*1024),b''): digest.update(chunk)
         if digest.hexdigest() != review['source_archive_sha256']:
             fail('Corresponding-source archive does not match the reviewed profile.')
-        if review['profile'] != 'penguin-windows-foss-1': fail('Unknown redistribution profile.')
+        if review['profile'] != 'penguin-windows-foss-2': fail('Unknown redistribution profile.')
     output = args.output.resolve()
     output.parent.mkdir(parents=True, exist_ok=True)
     if not args.stage_app and output.exists():
@@ -190,7 +192,7 @@ def main():
             (resources/'Compat/windows/COMPATIBILITY-REVIEW.json').write_text(json.dumps(review,indent=2)+'\n')
         (resources / 'PKG-VALIDATION.txt').write_text(
             ('EXPERIMENTAL COMPLETE BUILD — reviewed source profile.\n' if review else 'LOCAL VALIDATION BUILD — not a published release.\n') +
-            'Minimum: macOS 26.0, Apple Silicon.\n'
+            'Minimum: macOS 27.0, Apple Silicon.\n'
             'Tools retain their upstream licenses; LLVM-MinGW Mach-O files are re-signed ad hoc in this copy.\n'
             'Optional curated Wine/FEX and GNU Make are described in Compat/windows/environment.json when present.\n'
             'No Microsoft redistributable installer, FMOD, Apple SDK, GPTK or Metal Shader Converter is included.\n'
@@ -218,7 +220,7 @@ def main():
 set -eu
 [ "${3:-/}" = / ] || { echo 'Install Penguin on the current system volume.' >&2; exit 1; }
 major=$(/usr/bin/sw_vers -productVersion); major=${major%%.*}
-[ "$major" -ge 26 ] || { echo 'Penguin cpp requires macOS 26 or later.' >&2; exit 1; }
+[ "$major" -ge 27 ] || { echo 'Penguin cpp requires macOS 27 or later.' >&2; exit 1; }
 [ "$(/usr/sbin/sysctl -n hw.optional.arm64)" = 1 ] || { echo 'Penguin cpp requires Apple Silicon.' >&2; exit 1; }
 if /usr/bin/pgrep -x penguin-cpp >/dev/null; then
   echo 'Close Penguin cpp before installing or updating.' >&2; exit 1
@@ -237,7 +239,7 @@ exit 0
         ET.SubElement(distribution, 'domains', {'enable_localSystem': 'true', 'enable_currentUserHome': 'false', 'enable_anywhere': 'false'})
         volumes = ET.SubElement(distribution, 'volume-check')
         versions = ET.SubElement(volumes, 'allowed-os-versions')
-        ET.SubElement(versions, 'os-version', {'min': '26.0'})
+        ET.SubElement(versions, 'os-version', {'min': '27.0'})
         outline = ET.SubElement(distribution, 'choices-outline')
         ET.SubElement(outline, 'line', {'choice': 'penguin'})
         choice = ET.SubElement(distribution, 'choice', {'id': 'penguin', 'visible': 'false'})

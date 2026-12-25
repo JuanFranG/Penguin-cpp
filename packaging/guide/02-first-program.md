@@ -26,6 +26,8 @@ int main() {
 ## Compila
 Pulsa {{F9}}. Compilar convierte tu texto en un programa. En un Mac quizá tengas que mantener pulsada la tecla {{fn}}.
 
+Si Penguin pregunta para qué equipo es el programa, elige la opción recomendada, la de tu sistema. El [capítulo siguiente](target.html) explica las demás.
+
 @shot guide/compiled | «Errors: 0» en la pestaña Compile Log: el programa se creó.
 
 ## Ejecuta
@@ -66,6 +68,8 @@ int main() {
 
 ## Compile
 Press {{F9}}. Compiling turns your text into a program. On a Mac you may need to hold the {{fn}} key.
+
+If Penguin asks which computer the program is for, choose the recommended option, the one of your system. The [next chapter](target.html) explains the others.
 
 @shot guide/compiled | “Errors: 0” in the Compile Log tab: the program was created.
 

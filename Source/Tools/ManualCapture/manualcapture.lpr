@@ -1,7 +1,7 @@
 program manualcapture;
 {$mode delphi}
 {$modeswitch objectivec1}
-uses cthreads, Interfaces, Forms, Classes, SysUtils, Graphics, Controls,
+uses cthreads, Interfaces, Version, Forms, Classes, SysUtils, Graphics, Controls,
  StdCtrls, ComCtrls, Process, main, devCFG, FileTransactions, MultiLangSupport, Editor,
  Project, AboutFrm, NewProjectFrm, ProjectOptionsFrm, EditorOptFrm, EnviroFrm,
  CompOptionsFrm, FindFrm, GotoLineFrm, FilePropertiesFrm, ParamsFrm, CPUFrm,
@@ -9,7 +9,7 @@ uses cthreads, Interfaces, Forms, Classes, SysUtils, Graphics, Controls,
  NewClassFrm, NewFunctionFrm, NewVarFrm, FunctionSearchFrm, RemoveUnitFrm,
  PrintFrm, IconFrm, IncrementalFrm, TipOfTheDayFrm, AStyleFormatterOptionsFrm,
  ClangFormatterOptionsFrm, ProcessListFrm, LangFrm, WindowsGameCore,
- WindowsGameFrm, WindowsSetupFrm, UpdateCheckFrm, ExtCtrls, ProfileAnalysisFrm, MacSupport, CocoaAll, CocoaUtils, PenguinPalette, PenguinTheme, devPlatform, FileUtil;
+ WindowsGameFrm, WindowsSetupFrm, UpdateCheckFrm, ExtCtrls, ProfileAnalysisFrm, MacSupport, CocoaAll, CocoaUtils, PenguinPalette, PenguinTheme, ProgramTarget, ProgramTargetFrm, devPlatform, FileUtil;
 {$R ../../penguin-cpp.res}
 type
  TCapture=class
@@ -87,6 +87,7 @@ begin
    PageControl.ActivePage:=tabCompOpts; Application.ProcessMessages; Save(F,'project-flags');
    PageControl.ActivePage:=tabFilesDir; Application.ProcessMessages; Save(F,'project-directories');
    PageControl.ActivePage:=tabOutputDir; Application.ProcessMessages; Save(F,'project-output');
+   PageControl.ActivePage:=TTabSheet(FindComponent('tabWindows')); Application.ProcessMessages; Save(F,'project-windows');
   end;
   if F is TCompOptForm then with TCompOptForm(F) do begin
    MainPages.ActivePage:=tabCompiler; Application.ProcessMessages; Save(F,'compiler-flags');
@@ -110,7 +111,7 @@ begin
    if (C is TLabel) and (TLabel(C).Caption=Lang[80213]) and not SetupReady then begin
     SetupReady:=True; Save(F,'setup-ready');
    end;
- end else if (F.ClassName='TGameForm') then begin
+ end else if (F.ClassName='TGameForm') or (F.ClassName='TTargetForm') or (F.ClassName='TExportForm') then begin
   Save(F,ModalName); F.ModalResult:=mrCancel; Timer.Enabled:=False;
  end else if F.ClassName='TUpdateForm' then begin
   C:=F.FindComponent('RetryButton');
@@ -120,7 +121,7 @@ begin
  end;
 end;
 procedure TCapture.Run(Data:PtrInt);
-var Config:TWindowsGameConfig; Output:String; Deadline:QWord;
+var Config:TWindowsGameConfig; Output:String; Deadline:QWord; Target:TProgramTarget; Always:Boolean;
 begin
  try
  MainForm.SetBounds(0,0,1200,760); MainForm.Show; Save(MainForm,'welcome');
@@ -132,6 +133,8 @@ begin
  if GetEnvironmentVariable('PENGUIN_MANUAL_VIEWS')='new-project' then begin
   MainForm.Close; Application.Terminate; Exit;
  end;
+ CopyFile(Root+'/Manual/examples/windows-resources/penguin.ico',Work+'penguin.ico');
+ MainForm.Project.Options.Icon:='penguin.ico'; MainForm.Project.Options.IncludeVersionInfo:=True;
  CaptureForm(TProjectOptionsFrm,'project-options');
  CaptureForm(TEditorOptForm,'editor-options');
  CaptureForm(TEnviroForm,'environment');
@@ -141,8 +144,8 @@ begin
  CaptureForm(TFilePropertiesForm,'file-properties');
  CaptureForm(TParamsForm,'arguments');
  CaptureForm(TCPUForm,'cpu');
- RunCommand('/usr/bin/xcrun',['clang++','-fprofile-instr-generate',Work+'main.cpp',Work+'calculator.cpp','-o',Work+'Tutorial'],Output);
- RunCommand('/usr/bin/env',['LLVM_PROFILE_FILE='+Work+'default.profraw',Work+'Tutorial'],Output);
+ RunCommand('/usr/bin/xcrun',['clang++',TIMES_OPTION,Root+'/Manual/examples/first-steps/slow.cpp','-o',Work+'Tutorial','-x','c++',Root+'/'+TIMES_SOURCE],Output);
+ RunCommand(Work+'Tutorial',[],Output);
  CaptureForm(TProfileAnalysisForm,'profiler');
  CaptureForm(TToolForm,'tools');
  CaptureForm(TToolEditForm,'edit-tool');
@@ -166,7 +169,7 @@ begin
  CaptureForm(TAboutForm,'about');
  Timer:=TTimer.Create(nil); Timer.Interval:=100; Timer.OnTimer:=Tick;
  try
-  DiscoverWindowsGameConfig('/Applications/Penguin cpp.app/Contents/Resources/',Config); ModalName:='windows-compatibility';
+  DiscoverWindowsGameConfig(Root+'/',Config); ModalName:='windows-compatibility';
   Timer.Enabled:=True; ConfigureWindowsGame(Config);
   if GetEnvironmentVariable('PENGUIN_MANUAL_SKIP_SETUP')<>'1' then begin
   SetupWorking:=False; SetupReady:=False; Timer.Enabled:=True;
@@ -174,6 +177,9 @@ begin
   Timer.Enabled:=False;
   end;
   ModalName:='updates'; Timer.Enabled:=True; ShowUpdateCheck;
+  AskProgramTarget:=True; Target:=ptUndecided; ModalName:='program-target'; Timer.Enabled:=True;
+  ChooseProgramTarget('hello.cpp',wnNone,'',Config.DataDirectory,False,Target,Always); AskProgramTarget:=False;
+  ModalName:='export-program'; Timer.Enabled:=True; MainForm.actExportProgramExecute(nil);
  finally Timer.Free end;
  if not RunCommand('/usr/bin/xcrun',['clang++','-g','-O0',Work+'main.cpp',Work+'calculator.cpp','-o',MainForm.Project.Executable],Output) then
   raise Exception.Create('Debug example compilation failed: '+Output);
@@ -259,6 +265,11 @@ function Wanted(const Part:String):Boolean;
 var Parts:String;
 begin Parts:=GetEnvironmentVariable('PENGUIN_MANUAL_PARTS'); Result:=(Parts='') or (Pos(Part,Parts)>0) end;
 procedure TCapture.RunGuide(Data:PtrInt);
+procedure ChooseTarget(Target:TProgramTarget);
+ var Selector:TComboBox;
+ begin
+  Selector:=MainForm.FindComponent('cmbTarget') as TComboBox; Selector.ItemIndex:=Ord(Target); Selector.OnChange(Selector);
+ end;
 var Editor:TEditorOptForm; Environment:TEnviroForm; CompilerForm:TCompOptForm; Options:TProjectOptionsFrm; Name:String;
 begin
  try
@@ -285,10 +296,13 @@ begin
  // Included Windows environment, with the disposable HOME of the caller
  MainForm.OpenFile(Work+'pausa.cpp'); MainForm.actCompileExecute(nil); WaitCompiler;
  MainForm.MessageControl.ActivePage:=MainForm.LogSheet; Save(MainForm,'windows-compiled');
- MainForm.OpenFile(Work+'colores.cpp'); MainForm.actCompRunExecute(nil); WaitCompiler;
+ MainForm.OpenFile(Work+'colores.cpp'); ChooseTarget(ptWindows); MainForm.actCompRunExecute(nil); WaitCompiler;
  SaveRunWindow('Terminal','penguin-cpp-run','terminal-colors',30); MainForm.actStopExecuteExecute(nil);
- MainForm.OpenFile(Work+'rebote.cpp'); MainForm.actCompRunExecute(nil); WaitCompiler;
+ MainForm.OpenFile(Work+'rebote.cpp'); ChooseTarget(ptWindows); MainForm.actCompRunExecute(nil); WaitCompiler;
  SaveRunWindow('wine','Rebote','graphics',30); MainForm.actStopExecuteExecute(nil);
+ // The same file, as a program of this system
+ ChooseTarget(ptHost); MainForm.actCompRunExecute(nil); WaitCompiler;
+ SaveRunWindow('rebote','Rebote','graphics-native',30); MainForm.actStopExecuteExecute(nil);
  MainForm.actCloseAllExecute(nil);
  end;
  // A project
@@ -359,7 +373,7 @@ begin
  finally S.Free end;
  devData.INIFileName:=Work+'config.ini'; devData.ReadSelf;
  devData.InterfaceFontSize:=StrToIntDef(GetEnvironmentVariable('PENGUIN_MANUAL_FONT_SIZE'),10);
- CreateOptions;
+ CreateOptions; AskProgramTarget:=False;
  RequireDerivedFormResource:=True; Application.Scaled:=True; Application.Initialize; NSApp.setActivationPolicy(NSApplicationActivationPolicyRegular); InstallMacViewCompatibility; ApplyApplicationPalette(Dark); SetDarkAppearance(Dark); Application.Title:='Penguin cpp'; Application.ShowMainForm:=False;
  Application.CreateForm(TMainForm,MainForm);
  Runner:=TCapture.Create; 

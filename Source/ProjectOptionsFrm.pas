@@ -24,7 +24,7 @@ interface
 uses
   LCLIntf, LCLType, LMessages, SysUtils, Classes, Graphics, Controls, Forms, Dialogs, ExtDlgs,
   StdCtrls, ExtCtrls, Buttons, ComCtrls, main, Project, ProjectTypes, Spin, ValEdit,
-  CompOptionsFrame, Grids, DataFrm;
+  CompOptionsFrame, Grids, DataFrm, ProjectWindowsTab;
 
 type
   TProjectOptionsFrm = class(TForm)
@@ -149,6 +149,7 @@ type
     procedure FormClose(Sender: TObject; var Action: TCloseAction);
   private
     fCompilerSnapshots: array of TCompilerOptionsValues;
+    fWindowsTab: TProjectWindowsTab;
     procedure UpdateDirButtons;
     procedure UpdateMakButtons;
     procedure LoadText;
@@ -167,7 +168,7 @@ type
 implementation
 
 uses DialogLayout, MacSupport,
-  FileCtrl, devCFG, IconFrm, Utils, MultiLangSupport, Version, Math, devPlatform, MakeNames;
+  FileCtrl, devCFG, Utils, MultiLangSupport, Version, Math, devPlatform, MakeNames;
 
 {$R *.lfm}
 
@@ -376,8 +377,8 @@ begin
     MakeIncludes.Clear;
     MakeIncludes.AddStrings(lbMakeIncludes.Items);
 
-    // The icon, version information and XP theme of a Windows executable are
-    // kept as loaded, for projects also built with Dev-C++ on Windows
+    // Windows tab
+    fWindowsTab.Store(Destination.Options);
   end;
 end;
 
@@ -458,6 +459,9 @@ begin
     edCustomMakefile.Text := fProjectCopy.Options.CustomMakefile;
     cbUseCustomMakefileClick(nil);
     lbMakeIncludes.Items.AddStrings(MakeIncludes);
+
+    // Windows tab
+    fWindowsTab.Load(fProjectCopy.Options, fProjectCopy.Directory);
   end;
 end;
 
@@ -519,6 +523,7 @@ end;
 
 procedure TProjectOptionsFrm.FormCreate(Sender: TObject);
 begin
+  fWindowsTab := TProjectWindowsTab.CreateIn(PageControl);
   LoadText;
 
   PageControl.OnChange := FitLayout;

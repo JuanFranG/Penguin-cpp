@@ -50,10 +50,31 @@ call the compiler and runtime directly; the full F11 terminal interaction remain
 a separate check. Console display/input, graphics and Windows IDE services are
 tracked separately as W2, W3 and W4.
 
+## Graphics and GPU routes (macOS)
+
+The engine picks its own route, and nothing needs to be set: Mullion for Direct3D
+10 to 12, WineMetalGL for OpenGL, MoltenVK for Vulkan and MetalCL for OpenCL. A
+program that draws badly can try another one. Make a folder `.metalsharp` beside
+its `.exe`, and in it a text file `launch.env` with a line of this table:
+
+| Line | What it uses instead |
+| --- | --- |
+| `GRAPHICS_BACKEND=dxvk` | DXVK for Direct3D 3 to 11 |
+| `GRAPHICS_BACKEND=vkd3d` | VKD3D-Proton for Direct3D 12 |
+| `GRAPHICS_BACKEND=wine` | Wine's own Direct3D |
+| `SharpGL_Switch=1` | Zink for OpenGL (3.3 on MoltenVK) |
+| `VK_DRIVER_FILES=/Applications/Penguin cpp.app/Contents/Resources/Compat/windows/runtime/share/vulkan/icd.d/kosmickrisp_icd.json` | KosmicKrisp for Vulkan (the engine reads its own `SharpVK_Switch` before this file, so that one only works in the environment) |
+| `OPENCL_BACKEND=wine` | Apple's OpenCL 1.2, for 64-bit programs |
+
+Zink together with KosmicKrisp draws black in the engine 17.0: use one of them.
+A shader compiler for HLSL (`d3dcompiler_47.dll`, `dxcompiler.dll`) is not included:
+they are Microsoft's. Virtual reality is not included either.
+
 ## User flow
 
-The macOS 26+ Apple Silicon package can include Penguin, LLVM-MinGW 20261104,
-GNU Make 4.4.1 and the curated MetalSharp Wine 6.5 ARM64/FEX runtime. Versions
+The macOS 27+ Apple Silicon package can include Penguin, LLVM-MinGW 20261104,
+GNU Make 4.4.1 and the curated MetalSharp Wine 17.0 ARM64/FEX runtime
+(Wine 12.0-rc1; it runs on Apple Silicon without Rosetta). Versions
 and input hashes are checked by the packaging scripts. First launch creates a
 private environment under the user's application data and compiles/runs the
 bundled self-test, with progress, cancellation, retry and a diagnostic log.
@@ -109,14 +130,39 @@ could not start x64 programs on Apple Silicon. The program answers LLDB itself,
 from inside: breakpoints, steps, threads, variables, registers, crashes and the
 exit code. It listens on a loopback port chosen by the IDE, only when the IDE
 sets `PENGUIN_DEBUG_PORT`, and waits there before `main`. Not available:
-attaching to a running program, watchpoints, calling functions of the program
+watchpoints, calling functions of the program
 from an expression, and builds made with GCC MinGW-w64 (no LLDB in that
-toolchain): Debug and Profile then offer to open Windows compatibility, and
-rebuild the program with LLVM if the user picks the included environment. While the program is paused every other thread of it is suspended.
+toolchain): Debug then offers to open Windows compatibility, and
+rebuilds the program with LLVM if the user picks the included environment. While the program is paused every other thread of it is suspended.
 
-Profiling: Windows builds use Clang's counters
-(`-fprofile-instr-generate`, also when the option set says `-pg`) and the
-bundled `llvm-profdata`: calls per function, without times.
+Attaching: a program built with debugging information that Penguin starts with
+Run also listens on a loopback port, without waiting. `Attach to process` stops
+it where it is; leaving the debugger lets it go on, and it can be attached to
+again. Only that program can be attached to, not others that are open. Each run
+has a new random key, and the program ignores whoever does not send it first, so
+neither a web page nor another program can control it. A program without
+debugging information opens no port.
+
+A thread that waits inside Windows (keyboard, `Sleep`, a window) is shown at the
+line of the program that called it, also with Pause; a step there ends when
+Windows returns. Its registers are the ones of that call and cannot be changed.
+
+Profiling: Windows builds, and native ones on macOS, use
+`-finstrument-functions` (also when the option set says `-pg`), with LLVM or GCC,
+and link [profile.h](common/profile/profile.h). At the end the program writes
+`<program>.penguin-profile` next to itself, and the IDE names the functions with
+`nm` and `c++filt`: calls, own time and total time of each one.
+
+- Only processor time counts, not waiting for the keyboard, `Sleep` or another
+  thread. The times of the threads are added. Recursion counts its total once.
+- The time of the C++ library and of the inner functions of `graphics.h` goes to
+  the function that called them.
+- Calling `ExitProcess`, `_exit` or stopping the program from the IDE loses the
+  times. Pauses under 60 ms count as work (0.2 ms on macOS). Wine on macOS only
+  gives the time of the whole program, so there a wait is what the other
+  threads did not work: threads without calls to functions blur it.
+- Measuring slows the program, more with many short functions. Linux native
+  programs still use `gprof`.
 
 Completion: the parser reads the headers and constants of the Windows compiler
 when the file or project is built for Windows.
@@ -128,12 +174,21 @@ not. On Linux the IDE adds `windows/include-case`, which forwards `<Windows.h>`,
 links; a source checkout lacks them, because names that differ only in case
 cannot share a folder on a macOS disk.
 
-Version 0.5.5 explicitly rejects active `.rc`/`.res` inputs in generated
-builds, including resource files listed as extra linker inputs. Windows builds
-also reject requested private resources, icons, version information and XP
-manifests because that pipeline is not implemented. Native builds preserve this
-metadata and warn that it is not applied. A native custom Makefile may implement
-its own resource pipeline. See [stage 5](../QA_STAGE_5.md).
+Since 0.6.3, Windows projects build their resources with the `windres` of the
+toolchain (LLVM on macOS, GNU on Linux): the active `.rc` files, the icon, the
+version and the visual styles manifest of Project > Project options > Windows
+program, and compiled `.res` files. The IDE writes one script that includes the
+rest, `<program>.exe.penguin-resources.rc`, because `windres` numbers the icons
+of each file from 1 and two files with icons do not link. The Makefile depends on
+their headers, icons and bitmaps, so only what changed is built again. A `.rc`
+saved in Windows-1252 is converted. LLVM does not give the line of an error: the
+IDE finds it by building shorter parts of the file.
+
+Resources need a project: a loose `.rc` is rejected, and so is an active one in a
+native project, where the icon, version and styles are kept but not applied.
+Exporting for macOS or Linux leaves them out. "Auto-increment build number" is
+kept in the `.dev` but not applied. Versions 0.5.5 to 0.6.2 rejected resources.
+See [stage 5](../QA_STAGE_5.md).
 
 Objects use `.win.o`, and native compiler include/library/SDK flags are isolated.
 The prefix is private to the user, shared by compatible projects, and survives
@@ -174,15 +229,15 @@ No proprietary installer or Apple agreement is accepted by this flow. The base
 package does not use GPTK; its legacy advanced checkbox installs nothing.
 
 This does not promise complete Windows API or game compatibility. In particular,
-`graphics.h` covers the 40 most used BGI/WinBGIm calls, not all 114
-([list and pending work](GRAPHICS-H.md)), and arbitrary third-party libraries are
-not supplied by MinGW or Wine. The separate native SDL/Metal prototype exposes a limited API and is not
-automatically linked in this Windows target. Debugging and profiling are described above.
+`graphics.h` differs from WinBGIm in the ways listed in
+[GRAPHICS-H.md](GRAPHICS-H.md), and arbitrary third-party libraries are
+not supplied by MinGW or Wine. `graphics.h`, `conio.h` and `system("pause")` can also be
+[native](native/README.md), without this mode. Debugging and profiling are described above.
 
 The pinned profile ships corresponding sources, patches, build recipes and
-notices in `Penguin-cpp-0.5.0-COMPAT-SOURCES.tar.gz`. The public packaging gate
+notices in `Penguin-cpp-0.6.3-COMPAT-SOURCES.tar.gz`. The public packaging gate
 checks that archive against the reviewed lock. Developer ID signing/notarization
-and real installation/update/failure recovery on a clean Mac and macOS 26
+and real installation/update/failure recovery on a clean Mac
 remain pending. Future macOS 28 support is not demonstrated by today's
 ARM64 execution. The Linux amd64 package includes the official LLVM-MinGW UCRT
 20261104 compiler (pinned SHA-256), with Wine and other runtime dependencies
@@ -191,8 +246,8 @@ Wine and ships matching upstream sources and Debian recipes. Build-time paths in
 omitted; executable compiler files and licenses remain unchanged. Linux ARM
 needs a separately validated translation engine.
 
-Pinned runtime archive: https://github.com/metalsharp/MetalSharp-Wine/releases/tag/v6.5
-SHA256: `574199696623371d6c4abfe5d242c86403cc4ba4b4b5643f5e6187a6d5b86d4b`.
+Pinned runtime archive: https://github.com/metalsharp/MetalSharp-Wine/releases/tag/v17.0
+SHA256: `7c53c057a0a0140b2953c7787cf007e70584fde99906b47b7ea3e90d4782494b`.
 
 
 The included macOS and Linux compilers both target UCRT for UTF-8 CRT locale
@@ -210,6 +265,6 @@ The process regression checks an unrelated program in the same prefix, a cmd chi
 
 ### Local Windows conio extension
 
-The Windows target includes an MIT-licensed, opt-in `<conio2.h>` (the name Dev-C++'s historical conio2 package used): `clrscr`, `gotoxy`, `wherex`, `wherey`, `textcolor`, `textbackground`, and the 16 Borland-style `COLORS` names. `<conio.h>` stays MinGW's own, plus the `cputs`/`cgets`/`cprintf` link aliases and a `cscanf` reader, so classroom programs that define their own `gotoxy`/`clrscr` or use names such as `RED` keep compiling; an earlier local version that put these functions in `<conio.h>` broke them. Automatic mode treats `conio2.h` as a Windows header. Coordinates are 1-based relative to the visible console viewport. Clearing preserves scrollback; invalid coordinates and colors are ignored. This does not implement all of Borland conio (`window`, `textmode`, video memory and blinking are outside the implemented scope), and `graphics.h` is a [separate header](GRAPHICS-H.md). The directory is selected only for the Windows compiler profile, for both C and C++. These are local changes awaiting a rebuilt release.
+The Windows target includes an MIT-licensed, opt-in `<conio2.h>` (the name Dev-C++'s historical conio2 package used), with the Borland functions: cursor, colors and attributes, `window`, `clreol`, `insline`, `delline`, `gettext`, `puttext`, `movetext`, `gettextinfo`, `textmode`, `_setcursortype`, `getpass`, and the 16 `COLORS` names. `<conio.h>` stays MinGW's own, plus the `cputs`/`cgets`/`cprintf` link aliases and a `cscanf` reader, so classroom programs that define their own `gotoxy`/`clrscr` or use names such as `RED` keep compiling; an earlier local version that put these functions in `<conio.h>` broke them. Automatic mode treats `conio2.h` as a Windows header. Coordinates are 1-based, relative to `window()` and to the visible console viewport; `cputs`, `cprintf` and `putch` stay inside that window, `cout` and `printf` do not. Clearing preserves scrollback; invalid coordinates and colors are ignored. There is no direct access to the video memory; `BLINK` gives a bright background, and `textmode` does not change the size of the console. `gettext` and `puttext` use one byte per character (Latin-1). The [native](native/README.md) `conio2.h` passes the same test program, and `graphics.h` is a [separate header](GRAPHICS-H.md). The directory is selected only for the Windows compiler profile, for both C and C++. These are local changes awaiting a rebuilt release.
 
 The BGI/conio review is recorded in [API-AUDIT.md](API-AUDIT.md), with the per-function [inventory](API-COVERAGE.json). The thin `conio.h` wrapper forwards the old `cputs` and `cgets` names to their CRT implementations. The shipped Wine engines abort in `__conio_common_vcscanf`, so `cscanf` is read by this header itself (`_getche` for the characters, `sscanf` for the conversion). `_cscanf_l` and the `_s` variants still reach Wine. Native SDL graphics testing does not supply `graphics.h` to the Windows compiler.

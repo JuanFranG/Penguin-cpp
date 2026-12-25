@@ -1,6 +1,6 @@
 program windowsgametest;
 {$mode objfpc}{$H+}
-uses Classes, SysUtils, IniFiles, BaseUnix, WindowsGameCore;
+uses Classes, SysUtils, Process, IniFiles, BaseUnix, WindowsGameCore, ProgramTarget;
 var Config, CopyConfig: TWindowsGameConfig; Ini: TMemIniFile; Args: TStringList;
   Temp, PEFile, C, Cpp, Managed, Backup: String; F: TFileStream; B: array[0..127] of Byte;
 procedure Check(Condition: Boolean; const Name: String);
@@ -13,9 +13,68 @@ begin
   with TStringList.Create do try Text := Source; SaveToFile(Temp + 'native.cpp') finally Free end;
   Check(FileNeedsWindows(Temp + 'native.cpp', nil, Environment) = Expected, Name);
 end;
+procedure Kind(const Source: String; Expected: TWindowsNeed; const ExpectedReason, Name: String);
+var Reason: String;
+begin
+  with TStringList.Create do try Text := Source; SaveToFile(Temp + 'kind.cpp') finally Free end;
+  Check((WindowsNeed(Temp + 'kind.cpp', nil, True, Reason) = Expected) and (Reason = ExpectedReason), Name);
+end;
+procedure TargetTests;
+var Spool: String; Ini: TMemIniFile; Config: TWindowsGameConfig; T: TProgramTarget; I: Integer;
+begin
+  Kind('#include <iostream>',wnNone,'','standard code needs nothing');
+  Kind('#include <graphics.h>',wnGraphics,'graphics.h','graphics.h can be native');
+  Kind('int main(){system("PAUSE");}',wnConsole,'system("pause")','pause can be native');
+  Kind('#include <conio.h>'#10'#include <windows.h>',wnOnly,'windows.h','windows.h after conio.h decides');
+  Kind('int main(){system("cls");}'#10'#include <winsock2.h>',wnOnly,'winsock2.h','a header after a command decides');
+  Kind('int main(){system("mode con cols=80");}',wnOnly,'system("mode con cols=80")','console size is Windows only');
+  Check(SuggestedTarget(wnNone,Temp)=ptHost,'standard code suggests this system');
+  Check(SuggestedTarget(wnGraphics,Temp)=ptWindows,'graphics.h suggests Windows without the native library');
+  Check(TargetLacks(ptHost,wnOnly,'windows.h',Temp) and TargetLacks(ptOther,wnGraphics,'graphics.h',Temp),'missing headers are reported');
+  Check(not TargetLacks(ptWindows,wnOnly,'windows.h',Temp) and not TargetLacks(ptHost,wnConsole,'system("pause")',Temp),'Windows and shell commands are not');
+  Kind('#include <conio.h>'#10'#include <graphics.h>',wnGraphics,'graphics.h','graphics.h asks for more than conio.h');
+  ForceDirectories(Temp+'Compat/native/lib'); FileClose(FileCreate(Temp+'Compat/native/lib/libpenguin-native.a'));
+  ForceDirectories(Temp+'Compat/native/include'); FileClose(FileCreate(Temp+'Compat/native/include/conio.h'));
+  Check((SuggestedTarget(wnConsole,Temp)=ptHost) and (SuggestedTarget(wnGraphics,Temp)=ptWindows) and (SuggestedTarget(wnOnly,Temp)=ptWindows),'the native library changes only what it has');
+  Check(FileNeedsWindows(Temp+'kind.cpp',nil,True,Temp),'graphics.h still goes to Windows');
+  Kind('#include <conio.h>',wnConsole,'conio.h','conio.h alone');
+  Check(not FileNeedsWindows(Temp+'kind.cpp',nil,True,Temp) and FileNeedsWindows(Temp+'kind.cpp'),'conio.h is native only where the library is');
+  FileClose(FileCreate(Temp+'Compat/native/include/graphics.h'));
+  Check(SuggestedTarget(wnGraphics,Temp)=ptWindows,'graphics.h needs its library too');
+  FileClose(FileCreate(Temp+'Compat/native/lib/libpenguin-graphics.a'));
+  Check(SuggestedTarget(wnGraphics,Temp)=ptHost,'graphics.h becomes native with its header and library');
+  DeleteFile(Temp+'Compat/native/lib/libpenguin-graphics.a');
+  DeleteFile(Temp+'Compat/native/include/graphics.h'); DeleteFile(Temp+'Compat/native/include/conio.h');
+  DeleteFile(Temp+'Compat/native/lib/libpenguin-native.a');
+  ShareWindowsPrinterDriver(Temp+'prefix'); Check(not DirectoryExists(Temp+'prefix'),'a prefix that does not exist is left alone');
+  Spool := Temp+'prefix/drive_c/windows/system32/spool/'; ForceDirectories(Spool+'drivers/arm64/3');
+  FileClose(FileCreate(Spool+'drivers/arm64/3/wineps.drv')); ShareWindowsPrinterDriver(Temp+'prefix');
+  Check(FileExists(Spool+'drivers/x64/3/wineps.drv') and not FileExists(Spool+'drivers/x64/3/wineps.drv.part'),'x64 programs find the printer driver of Wine for ARM64');
+  RunCommand('/bin/rm',['-r',Temp+'prefix'],Spool);
+  Ini := TMemIniFile.Create(Temp + 'targets.ini');
+  try
+    DiscoverWindowsGameConfig(Temp, Config);
+    Check(ConfigTarget(Config)=ptUndecided,'a new program has no target');
+    for T := Low(T) to High(T) do begin
+      SetConfigTarget(Config,T); WriteWindowsGameConfig(Ini,Config);
+      DiscoverWindowsGameConfig(Temp,Config); ReadWindowsGameConfig(Ini,Config);
+      Check(ConfigTarget(Config)=T,'project target persists: '+IntToStr(Ord(T)));
+    end;
+    Ini.WriteInteger('WindowsGame','Mode',Ord(cmAutomatic)); ReadWindowsGameConfig(Ini,Config);
+    Check(FileTarget(Ini,Temp+'a.cpp')=ptUndecided,'an unknown file has no target');
+    SetFileTarget(Ini,Temp+'a|b=c.cpp',ptOther); SetFileTarget(Ini,Temp+'a.cpp',ptWindows);
+    Check((FileTarget(Ini,Temp+'a|b=c.cpp')=ptOther) and (FileTarget(Ini,Temp+'./a.cpp')=ptWindows),'each file keeps its target');
+    Check((FileConfig(Ini,Temp+'a.cpp',Config).Mode=cmWindows) and (FileConfig(Ini,Temp+'z.cpp',Config).Mode=cmAutomatic),'only that file changes mode');
+    SetFileTarget(Ini,Temp+'a.cpp',ptUndecided);
+    Check((FileTarget(Ini,Temp+'a.cpp')=ptUndecided) and (FileTarget(Ini,Temp+'a|b=c.cpp')=ptOther),'forgetting a file keeps the others');
+    for I := 1 to 520 do SetFileTarget(Ini,Temp+IntToStr(I)+'.cpp',ptHost);
+    Check((FileTarget(Ini,Temp+'520.cpp')=ptHost) and (FileTarget(Ini,Temp+'1.cpp')=ptUndecided),'the list of files is bounded');
+  finally Ini.Free end;
+end;
 begin
   Temp := GetTempDir(False) + 'penguin-game-test-' + IntToStr(GetProcessID) + '/';
   ForceDirectories(Temp);
+  TargetTests;
   Ini := TMemIniFile.Create(Temp + 'test.ini'); Args := TStringList.Create;
   try
     DiscoverWindowsGameConfig(Temp, Config);

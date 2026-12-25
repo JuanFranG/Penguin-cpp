@@ -11,18 +11,19 @@
 <a class="skip" href="#main">Ir al contenido</a>
 <header class="site-header"><a class="brand" href="https://juanfrang.github.io/Penguin-cpp/"><img src="../assets/penguin.png" alt="" width="44" height="44"><span>Penguin cpp<small>COMPATIBILIDAD WINDOWS</small></span></a><nav aria-label="Proyecto"><a href="https://juanfrang.github.io/Penguin-cpp/">Proyecto</a><a href="../guide/es/index.html">Tutorial</a><a href="index.html">Ventanas</a><a href="https://github.com/JuanFranG/Penguin-cpp/releases">Descargas y versiones</a><a href="https://github.com/JuanFranG/Penguin-cpp/issues">Informar de un problema</a></nav></header>
 <div class="manual-shell">
-<aside><details class="contents" open><summary>En esta página</summary><nav aria-label="Índice de la página"><a href="#start">01 · Qué es</a><a href="#use">02 · Cómo usarlo</a><a href="#pause">03 · <span translate="no">system("pause")</span></a><a href="#conio">04 · conio y conio2</a><a href="#graphics">05 · <span translate="no">graphics.h</span></a><a href="#debug">06 · Depurar</a><a href="#games">07 · Pong y Tetris</a><a href="#snake">08 · Snake de terminal</a><a href="#status">09 · Qué funciona y qué falta</a><a href="#next">10 · Lo siguiente</a></nav><p class="sidebar-note">Penguin cpp 0.6.2<br>Linux y macOS</p></details></aside>
+<aside><details class="contents" open><summary>En esta página</summary><nav aria-label="Índice de la página"><a href="#start">01 · Qué es</a><a href="#use">02 · Cómo usarlo</a><a href="#pause">03 · <span translate="no">system("pause")</span></a><a href="#conio">04 · conio y conio2</a><a href="#graphics">05 · <span translate="no">graphics.h</span></a><a href="#debug">06 · Depurar</a><a href="#games">07 · Pong y Tetris</a><a href="#snake">08 · Snake de terminal</a><a href="#status">09 · Qué funciona y qué falta</a><a href="#next">10 · Lo siguiente</a></nav><p class="sidebar-note">Penguin cpp 0.6.3<br>Linux y macOS</p></details></aside>
 <main id="main">
 
 <section class="intro" id="start"><p class="eyebrow">COMPATIBILIDAD WINDOWS · EXPERIMENTAL</p><h1>Ejercicios de Windows,<br>en Linux y macOS.</h1><p class="lead">Muchos ejercicios de clase usan <code translate="no">windows.h</code>, <code translate="no">conio.h</code> o <code translate="no">system("pause")</code>. Penguin los compila como programas Windows y los ejecuta en tu equipo, sin instalar Windows.</p><div class="intro-links"><a class="button" href="#use">Empieza aquí</a><a href="#status">Qué funciona y qué falta →</a></div>
-<p class="edition">Para la versión <a href="https://github.com/JuanFranG/Penguin-cpp/releases/tag/v0.6.2">0.6.2</a>. <span class="web-only">Las capturas son reales, la de <code translate="no">graphics.h</code> de la 0.6.2 y las demás de Penguin cpp 0.6.1 en macOS 26 con Apple Silicon, compilando con F11 y ejecutando en la Terminal.</span></p>
+<p class="edition">Para la versión <a href="https://github.com/JuanFranG/Penguin-cpp/releases/tag/v0.6.3">0.6.3</a>. <span class="web-only">Las capturas son reales, la de <code translate="no">graphics.h</code> de la 0.6.2 y las demás de Penguin cpp 0.6.1 en macOS 26 con Apple Silicon, compilando con F11 y ejecutando en la Terminal.</span></p>
 <p class="note">Es una compatibilidad <strong>experimental</strong>: compila con LLVM-MinGW (software libre) y ejecuta con un motor Wine privado que no toca el Wine de tu sistema. No garantiza que cualquier programa Windows funcione igual que en Windows.</p>
 </section>
 
 <section id="use"><p class="eyebrow">02 / EMPIEZA AQUÍ</p><h2>Cómo usarlo</h2>
 <ol class="steps">
 <li><strong>Instala el entorno completo.</strong> En Linux, el paquete del repositorio APT, que trae el compilador y el motor. En macOS, el PKG o DMG <code translate="no">COMPLETE-UNSIGNED</code>. <a href="https://juanfrang.github.io/Penguin-cpp/#descargas">Instrucciones de instalación →</a></li>
-<li><strong>Deja el modo en Automatic.</strong> Está en <span class="ui" translate="no">Tools → Windows compatibility</span>. Si tu programa incluye una cabecera Windows (<code translate="no">windows.h</code>, <code translate="no">conio.h</code>, <code translate="no">conio2.h</code>, <code translate="no">winsock2.h</code>…), Penguin elige el compilador Windows solo. También lo hace si llama a <code translate="no">system("pause")</code> o <code translate="no">system("cls")</code> sin esas cabeceras. El código entre <code translate="no">#ifdef _WIN32</code> no cuenta: ese programa ya sabe funcionar en tu sistema. Usa <span class="ui" translate="no">Windows</span> si quieres forzarlo.</li>
+<li><strong>Elige Windows como destino.</strong> Si el programa usa <code translate="no">windows.h</code>, Penguin lo recomienda al preguntarte para qué equipo es. Para <code translate="no">conio.h</code>, <code translate="no">graphics.h</code> y <code translate="no">system("pause")</code> ya no hace falta: desde la 0.6.3 también funcionan como programas propios de tu sistema. <a href="../guide/es/target.html">Cómo elegir →</a></li>
+<li><strong>O deja el modo en Automatic.</strong> Está en <span class="ui" translate="no">Tools → Windows compatibility</span>. Si tu programa incluye una cabecera que solo existe en Windows (<code translate="no">windows.h</code>, <code translate="no">winsock2.h</code>…), Penguin elige el compilador Windows solo. El código entre <code translate="no">#ifdef _WIN32</code> no cuenta: ese programa ya sabe funcionar en tu sistema. Usa <span class="ui" translate="no">Windows</span> si quieres forzarlo.</li>
 <li><strong>Pulsa <kbd>F11</kbd>.</strong> La primera vez el entorno se prepara; espera a que termine. Después, los programas de consola se abren en una terminal y los de ventanas, en su propia ventana.</li>
 </ol>
 <figure class="screenshot"><a href="../assets/compat/ide-pausa.png" data-viewer><img src="../assets/compat/ide-pausa.png" width="1100" height="591" loading="lazy" decoding="async" alt="Penguin cpp 0.6.1 con pausa.cpp abierto. El registro de compilación muestra x86_64-w64-mingw32-clang++ con 0 errores y 0 advertencias."></a><figcaption>El registro confirma el compilador Windows (<code translate="no">x86_64-w64-mingw32-clang++</code>): 0 errores, 0 advertencias.</figcaption></figure>
@@ -50,7 +51,7 @@ int main()
 <section id="conio"><p class="eyebrow">04 / COLORES Y POSICIONES</p><h2><code translate="no">conio.h</code> y <code translate="no">conio2.h</code></h2>
 <div class="table-wrap"><table><thead><tr><th>Cabecera</th><th>Qué trae</th></tr></thead><tbody>
 <tr><td translate="no">&lt;conio.h&gt;</td><td>La de MinGW: <code translate="no">_getch</code>, <code translate="no">_kbhit</code>, <code translate="no">cputs</code>, <code translate="no">cprintf</code>, <code translate="no">cgets</code>… Sin funciones de Borland, así que <strong>tu propio <code translate="no">gotoxy</code> compila</strong>.</td></tr>
-<tr><td translate="no">&lt;conio2.h&gt;</td><td>Opcional, como el antiguo paquete conio2 de Dev-C++: <code translate="no">clrscr</code>, <code translate="no">gotoxy</code>, <code translate="no">wherex</code>, <code translate="no">wherey</code>, <code translate="no">textcolor</code>, <code translate="no">textbackground</code> y los 16 colores (<code translate="no">BLACK</code> … <code translate="no">WHITE</code>).</td></tr>
+<tr><td translate="no">&lt;conio2.h&gt;</td><td>Opcional, como el antiguo paquete conio2 de Dev-C++: <code translate="no">clrscr</code>, <code translate="no">gotoxy</code>, <code translate="no">wherex</code>, <code translate="no">wherey</code>, <code translate="no">textcolor</code>, <code translate="no">textbackground</code>, los 16 colores (<code translate="no">BLACK</code> … <code translate="no">WHITE</code>) y, desde la 0.6.3, el resto de Borland: <code translate="no">window</code>, <code translate="no">clreol</code>, <code translate="no">insline</code>, <code translate="no">delline</code>, <code translate="no">gettext</code>, <code translate="no">puttext</code>, <code translate="no">movetext</code>, <code translate="no">textattr</code>, <code translate="no">gettextinfo</code>…</td></tr>
 </tbody></table></div>
 <h3>Con <code translate="no">conio2.h</code></h3>
 <pre><code translate="no">#include &lt;conio2.h&gt;
@@ -94,6 +95,12 @@ int main()
 <li><strong>Avanza.</strong> El programa se detiene en <code translate="no">main</code> y después en tu línea. Las variables, la pila y la ventana CPU funcionan como con un programa nativo. Si hay un fallo de memoria, se detiene en la línea que lo causa.</li>
 </ol>
 <p class="note">Si tienes elegido GCC en lugar del compilador incluido, Penguin te avisa. Pulsa «Llévame allí» para abrir <span class="ui" translate="no">Windows compatibility</span>, después <span class="ui" translate="no">Use included environment</span> y guarda: recompila con LLVM y empieza a depurar.</p>
+<h3>Si el programa ya está abierto</h3>
+<p>Ejecútalo desde Penguin, compilado con información de depuración. Si se queda en un bucle, elige <span class="ui" translate="no">Execute → Attach to process</span>: Penguin lo detiene, muestra la línea y las variables, y puede dejarlo seguir.</p>
+<h3>Medir cuánto tarda cada función</h3>
+<p>Con el compilador <span class="ui" translate="no">Profiling</span>, <span class="ui" translate="no">Execute → Profile Analysis</span> muestra el tiempo propio, el total y las llamadas de cada función. <a href="../guide/es/profiling.html">Cómo leerlo →</a></p>
+<h3 id="resources">Menús, diálogos e icono</h3>
+<p>Un proyecto Windows compila sus archivos <code translate="no">.rc</code>. El icono, la versión y el aspecto del <code translate="no">.exe</code> se eligen en <span class="ui" translate="no">Project Options → Windows program</span>. <a href="../examples/windows-resources.zip">Descargar el ejemplo</a>.</p>
 </section>
 
 <section id="games"><p class="eyebrow">07 / VENTANAS, SHADERS Y MÚSICA</p><h2>Pong y Tetris</h2>
@@ -115,28 +122,30 @@ int main()
 </section>
 
 <section id="status"><p class="eyebrow">09 / CON HONESTIDAD</p><h2>Qué funciona y qué falta</h2>
-<p>Una matriz de 20 casos lo comprueba en <strong>macOS ARM64</strong> y en <strong>Linux amd64</strong> (Ubuntu 24.04 en contenedor, no en hardware real).</p>
+<p>Una matriz de 21 casos lo comprueba en <strong>macOS ARM64</strong> y en <strong>Linux amd64</strong> (Ubuntu 24.04 en contenedor, no en hardware real).</p>
 <div class="table-wrap"><table><thead><tr><th>Área</th><th>Estado</th></tr></thead><tbody>
 <tr><td>Biblioteca estándar, <code translate="no">cin</code>/<code translate="no">cout</code>, archivos, hora, hilos</td><td>Funciona</td></tr>
 <tr><td>Consola: <code translate="no">_getch</code>, <code translate="no">_kbhit</code>, colores, cursor, <code translate="no">system("pause")</code> y <code translate="no">system("cls")</code></td><td>Funciona (<code translate="no">pause</code> desde 0.6.1)</td></tr>
 <tr><td><code translate="no">conio.h</code> de MinGW y <code translate="no">conio2.h</code> de Borland</td><td>Funciona (<code translate="no">conio2.h</code> desde 0.6.1)</td></tr>
 <tr><td>Ventanas Win32, OpenGL/WGL, sonido WinMM, Winsock, registro</td><td>Funciona; las bibliotecas se enlazan solas desde 0.6.1. El sonido se comprueba por API, no por audio real.</td></tr>
 <tr><td><code translate="no">cscanf</code></td><td>Funciona desde 0.6.2</td></tr>
+<tr><td>Las 30 funciones de pantalla de Borland en <code translate="no">conio2.h</code></td><td>Funciona desde 0.6.3</td></tr>
+<tr><td>Recursos <code translate="no">.rc</code>, icono y versión</td><td>Funciona desde 0.6.3, en proyectos</td></tr>
 <tr><td><code translate="no">graphics.h</code> / WinBGIm</td><td>Funciona desde 0.6.2, con <a href="https://github.com/JuanFranG/Penguin-cpp/blob/main/Compat/GRAPHICS-H.md">algunas diferencias</a></td></tr>
-<tr><td>Depurar y perfilar programas Windows desde el IDE</td><td>Funciona desde 0.6.2 con el compilador incluido; el perfil cuenta llamadas, no tiempos</td></tr>
+<tr><td>Depurar y perfilar programas Windows desde el IDE</td><td>Funciona desde 0.6.2 con el compilador incluido. Adjuntar a un programa abierto y los tiempos del perfil, desde 0.6.3</td></tr>
 </tbody></table></div>
 <p>El detalle técnico está en <a href="https://github.com/JuanFranG/Penguin-cpp/blob/main/Compat/WINDOWS-MODE.md">WINDOWS-MODE.md</a> y la auditoría por función en <a href="https://github.com/JuanFranG/Penguin-cpp/blob/main/Compat/API-AUDIT.md">API-AUDIT.md</a>.</p>
 </section>
 
 <section id="next"><p class="eyebrow">10 / HACIA DÓNDE VAMOS</p><h2>Lo siguiente</h2>
 <ol class="steps">
-<li><strong>Probar en equipos reales.</strong> Confirmar <code translate="no">pause</code>, <code translate="no">graphics.h</code> y la entrada de teclado en la Terminal de macOS y en Linux Mint físico.</li>
+<li><strong>Probar en equipos reales.</strong> Confirmar los programas nativos, <code translate="no">pause</code>, <code translate="no">graphics.h</code> y la entrada de teclado en la Terminal de macOS y en Linux Mint físico.</li>
 <li><strong>Avisar a Wine del fallo de <code translate="no">pause</code>,</strong> para retirar el arreglo propio cuando lo corrijan.</li>
 </ol>
 <p>¿Tu ejercicio no funciona? <a href="https://github.com/JuanFranG/Penguin-cpp/issues">Abre un informe</a> con el <code translate="no">.cpp</code>, tu sistema y lo que esperabas ver.</p>
 </section>
 
-<footer><p>Penguin cpp · Compatibilidad Windows · 0.6.2</p><p><a href="index.html">Manual de usuario</a> · <a href="https://github.com/JuanFranG/Penguin-cpp">Código y créditos</a> · <a href="../assets/README.md">Procedencia de las capturas</a></p></footer>
+<footer><p>Penguin cpp · Compatibilidad Windows · 0.6.3</p><p><a href="index.html">Manual de usuario</a> · <a href="https://github.com/JuanFranG/Penguin-cpp">Código y créditos</a> · <a href="../assets/README.md">Procedencia de las capturas</a></p></footer>
 </main></div>
 <dialog id="image-viewer" aria-labelledby="viewer-caption"><div class="viewer-bar"><a id="viewer-original" href="#" target="_blank" rel="noopener">Abrir imagen a tamaño completo</a><button type="button" id="viewer-close">Cerrar</button></div><img id="viewer-image" alt=""><p id="viewer-caption"></p></dialog>
 </body></html>

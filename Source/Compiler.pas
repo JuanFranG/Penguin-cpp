@@ -59,7 +59,12 @@ type
     fGameCompilerSet: TdevCompilerSet;
     fStandaloneConfig, fActiveConfig: TWindowsGameConfig;
     fWindowsActive: Boolean;
+    fExporting: Boolean;
+    fAttachProgram, fAttachDebugger, fAttachKey: String;
+    fAttachPort: Integer;
+    fNativeNeed: TWindowsNeed; // what the native library gives this program
     fSucceeded: Boolean;
+    fResourceFile, fResourceMessage: String; // what windres is compiling, and the first half of its error
     function HasConsoleSupport: Boolean;
     function HasDebugServer: Boolean;
     function ConsoleDefines: String;
@@ -70,6 +75,11 @@ type
     procedure SetCompilerSet(Value: TdevCompilerSet);
     function ConfigureWindowsGameCompiler: Boolean;
     function CheckResources: Boolean;
+    function ResourceScriptFile: String;
+    function Windres(Full: Boolean = False): String;
+    function ResourceArgs(const FileName: String): TStringArray;
+    function WriteResourceScript: Boolean;
+    procedure ResourceError(const Text: String);
     procedure DoLogEntry(const msg: String);
     procedure DoOutput(const s1, s2, s3, s4: String);
     function GetMakeFile: String;
@@ -85,9 +95,18 @@ type
     property WindowsActive: Boolean read fWindowsActive;
     // DebugPort: the program waits there for LLDB before main (0: a plain run)
     procedure RunWindowsGame(DebugPort: Integer = 0);
+    // The Windows program that RunWindowsGame left running can be attached to
+    function CanAttachWindows: Boolean;
+    property AttachProgram: String read fAttachProgram;
+    property AttachDebugger: String read fAttachDebugger;
+    property AttachPort: Integer read fAttachPort;
+    property AttachKey: String read fAttachKey;
     function SourceExecutable: String;
     // A program of the Windows compiler's folder (lldb-dap, llvm-profdata); '' when it has none
     function WindowsTool(const Name: String): String;
+    function MeasuresTimes(const Params: String): Boolean;
+    // The options of the program, without the folders and libraries of this computer
+    procedure ExportFlags(out C, Cpp, Libs: String);
     property StandaloneConfig: TWindowsGameConfig read fStandaloneConfig write fStandaloneConfig;
     destructor Destroy; override;
     procedure BuildMakeFile(ForClean: Boolean = False);
@@ -124,6 +143,8 @@ type
     fDevRun: TDevRun;
     fAbortThread: boolean;
     procedure WriteLinkRule(var F: TextFile);
+    function OwnRuleName: String;
+    procedure WriteResourceRules(var F: TextFile);
     procedure GetCompileParams;
     procedure GetLibrariesParams(Quote: TArgQuote = nil);
     procedure GetIncludesParams(Quote: TArgQuote = nil);
@@ -141,10 +162,16 @@ type
     procedure WriteMakeObjFilesRules(var F: TextFile); // append linkage rules
   end;
 
+// 32 letters that another program cannot guess
+function RandomKey: String;
+
+// A .rc or .res unit that goes in the program
+function ActiveResource(Project: TProject; I: Integer): Boolean;
+
 implementation
 
 uses
-  MultiLangSupport, Macros, devExec, main, StrUtils, Process, devPlatform, SHA1, IniFiles, WindowsSetupFrm;
+  MultiLangSupport, Macros, devExec, main, StrUtils, Process, devPlatform, SHA1, IniFiles, WindowsSetupFrm, Debugger, ProgramTarget, ProgramExport, WindowsResources;
 
 constructor TCompiler.Create;
 var Ini: TMemIniFile;
@@ -233,22 +260,29 @@ begin
 end;
 
 function TCompiler.SelectCompatibility: Boolean;
+var Reason: String;
 begin
   Result := False;
   fWindowsActive := False;
+  fNativeNeed := wnNone;
   if (fTarget = ctProject) and Assigned(fProject) then begin
     fProject.ResolveCompatibility;
     fActiveConfig := fProject.Options.WindowsGame;
     fWindowsActive := fActiveConfig.Enabled;
   end else if fTarget = ctFile then begin
-    fActiveConfig := fStandaloneConfig;
+    fActiveConfig := FileConfig(devData.Ini, fSourceFile, fStandaloneConfig);
     case fActiveConfig.Mode of
       cmWindows: fWindowsActive := True;
       cmAutomatic: fWindowsActive := FileNeedsWindows(fSourceFile, nil,
-          (fActiveConfig.Toolchain <> '') and (fActiveConfig.Runner <> '')) or
+          (fActiveConfig.Toolchain <> '') and (fActiveConfig.Runner <> ''), devDirs.Exec) or
         (Assigned(fCompilerSet) and (Pos('w64-mingw32', fCompilerSet.gccName) > 0));
     end;
     fActiveConfig.Enabled := fWindowsActive;
+  end;
+  if not fWindowsActive then begin
+    if (fTarget = ctProject) and Assigned(fProject) then fNativeNeed := fProject.WindowsNeed(Reason)
+    else if fTarget = ctFile then fNativeNeed := WindowsNeed(fSourceFile, nil, True, Reason);
+    if not NativeCompatibilityReady(fNativeNeed, devDirs.Exec) then fNativeNeed := wnNone;
   end;
   if not fWindowsActive and Assigned(fCompilerSet) and
     (Pos('w64-mingw32', fCompilerSet.gccName) > 0) then begin
@@ -324,6 +358,20 @@ begin
   Result := True;
 end;
 
+function RandomKey: String;
+var
+  ID: TGUID;
+begin
+  if CreateGUID(ID) <> 0 then
+    raise Exception.Create('No random numbers');
+  Result := LowerCase(StringReplace(Copy(GUIDToString(ID), 2, 36), '-', '', [rfReplaceAll]));
+end;
+
+function TCompiler.CanAttachWindows: Boolean;
+begin
+  Result := (fAttachPort > 0) and devExecutor.Running;
+end;
+
 procedure TCompiler.RunWindowsGame(DebugPort: Integer);
 var Command, Args: TStringList; Error: TWindowsGameError; ProgramName, Terminal, Prefix, FileName, Params: String; GUI: Boolean;
 begin
@@ -333,7 +381,16 @@ begin
     GUI := Assigned(fProject) and (fProject.Options.typ = dptGUI);
     if Assigned(fProject) then begin FileName := fProject.Executable; Params := fProject.Options.CmdLineArgs end
     else begin FileName := SourceExecutable; Params := fRunParams end;
-    Error := WindowsGameCommand(fActiveConfig, FileName, Params, Prefix, Command, DebugPort);
+    fAttachPort := 0;
+    fAttachKey := '';
+    fAttachDebugger := WindowsTool('lldb-dap');
+    if (DebugPort = 0) and HasDebugServer and (fAttachDebugger <> '') then begin
+      DebugPort := FreeLoopbackPort;
+      fAttachPort := DebugPort;
+      fAttachKey := RandomKey;
+      fAttachProgram := FileName;
+    end;
+    Error := WindowsGameCommand(fActiveConfig, FileName, Params, Prefix, Command, DebugPort, fAttachKey);
     if Error <> wgOK then begin
       MessageDlg(WindowsGameErrorText(Error), mtError, [mbOK], 0); Exit;
     end;
@@ -371,22 +428,54 @@ begin
   result := fMakefile;
 end;
 
+// A .rc or .res unit that goes in the program
+function ActiveResource(Project: TProject; I: Integer): Boolean;
+begin
+  Result := (GetFileTyp(Project.Units[I].FileName) = utResSrc) and
+    (Project.Units[I].Compile or (SameText(ExtractFileExt(Project.Units[I].FileName), RES_EXT) and Project.Units[I].Link));
+end;
+
+// The .rc or the .res of a Windows program, relative to the project: its units and
+// those listed as extra linker inputs
+procedure ResourceFiles(Project: TProject; const Ext: String; Files: TStrings);
+
+  procedure Add(const Name: String);
+  begin
+    if SameText(ExtractFileExt(Name), Ext) then
+      Files.Add(ExtractRelativePath(Project.FileName, Project.ResolvePath(Name)));
+  end;
+
+var
+  I: Integer;
+begin
+  Files.Clear;
+  if not Project.Options.WindowsGame.Enabled then
+    Exit;
+  for I := 0 to Project.Units.Count - 1 do
+    if ActiveResource(Project, I) then
+      Add(Project.Units[I].FileName);
+  for I := 0 to Project.Options.ObjFiles.Count - 1 do
+    if GetFileTyp(Project.Options.ObjFiles[I]) = utResSrc then
+      Add(Project.Options.ObjFiles[I]);
+end;
+
+// Resources only exist in Windows programs
 function TCompiler.CheckResources: Boolean;
 var
   Input, MessageText: String;
-  I: Integer;
+  I, ID: Integer;
 begin
   Result := True;
+  if fWindowsActive and (fTarget = ctProject) then
+    Exit;
   Input := '';
+  ID := 80294; // on its own, a resource file is not a program
   if (fTarget = ctFile) and (GetFileTyp(fSourceFile) = utResSrc) then
     Input := fSourceFile
-  else if (fTarget = ctProject) and Assigned(fProject) then begin
-    // A native custom Makefile owns resource compilation and linking itself.
-    if fProject.Options.UseCustomMakefile and not fWindowsActive then Exit;
+  else if (fTarget = ctProject) and Assigned(fProject) and not fProject.Options.UseCustomMakefile then begin
+    ID := ID_ERR_UNSUPPORTEDRESOURCES;
     for I := 0 to fProject.Units.Count - 1 do
-      if (GetFileTyp(fProject.Units[I].FileName) = utResSrc) and
-        (fProject.Units[I].Compile or
-         (SameText(ExtractFileExt(fProject.Units[I].FileName), RES_EXT) and fProject.Units[I].Link)) then begin
+      if ActiveResource(fProject, I) then begin
         Input := fProject.Units[I].FileName;
         Break;
       end;
@@ -395,20 +484,110 @@ begin
         if GetFileTyp(fProject.Options.ObjFiles[I]) = utResSrc then begin
           Input := fProject.Options.ObjFiles[I]; Break;
         end;
-    if fWindowsActive and (Input = '') then
-      with fProject.Options do begin
-        if PrivateResource <> '' then Input := PrivateResource
-        else if Icon <> '' then Input := Icon
-        else if IncludeVersionInfo or SupportXPThemes then Input := fProject.FileName;
-      end;
   end;
   if Input = '' then Exit;
   Result := False;
   fSucceeded := False;
   fErrCount := 1;
-  MessageText := Format(Lang[ID_ERR_UNSUPPORTEDRESOURCES], [Input]);
+  MessageText := Format(Lang[ID], [ExtractFileName(Input)]);
   DoLogEntry('[Error] ' + MessageText);
   MessageDlg(MessageText, mtError, [mbOK], 0);
+end;
+
+// The .rc written from the icon, version and visual styles of the project
+function TCompiler.ResourceScriptFile: String;
+begin
+  Result := ExtractRelativePath(fProject.FileName, fProject.Executable + '.penguin-resources.rc');
+end;
+
+// x86_64-w64-mingw32-clang, -gcc or -gcc-posix: windres is next to them
+function TCompiler.Windres(Full: Boolean): String;
+begin
+  Result := Copy(fCompilerSet.gccName, 1, Pos('mingw32-', fCompilerSet.gccName) + 7) + 'windres';
+  if Full and (fCompilerSet.BinDir.Count > 0) then
+    Result := IncludeTrailingPathDelimiter(fCompilerSet.BinDir[0]) + Result;
+end;
+
+function TCompiler.ResourceArgs(const FileName: String): TStringArray;
+var
+  Dirs, Files: TStringList;
+  I: Integer;
+  Dir: String;
+begin
+  Dirs := TStringList.Create;
+  try
+    Result := ['-O', 'coff'];
+    if SameText(ExtractFileExt(FileName), RES_EXT) then
+      Insert(['-J', 'res'], Result, 0)
+    else begin
+      Insert(['-c', ResourceCodePage(fProject.ResolvePath(FileName))], Result, Length(Result));
+      // Next to each .rc, as in Visual Studio, and then the folders of the project
+      Dirs.Duplicates := dupIgnore;
+      Files := TStringList.Create;
+      try
+        ResourceFiles(fProject, RC_EXT, Files);
+        Dirs.Add('.');
+        for I := 0 to Files.Count - 1 do begin
+          Dir := ExtractFileDir(Files[I]);
+          if (Dir <> '') and (Dirs.IndexOf(Dir) < 0) then
+            Dirs.Add(Dir);
+        end;
+      finally
+        Files.Free;
+      end;
+      Dirs.AddStrings(fProject.Options.ResourceIncludes);
+      Dirs.AddStrings(fProject.Options.Includes);
+      Dirs.AddStrings(fCompilerSet.CDir);
+    end;
+    for I := 0 to Dirs.Count - 1 do
+      if Dirs[I] <> '' then
+        Insert(['-I', Dirs[I]], Result, Length(Result));
+  finally
+    Dirs.Free;
+  end;
+end;
+
+function TCompiler.WriteResourceScript: Boolean;
+var
+  Icon, Text, Name: String;
+  Files: TStringList;
+  Old: TStringList;
+begin
+  Name := fProject.ResolvePath(ResourceScriptFile);
+  Icon := fProject.Options.Icon;
+  if Icon <> '' then begin
+    Icon := fProject.ResolvePath(Icon);
+    if FileExists(Icon) then
+      Icon := ExtractRelativePath(fProject.FileName, Icon)
+    else begin
+      DoLogEntry('[Warning] ' + Format(Lang[80295], [Icon]));
+      Icon := '';
+    end;
+  end;
+  Files := TStringList.Create;
+  try
+    ResourceFiles(fProject, RC_EXT, Files);
+    Text := ResourceScript(fProject.Options, fProject.Name, Icon, fProject.Directory, Files);
+  finally
+    Files.Free;
+  end;
+  Result := Text <> '';
+  if not Result then begin
+    DeleteFile(Name);
+    Exit;
+  end;
+  // Only when it changes: otherwise make would build it every time
+  Old := TStringList.Create;
+  try
+    if FileExists(Name) then
+      Old.LoadFromFile(Name);
+    if Old.Text <> Text then begin
+      Old.Text := Text;
+      Old.SaveToFile(Name);
+    end;
+  finally
+    Old.Free;
+  end;
 end;
 
 procedure TCompiler.BuildMakeFile(ForClean: Boolean);
@@ -439,6 +618,12 @@ begin
 
   if not ConfigureWindowsGameCompiler then begin
     fMakeFile := ''; Exit;
+  end;
+
+  if fWindowsActive then try
+    WriteResourceScript;
+  except
+    on E: EStreamError do DoLogEntry('[Warning] ' + E.Message);
   end;
 
   // Names make cannot hold: no Makefile, and Compile stops (fMakefile = '')
@@ -505,22 +690,45 @@ begin
     Result := MakeObjectName(Project.FileName, Project.ResolvePath(Project.Units[I].FileName), Project.Options.ObjectOutput, OBJ_EXT);
 end;
 
-// Units that are compiled into objects: C and C++ sources (headers are not,
-// and resource scripts are for Windows)
+// What windres compiles for a Windows program, relative to the project: its .res
+// and the script that joins its .rc and its options
+procedure ListResources(Project: TProject; const Script: String; Files: TStrings);
+begin
+  ResourceFiles(Project, RES_EXT, Files);
+  if Project.Options.WindowsGame.Enabled and FileExists(Project.ResolvePath(Script)) then
+    Files.Add(Script);
+end;
+
+function ResourceObject(Project: TProject; const FileName: String): String;
+begin
+  Result := MakeObjectName(Project.FileName, Project.ResolvePath(FileName), Project.Options.ObjectOutput, '.win.o');
+end;
+
+// Units that are compiled into objects: C and C++ sources (headers are not, and
+// resources have their own list)
 function UnitIsBuilt(Project: TProject; I: integer): Boolean;
 begin
   Result := Project.Units[I].Compile and (GetFileTyp(Project.Units[I].FileName) in [utcSrc, utcppSrc]);
 end;
 
 // The object files to link, and the program, quoted for a recipe
-function LinkObjects(Project: TProject): String;
+function LinkObjects(Project: TProject; const Script: String): String;
 var
+  Resources: TStringList;
   I: integer;
 begin
   Result := '';
   for I := 0 to Project.Units.Count - 1 do
     if UnitIsBuilt(Project, I) and Project.Units[I].Link then
       Result := Result + ' ' + MakeShellArg(UnitObject(Project, I));
+  Resources := TStringList.Create;
+  try
+    ListResources(Project, Script, Resources);
+    for I := 0 to Resources.Count - 1 do
+      Result := Result + ' ' + MakeShellArg(ResourceObject(Project, Resources[I]));
+  finally
+    Resources.Free;
+  end;
 end;
 
 // A program name that ends in ")" (Tarea (1)) is an archive member to make
@@ -544,6 +752,7 @@ function TCompiler.CheckMakeNames: Boolean;
 
 var
   I: integer;
+  Resources: TStringList;
 begin
   Result := False;
   if not Check(ExtractRelativePath(fProject.FileName, fProject.Executable)) then
@@ -552,6 +761,15 @@ begin
     if UnitIsBuilt(fProject, I) then
       if not Check(UnitSource(fProject, I)) or not Check(UnitObject(fProject, I)) then
         Exit;
+  Resources := TStringList.Create;
+  try
+    ListResources(fProject, ResourceScriptFile, Resources);
+    for I := 0 to Resources.Count - 1 do
+      if not Check(Resources[I]) or not Check(ResourceObject(fProject, Resources[I])) then
+        Exit;
+  finally
+    Resources.Free;
+  end;
   if HasConsoleSupport and (not Check(ConsoleSource) or not Check(ConsoleObject(True))) then Exit;
   for I := 0 to fProject.Options.MakeIncludes.Count - 1 do
     if not Check(fProject.Options.MakeIncludes[I]) then
@@ -576,6 +794,7 @@ end;
 procedure TCompiler.WriteMakeDefines(var F: TextFile);
 var
   Objects: String;
+  Resources: TStringList;
   I: integer;
 begin
   // Object files, for the rules
@@ -585,6 +804,16 @@ begin
       Objects := Objects + ' ' + MakeRuleName(UnitObject(fProject, I));
 
   if HasConsoleSupport then Objects := Objects + ' ' + MakeRuleName(ConsoleObject(True));
+  Resources := TStringList.Create;
+  try
+    ListResources(fProject, ResourceScriptFile, Resources);
+    for I := 0 to Resources.Count - 1 do
+      Objects := Objects + ' ' + MakeRuleName(ResourceObject(fProject, Resources[I]));
+    if Resources.Count > 0 then
+      Writeln(F, 'WINDRES  = ' + Windres);
+  finally
+    Resources.Free;
+  end;
 
   // Flags, with the folders quoted for /bin/sh
   GetCompileParams;
@@ -633,6 +862,59 @@ begin
     Writeln(F);
 end;
 
+// Each resource depends on its icons and headers: changing one builds it again
+procedure TCompiler.WriteResourceRules(var F: TextFile);
+var
+  Resources, Dirs, Needed: TStringList;
+  I, K: Integer;
+  Line, Name: String;
+  Args: TStringArray;
+begin
+  Resources := TStringList.Create;
+  Dirs := TStringList.Create;
+  Needed := TStringList.Create;
+  try
+    ListResources(fProject, ResourceScriptFile, Resources);
+    Dirs.Add(fProject.Directory);
+    for I := 0 to fProject.Options.ResourceIncludes.Count - 1 do
+      Dirs.Add(fProject.ResolvePath(fProject.Options.ResourceIncludes[I]));
+    for I := 0 to fProject.Options.Includes.Count - 1 do
+      Dirs.Add(fProject.ResolvePath(fProject.Options.Includes[I]));
+    for I := 0 to Resources.Count - 1 do begin
+      Needed.Clear;
+      CollectResourceFiles(fProject.ResolvePath(Resources[I]), Dirs, Needed);
+      Line := MakeRuleName(ResourceObject(fProject, Resources[I])) + ': ' + MakeRuleName(Resources[I]);
+      for K := 0 to Needed.Count - 1 do begin
+        Name := ExtractRelativePath(fProject.FileName, Needed[K]);
+        if not MakeUnsafe(Name) then
+          Line := Line + ' ' + MakeRuleName(Name);
+      end;
+      Writeln(F);
+      Writeln(F, Line);
+      Line := '';
+      Args := ResourceArgs(Resources[I]);
+      for K := 0 to High(Args) do
+        Line := Line + ' ' + MakeShellArg(Args[K]);
+      if fCheckSyntax then
+        Name := '/dev/null'
+      else
+        Name := MakeShellArg(ResourceObject(fProject, Resources[I]));
+      Writeln(F, #9 + '$(WINDRES)' + Line + ' -i ' + MakeShellArg(Resources[I]) + ' -o ' + Name);
+    end;
+  finally
+    Needed.Free;
+    Dirs.Free;
+    Resources.Free;
+  end;
+end;
+
+// The Makefile itself, so that a change of options builds again. $(MAKEFILE_LIST)
+// has its full path, which make splits at the spaces of the folder
+function TCompiler.OwnRuleName: String;
+begin
+  Result := MakeRuleName(ExtractFileName(fMakefile));
+end;
+
 procedure TCompiler.WriteMakeObjFilesRules(var F: TextFile);
 var
   I: integer;
@@ -640,7 +922,7 @@ var
 begin
   if HasConsoleSupport then begin
     Writeln(F);
-    Writeln(F, MakeRuleName(ConsoleObject(True)) + ': ' + MakeRuleName(ConsoleSource) + ' $(MAKEFILE_LIST)');
+    Writeln(F, MakeRuleName(ConsoleObject(True)) + ': ' + MakeRuleName(ConsoleSource) + ' ' + OwnRuleName);
     Writeln(F, #9 + '$(CC) -std=c11 -c ' + MakeShellArg(ConsoleSource) +
       ConsoleDefines + ' -o ' + MakeShellArg(ConsoleObject(True)));
   end;
@@ -673,11 +955,13 @@ begin
         Writeln(F, #9 + '$(CC) -c ' + MakeShellArg(Source) + ' -o ' + MakeShellArg(ObjFile) + ' $(CFLAGS)');
     end;
   end;
+  WriteResourceRules(F);
   Writeln(F);
 end;
 
 procedure TCompiler.WriteMakeClean(var F: TextFile);
 var
+  Resources: TStringList;
   I: integer;
   Files: String;
 begin
@@ -688,6 +972,14 @@ begin
       Files := Files + ' ' + MakeShellArg(UnitObject(fProject, I));
   if fWindowsActive and (fProject.Options.typ = dptCon) then
     Files := Files + ' ' + MakeShellArg(ConsoleObject(True));
+  Resources := TStringList.Create;
+  try
+    ListResources(fProject, ResourceScriptFile, Resources);
+    for I := 0 to Resources.Count - 1 do
+      Files := Files + ' ' + MakeShellArg(ResourceObject(fProject, Resources[I]));
+  finally
+    Resources.Free;
+  end;
   Writeln(F, 'clean: clean-custom');
   Writeln(F, #9 + CLEAN_PROGRAM + Files + ' ' + ProgramArg(fProject));
   Writeln(F);
@@ -697,12 +989,12 @@ procedure TCompiler.WriteLinkRule(var F: TextFile);
 var
   Driver: String;
 begin
-  if fWindowsActive then Writeln(F, '$(BIN): $(OBJ) $(MAKEFILE_LIST)')
+  if fWindowsActive then Writeln(F, '$(BIN): $(OBJ) ' + OwnRuleName)
   else Writeln(F, '$(BIN): $(OBJ)');
   if fCheckSyntax then Exit;
 
   if fProject.Options.typ = dptStat then begin
-    Writeln(F, #9 + 'ar r ' + ProgramArg(fProject) + LinkObjects(fProject));
+    Writeln(F, #9 + 'ar r ' + ProgramArg(fProject) + LinkObjects(fProject, ResourceScriptFile));
     Writeln(F, #9 + 'ranlib ' + ProgramArg(fProject));
     Exit;
   end;
@@ -710,7 +1002,7 @@ begin
   if fProject.Options.useGPP then Driver := '$(CPP)'
   else Driver := '$(CC)';
   if fProject.Options.typ = dptDyn then Driver := Driver + ' -shared';
-  Writeln(F, #9 + Driver + LinkObjects(fProject) + ' -o ' + ProgramArg(fProject) + ' $(LIBS)');
+  Writeln(F, #9 + Driver + LinkObjects(fProject, ResourceScriptFile) + ' -o ' + ProgramArg(fProject) + ' $(LIBS)');
 end;
 
 procedure TCompiler.GetCompileParams;
@@ -803,11 +1095,16 @@ begin
         [rfReplaceAll]));
   end;
 
-  // gprof cannot read a Windows program; clang's own counters work there.
-  if fWindowsActive and (PROFILE_OPTION <> WINDOWS_PROFILE_OPTION) then begin
-    fCompileParams := StringReplace(fCompileParams + ' ', ' ' + PROFILE_OPTION + ' ', ' ' + WINDOWS_PROFILE_OPTION + ' ', []);
-    fCppCompileParams := StringReplace(fCppCompileParams + ' ', ' ' + PROFILE_OPTION + ' ', ' ' + WINDOWS_PROFILE_OPTION + ' ', []);
+  // gprof cannot read a Windows program
+  if fWindowsActive then begin
+    fCompileParams := StringReplace(fCompileParams + ' ', ' ' + PROFILE_OPTION + ' ', ' ' + TIMES_OPTION + ' ', []);
+    fCppCompileParams := StringReplace(fCppCompileParams + ' ', ' ' + PROFILE_OPTION + ' ', ' ' + TIMES_OPTION + ' ', []);
   end;
+  // For graphics.h, which writes the times when closing its window ends the program
+  if MeasuresTimes(fCompileParams) then
+    fCompileParams := fCompileParams + ' -DPENGUIN_PROFILE';
+  if MeasuresTimes(fCppCompileParams) then
+    fCppCompileParams := fCppCompileParams + ' -DPENGUIN_PROFILE';
 
   fCompileParams := Trim(ParseMacros(fCompileParams));
   fCppCompileParams := Trim(ParseMacros(fCppCompileParams));
@@ -1316,6 +1613,48 @@ begin
   List.Free;
 end;
 
+// windres names the file and the line only sometimes: they are found here
+procedure TCompiler.ResourceError(const Text: String);
+var
+  Files: TStringList;
+  Args: TStringArray;
+  Line, P: Integer;
+  Name, Message: String;
+begin
+  Message := Text;
+  Name := fResourceFile;
+  Line := 0;
+  // GNU gives file.rc:12: syntax error
+  P := Pos(RC_EXT + ':', LowerCase(Message));
+  if (P > 0) and TryStrToInt(Copy(Message, P + 4, PosEx(':', Message, P + 4) - P - 4), Line) then begin
+    Name := Copy(Message, 1, P + 2);
+    Delete(Message, 1, PosEx(':', Message, P + 4));
+  end;
+  Message := Trim(Message);
+  // LLVM: it is in one of the joined files, the one that fails alone in the same way
+  if (Line = 0) and (Name = ResourceScriptFile) then begin
+    Files := TStringList.Create;
+    try
+      ResourceFiles(fProject, RC_EXT, Files);
+      for P := 0 to Files.Count - 1 do begin
+        Args := ResourceArgs(Files[P]);
+        Line := LocateResourceError(Windres(True), fProject.ResolvePath(Files[P]), Message, fProject.Directory, Args);
+        if Line > 0 then begin
+          Name := Files[P];
+          Break;
+        end;
+      end;
+    finally
+      Files.Free;
+    end;
+  end;
+  Inc(fErrCount);
+  if Line > 0 then
+    DoOutput(IntToStr(Line), '1', Name, '[Error] ' + Message)
+  else
+    DoOutput('', '', Name, '[Error] ' + Message);
+end;
+
 procedure TCompiler.ProcessOutput(const line: String);
 var
   OLine, OCol, OFile, OMsg, S: String;
@@ -1398,6 +1737,43 @@ begin
   OFile := '';
   OMsg := Trim(Line);
 
+  // Resources: make shows the command, and then come the errors
+  if (fTarget = ctProject) and fWindowsActive then begin
+    if StartsStr(Windres + ' ', OMsg) then begin
+      delim := Pos(' -i ''', OMsg);
+      fResourceFile := Copy(OMsg, delim + 5, PosEx(''' -o ', OMsg, delim + 5) - delim - 5);
+      fResourceMessage := '';
+      Exit;
+    end;
+    if fResourceFile <> '' then begin
+      if fResourceMessage <> '' then begin // LLVM: the reason is in the next line
+        S := fResourceMessage;
+        fResourceMessage := '';
+        if StartsText('error', OMsg) then
+          Delete(OMsg, 1, Pos(':', OMsg));
+        ResourceError(Trim(OMsg));
+        Exit;
+      end;
+      S := 'llvm-rc: Error parsing file: ';
+      if StartsStr(Windres + ': ', OMsg) then
+        S := Windres + ': ';
+      if StartsStr(S, OMsg) then begin
+        Delete(OMsg, 1, Length(S));
+        if not StartsText('preprocessing failed', OMsg) then // it already said why
+          ResourceError(OMsg);
+        Exit;
+      end;
+      if StartsStr('llvm-rc: Error in ', OMsg) then begin
+        fResourceMessage := OMsg;
+        Exit;
+      end;
+      if StartsStr('llvm-rc: ', OMsg) then
+        Exit;
+      if StartsStr(fCompilerSet.gccName + ' ', OMsg) or StartsStr(fCompilerSet.gppName + ' ', OMsg) then
+        fResourceFile := '';
+    end;
+  end;
+
   // Ignore generic 'we are starting program x' messages
   if (Pos(fCompilerSet.gccName + ' ', Line) = 1) or
     (Pos(fCompilerSet.gppName + ' ', Line) = 1) or
@@ -1448,6 +1824,7 @@ procedure TCompiler.GetLibrariesParams(Quote: TArgQuote = nil);
 var
   i, val: integer;
   option: TCompilerOption;
+  IsCpp: Boolean;
 begin
   if not Assigned(Quote) then
     Quote := CommandArg;
@@ -1493,13 +1870,83 @@ begin
     end;
   end;
 
-  if fWindowsActive and (PROFILE_OPTION <> WINDOWS_PROFILE_OPTION) then
-    fLibrariesParams := StringReplace(fLibrariesParams + ' ', ' ' + PROFILE_OPTION + ' ', ' ' + WINDOWS_PROFILE_OPTION + ' ', []);
+  if fWindowsActive then
+    fLibrariesParams := StringReplace(fLibrariesParams + ' ', ' ' + PROFILE_OPTION + ' ', ' ' + TIMES_OPTION + ' ', []);
   fLibrariesParams := Trim(fLibrariesParams);
+  if fWindowsActive then
+    fLibrariesParams := WithoutBgiLibraries(fLibrariesParams, True);
   if HasConsoleSupport then
     fLibrariesParams := fLibrariesParams + ' ' + Quote(ConsoleObject(Assigned(fProject)));
+  // Again for the debug server: GNU ld only looks in the libraries after an object
+  if HasConsoleSupport and HasDebugServer then
+    fLibrariesParams := fLibrariesParams + ' -lws2_32';
+  // Only for the programs that use it: it replaces system()
+  if (fNativeNeed <> wnNone) and not (Assigned(fProject) and (fProject.Options.typ in [dptStat, dptDyn])) then begin
+    if fNativeNeed = wnGraphics then
+      fLibrariesParams := WithoutBgiLibraries(fLibrariesParams, False) + ' ' + Quote(NativeCompatibilityLibrary(wnGraphics, devDirs.Exec)) +
+        // macOS only lets the first thread have windows: main runs in another
+        {$IFDEF DARWIN} ' -Wl,-e,_penguin_entry' {$ELSE} ' -lm -ldl' {$ENDIF};
+    fLibrariesParams := Trim(fLibrariesParams + ' ' + Quote(NativeCompatibilityLibrary(wnConsole, devDirs.Exec)) + ' -lpthread');
+  end;
   // The debug server learns the exit code from this wrapper.
   if HasConsoleSupport and HasDebugServer then fLibrariesParams := fLibrariesParams + ' -Wl,--wrap=exit';
+  // Last, because -x is also for the files after it. A header or a static library has no link
+  if MeasuresTimes(fLibrariesParams) and not fCheckSyntax and
+    (((fTarget = ctFile) and (GetFileTyp(fSourceFile) in [utcSrc, utcppSrc])) or
+     ((fTarget = ctProject) and Assigned(fProject) and (fProject.Options.typ <> dptStat))) then begin
+    if fTarget = ctProject then
+      IsCpp := fProject.Options.UseGpp
+    else
+      IsCpp := GetFileTyp(fSourceFile) = utcppSrc;
+    if IsCpp and fWindowsActive then
+      fLibrariesParams := fLibrariesParams + ' -Wl,--wrap=__cxa_begin_catch';
+    if IsCpp then
+      fLibrariesParams := fLibrariesParams + ' -x c++ '
+    else
+      fLibrariesParams := fLibrariesParams + ' -x c ';
+    if fWindowsActive then
+      fLibrariesParams := fLibrariesParams + Quote(fActiveConfig.DataDirectory + TIMES_SOURCE)
+    else
+      fLibrariesParams := fLibrariesParams + Quote(devDirs.Exec + TIMES_SOURCE);
+  end;
+end;
+
+// Not in what is exported: it needs files of Penguin
+function TCompiler.MeasuresTimes(const Params: String): Boolean;
+begin
+  Result := not fExporting and (Pos(' ' + TIMES_OPTION + ' ', ' ' + Params + ' ') > 0);
+end;
+
+// GetLibrariesParams quotes only folders
+function NoFolder(const Arg: String): String;
+begin
+  Result := '';
+end;
+
+procedure TCompiler.ExportFlags(out C, Cpp, Libs: String);
+var
+  Active, Syntax: Boolean;
+  Need: TWindowsNeed;
+begin
+  Active := fWindowsActive;
+  Syntax := fCheckSyntax;
+  Need := fNativeNeed;
+  fWindowsActive := False;
+  fCheckSyntax := False;
+  fNativeNeed := wnNone;
+  fExporting := True;
+  try
+    GetCompileParams;
+    GetLibrariesParams(NoFolder);
+    C := Trim(fCompileParams);
+    Cpp := Trim(fCppCompileParams);
+    Libs := Trim(fLibrariesParams);
+  finally
+    fExporting := False;
+    fWindowsActive := Active;
+    fCheckSyntax := Syntax;
+    fNativeNeed := Need;
+  end;
 end;
 
 procedure TCompiler.GetIncludesParams(Quote: TArgQuote = nil); // see GetLibrariesParams
@@ -1509,11 +1956,15 @@ begin
   if not Assigned(Quote) then
     Quote := CommandArg;
   fIncludesParams := '';
+  if fNativeNeed <> wnNone then
+    fIncludesParams := ' ' + Quote('-I' + devDirs.Exec + 'Compat/native/include');
   for i := 0 to fCompilerSet.CDir.Count - 1 do
     fIncludesParams := fIncludesParams + ' ' + Quote('-I' + fCompilerSet.CDir[i]);
   fCppIncludesParams := '';
   if not Assigned(fGameCompilerSet) and FileExists(devDirs.Exec + 'Compat/common/include/bits/stdc++.h') then
     fCppIncludesParams := ' ' + Quote('-I' + devDirs.Exec + 'Compat/common/include');
+  if fNativeNeed <> wnNone then
+    fCppIncludesParams := fCppIncludesParams + ' ' + Quote('-I' + devDirs.Exec + 'Compat/native/include');
   for i := 0 to fCompilerSet.CppDir.Count - 1 do
     fCppIncludesParams := fCppIncludesParams + ' ' + Quote('-I' + fCompilerSet.CppDir[i]);
 

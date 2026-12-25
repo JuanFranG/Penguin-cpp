@@ -11,6 +11,7 @@ type
     Mode: TCompatibilityMode;
     DataDirectory: String;
     Enabled, UsesGPTK: Boolean;
+    ForOtherUnix: Boolean; // native here, but the program is for the other Unix (ProgramTarget)
     Toolchain, Runner, Prefix: String;
   end;
   TWindowsGameError = (wgOK, wgToolchainMissing, wgToolchainNotNative,
@@ -20,13 +21,26 @@ function HasIncludedWindowsEnvironment(const DataDirectory: String): Boolean;
 procedure DiscoverWindowsGameConfig(const DataDirectory: String; out Config: TWindowsGameConfig);
 procedure ReadWindowsGameConfig(Ini: TCustomIniFile; var Config: TWindowsGameConfig);
 procedure WriteWindowsGameConfig(Ini: TCustomIniFile; const Config: TWindowsGameConfig);
+// What a program needs: nothing from Windows; something that Penguin's native
+// library can also give (conio.h and system("pause"), or graphics.h); or Windows
+// itself. Reason is the header or command found.
+type TWindowsNeed = (wnNone, wnConsole, wnGraphics, wnOnly);
+function WindowsNeed(const FileName: String; IncludeDirs: TStrings; ShellCommands: Boolean; out Reason: String): TWindowsNeed;
+// The native library is installed and has what Need asks for
+function NativeCompatibilityReady(Need: TWindowsNeed; const DataDirectory: String): Boolean;
+function NativeCompatibilityLibrary(Need: TWindowsNeed; const DataDirectory: String): String;
+// Nothing here can replace Windows for that program
+function WindowsRequired(Need: TWindowsNeed; const DataDirectory: String): Boolean;
 // ShellCommands: system("pause"), "cls"... also need Windows. Pass False when there is no Windows environment to run them.
-function FileNeedsWindows(const FileName: String; IncludeDirs: TStrings = nil; ShellCommands: Boolean = False): Boolean;
+function FileNeedsWindows(const FileName: String; IncludeDirs: TStrings = nil; ShellCommands: Boolean = False; const DataDirectory: String = ''): Boolean;
 function WindowsMakeProgram(const Config: TWindowsGameConfig): String;
 function WindowsDefaultPrefix(const UserDataDirectory: String): String;
 function WindowsPrefixIsReady(const Prefix: String): Boolean;
 function WindowsPrefixNeedsRecovery(const Prefix: String): Boolean;
 function PrepareManagedWindowsPrefix(const UserDataDirectory: String; out Backup: String): String;
+// Wine for ARM64 installs its printer driver only for ARM64 programs. The same
+// files work for the x64 ones, which look for them in their own folder.
+procedure ShareWindowsPrinterDriver(const Prefix: String);
 function WindowsRuntimeCommand(const Config: TWindowsGameConfig; const Prefix: String;
   Command: TStrings): TWindowsGameError;
 procedure WrapWindowsConsoleCommand(Command: TStrings);
@@ -36,7 +50,7 @@ function WindowsPEMachine(const FileName: String): Word;
 function ResolveWindowsCompilers(const Config: TWindowsGameConfig;
   out CCompiler, CppCompiler: String): TWindowsGameError;
 function WindowsGameCommand(const Config: TWindowsGameConfig; const ProgramFile,
-  Parameters, DefaultPrefix: String; Command: TStrings; DebugPort: Integer = 0): TWindowsGameError;
+  Parameters, DefaultPrefix: String; Command: TStrings; DebugPort: Integer = 0; const DebugKey: String = ''): TWindowsGameError;
 implementation
 uses BaseUnix, Process, StrUtils, Math;
 const Section = 'WindowsGame';
@@ -98,11 +112,38 @@ begin
   P := 1; Bad := False; Result := AnyOf; Accept('');
   if Bad or (P <= Length(Text)) then Result := Unknown;
 end;
-function FileNeedsWindows(const FileName: String; IncludeDirs: TStrings; ShellCommands: Boolean): Boolean;
-var Seen: TStringList;
+function NativeCompatibilityLibrary(Need: TWindowsNeed; const DataDirectory: String): String;
+const Names: array[wnConsole..wnGraphics] of String = ('native','graphics');
+begin
+  Result := IncludeTrailingPathDelimiter(DataDirectory) + 'Compat/native/lib/libpenguin-' + Names[Need] + '.a';
+end;
+function NativeCompatibilityReady(Need: TWindowsNeed; const DataDirectory: String): Boolean;
+const Headers: array[wnConsole..wnGraphics] of String = ('conio.h','graphics.h');
+begin
+  Result := (Need in [wnConsole,wnGraphics]) and FileExists(NativeCompatibilityLibrary(wnConsole,DataDirectory)) and
+    FileExists(NativeCompatibilityLibrary(Need,DataDirectory)) and
+    FileExists(IncludeTrailingPathDelimiter(DataDirectory) + 'Compat/native/include/' + Headers[Need]);
+end;
+function WindowsRequired(Need: TWindowsNeed; const DataDirectory: String): Boolean;
+begin
+  Result := (Need <> wnNone) and not NativeCompatibilityReady(Need,DataDirectory);
+end;
+function FileNeedsWindows(const FileName: String; IncludeDirs: TStrings; ShellCommands: Boolean; const DataDirectory: String): Boolean;
+var Reason: String;
+begin
+  Result := WindowsRequired(WindowsNeed(FileName,IncludeDirs,ShellCommands,Reason),DataDirectory);
+end;
+function WindowsNeed(const FileName: String; IncludeDirs: TStrings; ShellCommands: Boolean; out Reason: String): TWindowsNeed;
+var Seen: TStringList; Need: TWindowsNeed; Found: String;
+  // Keeps looking after conio.h or graphics.h: windows.h may come later
+  function Needs(Value: TWindowsNeed; const What: String): Boolean;
+  begin
+    if Value > Need then begin Need := Value; Found := What end;
+    Result := Need = wnOnly;
+  end;
   function Scan(const Name: String; Depth: Integer): Boolean;
   var F: TFileStream; Text, Header, Delimiter, FullName, Candidate: String;
-    I, J, K, Finish, Dir: Integer; StartOfLine, Active: Boolean; Quote: Char;
+    I, J, K, Finish, Dir: Integer; StartOfLine, Active: Boolean; Quote: Char; ShellNeed: TWindowsNeed;
     // One entry per open #if: Branch is No in a branch this host never compiles.
     Blocks: array of record Branch: Integer; Taken, Host: Boolean end;
     // A preprocessing comment is whitespace, including between # and include.
@@ -146,7 +187,7 @@ var Seen: TStringList;
       for B := 0 to High(Blocks) do if Blocks[B].Branch = No then Active := False;
     end;
     // system("pause") and other cmd.exe-only commands; "cls || clear" is portable.
-    function WindowsShellCall(Position: Integer): Boolean;
+    function WindowsShellCall(Position: Integer; out Need: TWindowsNeed; out What: String): Boolean;
     var Command: String; Start: Integer;
     begin
       Result := False;
@@ -161,15 +202,17 @@ var Seen: TStringList;
       Command := LowerCase(Copy(Text,Start,Position-Start));
       if Pos('clear',Command) > 0 then Exit;
       case ExtractWord(1,Command,[' ','@','>','&','|']) of
-        'pause','cls','color','title','chcp','mode': Result := True;
+        'pause','cls','color','title','chcp': begin Result := True; Need := wnConsole end;
+        'mode': begin Result := True; Need := wnOnly end;
       end;
+      What := 'system("' + Command + '")';
     end;
   begin
     Blocks := nil; Active := True;
     Result := False; FullName := ExpandFileName(Name);
     if (Depth > 64) or (Seen.IndexOf(FullName) >= 0) or not FileExists(FullName) then Exit;
     Seen.Add(FullName);
-    if SameText(ExtractFileExt(Name), '.rc') then Exit(True);
+    if SameText(ExtractFileExt(Name), '.rc') or SameText(ExtractFileExt(Name), '.res') then Exit(Needs(wnOnly,ExtractFileName(Name)));
     try
       F := TFileStream.Create(FullName, fmOpenRead or fmShareDenyNone);
       try
@@ -201,7 +244,7 @@ var Seen: TStringList;
         case Header of
           'if','ifdef','ifndef','elif','else','endif': Conditional(Header,J);
           // "#else #error Windows only": the program itself asks for Windows.
-          'error': if Active and (Length(Blocks) > 0) and Blocks[High(Blocks)].Host then Exit(True);
+          'error': if Active and (Length(Blocks) > 0) and Blocks[High(Blocks)].Host then Exit(Needs(wnOnly,'#error'));
         end;
         J := K;
         if Active and (Copy(Text,J,7) = 'include') then begin
@@ -211,9 +254,11 @@ var Seen: TStringList;
             while (J <= Length(Text)) and not (Text[J] in ['>', '"',#10,#13]) do Inc(J);
             Header := Copy(Text,K,J-K);
             case LowerCase(Header) of
-              'windows.h','conio.h','conio2.h','graphics.h','winbgim.h','winsock.h','winsock2.h',
+              'conio.h','conio2.h': Needs(wnConsole,Header);
+              'graphics.h','winbgim.h': Needs(wnGraphics,Header);
+              'windows.h','winsock.h','winsock2.h',
               'ws2tcpip.h','tchar.h','direct.h','io.h','process.h','dos.h','winuser.h',
-              'd3d9.h','d3d11.h','d3d12.h','shellapi.h','mmsystem.h': Exit(True);
+              'd3d9.h','d3d11.h','d3d12.h','shellapi.h','mmsystem.h': Exit(Needs(wnOnly,Header));
             end;
             if Quote = '"' then begin
               Candidate := ExtractFilePath(FullName) + Header;
@@ -227,7 +272,7 @@ var Seen: TStringList;
         end;
       end;
       StartOfLine := False;
-      if ShellCommands and Active and WindowsShellCall(I) then Exit(True);
+      if ShellCommands and Active and WindowsShellCall(I,ShellNeed,Header) and Needs(ShellNeed,Header) then Exit(True);
       // Raw C++ strings can span lines containing text that looks like a directive.
       if Copy(Text,I,2) = 'R"' then begin
         J := I+2; while (J <= Length(Text)) and (J-I <= 18) and (Text[J] <> '(') do Inc(J);
@@ -249,8 +294,10 @@ var Seen: TStringList;
     end;
   end;
 begin
+  Need := wnNone; Found := '';
   Seen := TStringList.Create;
-  try Seen.Sorted := True; Result := Scan(FileName,0) finally Seen.Free end;
+  try Seen.Sorted := True; Scan(FileName,0) finally Seen.Free end;
+  Result := Need; Reason := Found;
 end;
 procedure DiscoverWindowsGameConfig(const DataDirectory: String; out Config: TWindowsGameConfig);
 var Root: String;
@@ -258,7 +305,7 @@ var Root: String;
 begin
   Config.Mode := cmAutomatic; Config.DataDirectory := IncludeTrailingPathDelimiter(DataDirectory);
   Config.ConsoleProfile := wcUTF8;
-  Config.Enabled := False; Config.UsesGPTK := False;
+  Config.Enabled := False; Config.UsesGPTK := False; Config.ForOtherUnix := False;
   Config.Toolchain := ''; Config.Runner := ''; Config.Prefix := '';
   Root := IncludeTrailingPathDelimiter(DataDirectory) + 'Compat/windows/';
   if DirectoryExists(Root + 'toolchain') then Config.Toolchain := Root + 'toolchain';
@@ -311,6 +358,7 @@ begin
     else Config.Mode := cmNative;
   end;
   Config.Enabled := Config.Mode = cmWindows;
+  Config.ForOtherUnix := (Config.Mode = cmNative) and Ini.ReadBool(Section, 'ForOtherUnix', False);
   Config.UsesGPTK := Ini.ReadBool(Section, 'UsesGPTK', Config.UsesGPTK);
   if Ini.ReadString(Section, 'Toolchain', '') <> '' then
     Config.Toolchain := Ini.ReadString(Section, 'Toolchain', Config.Toolchain);
@@ -323,6 +371,8 @@ procedure WriteWindowsGameConfig(Ini: TCustomIniFile; const Config: TWindowsGame
 begin
   Ini.WriteInteger(Section, 'Mode', Ord(Config.Mode));
   Ini.DeleteKey(Section, 'Enabled');
+  if Config.ForOtherUnix and (Config.Mode = cmNative) then Ini.WriteBool(Section, 'ForOtherUnix', True)
+  else Ini.DeleteKey(Section, 'ForOtherUnix');
   Ini.WriteBool(Section, 'UsesGPTK', Config.UsesGPTK);
   if Config.Toolchain = Config.DataDirectory + 'Compat/windows/toolchain' then
     Ini.DeleteKey(Section, 'Toolchain')
@@ -471,9 +521,30 @@ begin
   if not ForceDirectories(Result) then RaiseLastOSError;
   if fpChmod(Result, &700) <> 0 then RaiseLastOSError;
 end;
+procedure ShareWindowsPrinterDriver(const Prefix: String);
+const Files: array[0..2] of String = ('drivers/%s/3/wineps.drv','prtprocs/%s/winprint.dll','prtprocs/%s/wineps.drv');
+var Name, Source, Target, Spool: String; Input, Output: TFileStream;
+begin
+  Spool := IncludeTrailingPathDelimiter(Prefix) + 'drive_c/windows/system32/spool/';
+  for Name in Files do begin
+    Source := Spool + Format(Name,['arm64']); Target := Spool + Format(Name,['x64']);
+    if not FileExists(Source) or FileExists(Target) then Continue;
+    try
+      ForceDirectories(ExtractFileDir(Target));
+      Input := TFileStream.Create(Source, fmOpenRead or fmShareDenyNone);
+      try
+        Output := TFileStream.Create(Target + '.part', fmCreate);
+        try Output.CopyFrom(Input,0) finally Output.Free end;
+      finally Input.Free end;
+      RenameFile(Target + '.part', Target);
+    except
+      on EStreamError do ; // without it only printing is missing
+    end;
+  end;
+end;
 function WindowsRuntimeCommand(const Config: TWindowsGameConfig; const Prefix: String;
   Command: TStrings): TWindowsGameError;
-var P, Root: String;
+var P: String;
 begin
   Command.Clear;
 {$IFNDEF DARWIN}
@@ -490,20 +561,14 @@ begin
   P := ExcludeTrailingPathDelimiter(ExpandFileName(Prefix));
   if (P = '') or (P = PathDelim) or (P = ExcludeTrailingPathDelimiter(GetUserDir)) then Exit(wgPrefixInvalid);
   if not EmptyDirectory(P) and not WindowsPrefixIsReady(P) then Exit(wgPrefixInvalid);
+  ShareWindowsPrinterDriver(P);
   Command.Add('/usr/bin/env'); Command.Add('WINEPREFIX=' + P);
   Command.Add('WINEDEBUG=-all'); Command.Add('WINEDLLOVERRIDES=mscoree,mshtml=');
-  Root := ExpandFileName(ExtractFilePath(Config.Runner) + '..');
-  if DirectoryExists(Root + '/lib/gstreamer-1.0') then begin
-    Command.Add('GST_PLUGIN_SYSTEM_PATH_1_0=' + Root + '/lib/gstreamer-1.0');
-    Command.Add('GST_PLUGIN_SCANNER_1_0=' + Root + '/libexec/gstreamer-1.0/gst-plugin-scanner');
-  end;
-  if FileExists(Root + '/share/vulkan/icd.d/MoltenVK_icd.json') then
-    Command.Add('VK_DRIVER_FILES=' + Root + '/share/vulkan/icd.d/MoltenVK_icd.json');
   Command.Add(Config.Runner);
   Result := wgOK;
 end;
 function WindowsGameCommand(const Config: TWindowsGameConfig; const ProgramFile,
-  Parameters, DefaultPrefix: String; Command: TStrings; DebugPort: Integer): TWindowsGameError;
+  Parameters, DefaultPrefix: String; Command: TStrings; DebugPort: Integer; const DebugKey: String): TWindowsGameError;
 var Prefix: String;
 begin
   Prefix := Config.Prefix;
@@ -514,7 +579,8 @@ begin
   // Opt in only target programs, not setup/runtime administration commands.
   Command.Insert(Command.Count - 1, 'PENGUIN_MANAGED_RUN=1');
   // Compat/windows/debug-server.c waits there for LLDB.
-  if DebugPort > 0 then Command.Insert(Command.Count - 1, 'PENGUIN_DEBUG_PORT=' + IntToStr(DebugPort));
+  if DebugPort > 0 then
+    Command.Insert(Command.Count - 1, 'PENGUIN_DEBUG_PORT=' + IntToStr(DebugPort) + IfThen(DebugKey <> '', ':' + DebugKey));
   // No shell: project arguments remain individual strings.
   Command.Add(ExpandFileName(ProgramFile)); CommandToList(Parameters, Command);
 end;

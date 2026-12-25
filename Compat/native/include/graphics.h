@@ -1,42 +1,26 @@
 /* SPDX-License-Identifier: MIT
- * Penguin native compatibility prototype. See ../README.md for coverage. */
-#ifndef PENGUIN_GRAPHICS_H
-#define PENGUIN_GRAPHICS_H
-#include "../../common/include/penguin/colors.h"
-#ifdef __cplusplus
-extern "C" {
-#endif
-enum { DETECT = 0, VGA = 9, VGAHI = 2, EMPTY_FILL = 0, SOLID_FILL = 1,
-       grOk = 0, grNoInitGraph = -1, grInvalidArgument = -11, grBackendError = -100
-     };
-#ifdef __cplusplus
-int initwindow(int width, int height, const char *title = "Penguin graphics");
-#else
-int initwindow(int width, int height, const char *title);
-#endif
-void initgraph(int *driver, int *mode, const char *legacy_path);
-void closegraph(void);
-int graphresult(void);
-const char *grapherrormsg(int error);
-int getmaxx(void);
-int getmaxy(void);
-void setcolor(int color);
-int getcolor(void);
-void setbkcolor(int color);
-int getbkcolor(void);
-void setfillstyle(int pattern, int color);
-void cleardevice(void);
-void line(int x1, int y1, int x2, int y2);
-void rectangle(int left, int top, int right, int bottom);
-void bar(int left, int top, int right, int bottom);
-void circle(int x, int y, int radius);
-void putpixel(int x, int y, int color);
-int getpixel(int x, int y);
-void outtextxy(int x, int y, const char *text);
-void delay(unsigned milliseconds);
-/* Diagnostics for tests; not a BGI API. */
-const char *penguin_graphics_backend(void);
-#ifdef __cplusplus
-}
-#endif
+ * Penguin cpp contributors. graphics.h for macOS and Linux, without Wine. The
+ * drawing is in common/include/penguin/bgi.h; the window, the text, the image
+ * files and the dialogs are in libpenguin-graphics.a (../graphics/bgi.c), with
+ * SDL3 and FreeType inside. On macOS the program needs -Wl,-e,_penguin_entry:
+ * windows belong to the first thread there, so main runs in another one.
+ */
+#ifndef PENGUIN_NATIVE_GRAPHICS_H
+#define PENGUIN_NATIVE_GRAPHICS_H
+#pragma GCC system_header
+#include <conio.h> /* before the getch/kbhit names of bgi.h replace its own */
+#include <stddef.h>
+
+/* The mouse messages that WinBGIm takes from windows.h */
+enum {
+    WM_MOUSEFIRST = 0x200, WM_MOUSEMOVE = 0x200, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_LBUTTONDBLCLK,
+    WM_RBUTTONDOWN, WM_RBUTTONUP, WM_RBUTTONDBLCLK, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MBUTTONDBLCLK,
+    WM_MOUSEWHEEL, WM_XBUTTONDOWN, WM_XBUTTONUP, WM_XBUTTONDBLCLK, WM_MOUSEHWHEEL, WM_MOUSELAST = WM_MOUSEHWHEEL
+};
+
+typedef struct { void *window, *renderer, *texture, *key; } penguin_bgi_system;
+#define PENGUIN_BGI_LIBRARY
+#define PENGUIN_BGI_SYSTEM extern
+#define PENGUIN_BGI_PATH 4096
+#include "../../common/include/penguin/bgi.h"
 #endif

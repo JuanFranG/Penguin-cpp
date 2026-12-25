@@ -68,7 +68,7 @@ jobs:
             # The other compiler the IDE accepts; its linker resolves the wrappers differently.
             python3 Source/Tests/WindowsCompatMatrix/run.py --toolchain /usr/bin \
               --runner /opt/wine-stable/bin/wine --prefix "$WINEPREFIX" --label linux-ci-gcc \
-              console conio conio_cgets conio_scan conio_user_code system_cmd header_case borland_conio borland_conio_c graphics graphics_more graphics_c
+              console conio conio_cgets conio_scan conio_user_code system_cmd header_case borland_conio borland_conio_c borland_screen graphics graphics_more graphics_c
             python3 Source/Tests/WindowsCompatMatrix/process_lifetime.py \
               --toolchain "$RUNNER_TEMP/compiler-stage/usr/lib/penguin-cpp/windows-toolchain" \
               --runner /opt/wine-stable/bin/wine \

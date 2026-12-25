@@ -5,7 +5,7 @@ interface
 uses Classes, devPlatform;
 function RunToolWithProgress(const Command, Directory, Title: String;
   out Output: String; out Outcome: TProcessResult; TimeoutMS: QWord = 30000;
-  Arguments: TStrings = nil; EnglishMessages: Boolean = True): Boolean;
+  Arguments: TStrings = nil; EnglishMessages: Boolean = True; MaxOutput: Integer = 1024 * 1024): Boolean;
 function RunPrintTool(const Exe: String; const Params: array of String;
   out Output: String; CLocale: Boolean): Integer;
 implementation
@@ -113,7 +113,7 @@ end;
 
 function RunToolWithProgress(const Command, Directory, Title: String;
   out Output: String; out Outcome: TProcessResult; TimeoutMS: QWord;
-  Arguments: TStrings; EnglishMessages: Boolean): Boolean;
+  Arguments: TStrings; EnglishMessages: Boolean; MaxOutput: Integer): Boolean;
 var
   Dialog: TToolDialog;
 begin
@@ -125,7 +125,7 @@ begin
     Dialog.Worker.FreeOnTerminate := False;
     Dialog.Worker.PlainOutput := True;
     Dialog.Worker.UseUserLocale := not EnglishMessages;
-    Dialog.Worker.MaxOutputBytes := 1024 * 1024;
+    Dialog.Worker.MaxOutputBytes := MaxOutput;
     Dialog.Worker.Command := Command;
     Dialog.Worker.Directory := Directory;
     if Assigned(Arguments) then begin

@@ -2,7 +2,7 @@ program integrationtest;
 {$mode delphi}
 uses cthreads, SafetyInterfaces, GuiAudit, DialogLayout, FindFrm, Debugger, CPUFrm, CodeCompletion, Forms, Classes, SysUtils, BaseUnix, Dialogs, ComCtrls, ActnList,
  InterfaceBase, LCLType, Controls, main, Editor, Project, Templates, devCFG, FileTransactions,
- MultiLangSupport, Version, Compiler, devExec, ProjectOptionsFrm, ProjectTypes, WindowsGameFrm, Types, WindowsGameCore, devPlatform, Process, LCLIntf, FileUtil, WindowsSetupFrm, ExtCtrls, StdCtrls, IniFiles, AboutFrm, UpdateCheckFrm, Graphics, Math, SynGutterLineNumber, SynEditCompat, DataFrm, EditorOptFrm, NewProjectFrm, NewTemplateFrm, IncrementalFrm, ClangFormatterOptionsFrm, RemoveUnitFrm, IconFrm, PdfPrint, ToolRunner, EnviroFrm, PenguinTheme, PenguinPalette, Utils, MacSupport, ProfileAnalysisFrm;
+ MultiLangSupport, Version, Compiler, devExec, ProjectOptionsFrm, ProjectTypes, WindowsGameFrm, Types, WindowsGameCore, devPlatform, Process, LCLIntf, FileUtil, WindowsSetupFrm, ExtCtrls, StdCtrls, IniFiles, AboutFrm, UpdateCheckFrm, Graphics, Math, SynGutterLineNumber, SynEditCompat, DataFrm, EditorOptFrm, NewProjectFrm, NewTemplateFrm, IncrementalFrm, ClangFormatterOptionsFrm, RemoveUnitFrm, IconFrm, PdfPrint, ToolRunner, EnviroFrm, PenguinTheme, PenguinPalette, Utils, LCLStrConsts, devMonitorTypes, ProgramTarget, ProgramTargetFrm, ProgramExportFrm, CheckLst, EditorPrint, StrUtils, Spin, Sockets, devFileMonitor, MacSupport, ProfileAnalysisFrm;
 {$R ../../penguin-cpp.res}
 type TProbeCompiler=class(TCompiler)
  procedure BeginCommand(const Command:String);
@@ -17,12 +17,18 @@ TCallbacks=class
  ReplacementThread:TThread;
  LogText,ExpectedRelease:String;
  UpdateLinksValid:Boolean;
+ ExportForms,ExportChoice:Integer; Exporting:Boolean; ExportReport,ExportNotes:String;
+ TargetChoice,TargetForms,TargetTicks:Integer; TargetAlways:Boolean; TargetReport:String;
  Successes,Ends,SetupTicks,LayoutStage:Integer; SetupFailureShown,LayoutValid:Boolean;
  procedure InspectUpdateDialog(Sender:TObject);
  procedure CancelTool(Sender:TObject);
  procedure InspectCompatibilityDialog(Sender:TObject);
  procedure ChooseIncludedTools(Sender:TObject);
  procedure CancelSetupOnError(Sender:TObject);
+ procedure AnswerTarget(Sender:TObject);
+ procedure AnswerExport(Sender:TObject);
+  procedure AnswerIcon(Sender:TObject);
+ procedure AnswerWorkflow(Sender:TObject);
  destructor Destroy; override;
  procedure Success;
  procedure Finish;
@@ -164,6 +170,45 @@ begin
  end;
  inherited Destroy;
 end;
+// Answers "Which computer is this program for?"; -1 closes it
+procedure TCallbacks.AnswerTarget(Sender:TObject);
+var F:TCustomForm; I:Integer; Always:TCheckBox;
+begin
+ Inc(TargetTicks);
+ F:=Screen.ActiveCustomForm;
+ if not Assigned(F) or (F.ClassName<>'TTargetForm') or not F.Visible or (F.ModalResult<>0) then Exit;
+ Inc(TargetForms); TargetReport:='';
+ for I:=1 to 3 do if (F.FindComponent('Target'+IntToStr(I)) as TRadioButton).Checked then TargetReport:=IntToStr(I);
+ if not ControlsFit(F) then TargetReport:='overlap';
+ SaveFormImage(F,'program-target');
+ Always:=F.FindComponent('AlwaysBox') as TCheckBox; Always.Checked:=TargetAlways;
+ if TargetChoice<0 then F.ModalResult:=mrCancel
+ else begin (F.FindComponent('Target'+IntToStr(TargetChoice)) as TRadioButton).Checked:=True; F.ModalResult:=mrOk end;
+end;
+procedure TCallbacks.AnswerIcon(Sender:TObject);
+var I:Integer; F:TIconForm;
+begin
+ for I:=0 to Screen.CustomFormCount-1 do if (Screen.CustomForms[I] is TIconForm) and Screen.CustomForms[I].Visible then begin
+  F:=TIconForm(Screen.CustomForms[I]); (Sender as TTimer).Enabled:=False; F.IconView.Items[0].Selected:=True; F.ModalResult:=mrOk; Exit;
+ end;
+end;
+procedure TCallbacks.AnswerExport(Sender:TObject);
+var F:TCustomForm; List:TCheckListBox; I:Integer;
+begin
+ F:=nil; for I:=0 to Screen.CustomFormCount-1 do if Screen.CustomForms[I].ClassName='TExportForm' then F:=Screen.CustomForms[I];
+ if not Assigned(F) or not F.Visible or (F.ModalResult<>0) or Exporting then Exit;
+ Inc(ExportForms);
+ if ExportForms>1 then begin F.ModalResult:=mrCancel; Exit end; // a second round: it was not saved
+ (F.FindComponent('System'+IntToStr(ExportChoice)) as TRadioButton).Checked:=True; Application.ProcessMessages;
+ List:=F.FindComponent('FileList') as TCheckListBox; ExportReport:='';
+ List.Checked[0]:=False; List.OnClickCheck(List); // the program itself cannot be left out
+ for I:=0 to List.Count-1 do ExportReport:=ExportReport+BoolToStr(List.Checked[I],'+','-')+List.Items[I]+LineEnding;
+ ExportNotes:=(F.FindComponent('Notes') as TMemo).Text;
+ if not ControlsFit(F) then ExportNotes:='overlap';
+ F.Color:=$F0F0F0; Application.ProcessMessages; SaveFormImage(F,'program-export');
+ Exporting:=True; (F.FindComponent('SaveButton') as TButton).Click; Exporting:=False;
+end;
+procedure TCallbacks.AnswerWorkflow(Sender:TObject); begin AnswerTarget(Sender); AnswerExport(Sender) end;
 procedure TCallbacks.CancelSetupOnError(Sender:TObject);
 var F:TCustomForm; Details:TComponent;
 begin
@@ -233,13 +278,18 @@ begin
   English.Free; Files.Free;
  end;
 end;
+// What the user should not wait for more than. An emulated computer needs more
+function Soon:QWord;
+begin
+ if GetEnvironmentVariable('PENGUIN_TEST_SLOW')='1' then Result:=20000 else Result:=3000;
+end;
 procedure WaitCompile;
 var Start:QWord;
 begin
  Start:=GetTickCount64;
  // Windows SDK + STL compilation can exceed five seconds under CI emulation.
  // Keep a finite deadline; this is a build wait, not the cancellation deadline.
- while C.Compiling and (GetTickCount64-Start<30000) do CheckSynchronize(10);
+ while C.Compiling and (GetTickCount64-Start<120000) do CheckSynchronize(10);
  Check(not C.Compiling,'compiler completes');
 end;
 procedure WaitMainCompile;
@@ -249,7 +299,7 @@ begin
  repeat
   CheckSynchronize(10);
   MainForm.actCompileUpdate(MainForm.actCompile);
- until MainForm.actCompile.Enabled or (GetTickCount64-Start>5000);
+ until MainForm.actCompile.Enabled or (GetTickCount64-Start>60000);
  Check(MainForm.actCompile.Enabled,'IDE compilation completes');
 end;
 procedure NewAttempt;
@@ -585,7 +635,7 @@ begin
   Check(MainForm.WindowsToolReady('lldb-dap',Changed) and Changed,'the notice leads to the compatibility window and LLVM');
   Timer.Enabled:=False;
   Check(Hook.LayoutValid and (DialogCount=Before+1) and (Pos('LLVM',LastDialog)>0),'the included tools button is offered there');
-  Check(MainForm.WindowsToolReady('llvm-profdata',Changed) and not Changed and (DialogCount=Before+1),'LLVM shows no notice');
+  Check(MainForm.WindowsToolReady('lldb-dap',Changed) and not Changed and (DialogCount=Before+1),'LLVM shows no notice');
  finally
   Timer.Free; Hook.Free; SetReply(mrOK);
   Edit.Text.Modified:=False; MainForm.EditorList.CloseEditor(Edit); MainForm.Project:=OpenProject;
@@ -593,11 +643,97 @@ begin
  end;
 end;
 
+// Rosetta in Docker ends any Wine program at its first processor exception
+function NoDebugger:Boolean; begin Result:=GetEnvironmentVariable('PENGUIN_TEST_NO_DEBUGGER')='1' end;
+
+// The times of fixtures/profile.cpp in the window
+procedure CheckTimes(const System:String);
+var Profile:TProfileAnalysisForm; Sum:Double; I:Integer;
+ function Value(const Name:String; Column:Integer):Double; var K:Integer; begin
+  Result:=-1;
+  for K:=0 to Profile.lvFlat.Items.Count-1 do if (Profile.lvFlat.Items[K].Caption=Name) or StartsStr(Name+'(',Profile.lvFlat.Items[K].Caption) then
+   Exit(StrToFloat(Trim(Profile.lvFlat.Items[K].SubItems[Column])));
+ end;
+begin
+ Profile:=TProfileAnalysisForm.Create(MainForm);
+ try
+  Profile.Show; Application.ProcessMessages; SaveFormImage(Profile,'profile-times-'+System); Sum:=0;
+  for I:=0 to Profile.lvFlat.Items.Count-1 do begin WriteLn(Profile.lvFlat.Items[I].Caption,'|',Profile.lvFlat.Items[I].SubItems.CommaText); Sum:=Sum+StrToFloat(Profile.lvFlat.Items[I].SubItems[0]) end;
+  Check((Profile.lvFlat.Items.Count>8) and StartsStr('lenta(',Profile.lvFlat.Items[0].Caption),System+': the slow function is the first one');
+  Check((Value('rapida',3)=107) and (Value('recursiva',3)=21) and (Value('lanza',3)=400) and (Value('lenta',3)=3),System+': the calls are exact, also with exceptions');
+  Check((Abs(Sum-100)<1.5) and (Value('main',0)<8) and (Value('duerme',2)<0.1),System+': waiting for two threads or sleeping is not work');
+  Check((Value('recursiva',2)<Value('lenta',2)) and (Value('recursiva',1)<0.02) and (Value('main',2)>=Value('recursiva',2)),System+': recursion counts its time once');
+  Check((Value('ordena',1)>0) and (Value('menor',3)>10000) and (Value('atrapa',2)<0.1) and (Profile.lvFlat.Items.Count=9),System+': the library''s time goes to who uses it');
+  Profile.spnMinCount.Value:=100; Profile.btnApply.Click; Profile.ProfilePageControlChange(nil);
+  Check((Value('lenta',3)<0) and (Value('rapida',3)=107),System+': functions with few calls can be hidden');
+ finally Profile.Free end;
+end;
+
+// fixtures/profile_window.cpp: closing the window ends the program without its exit functions
+procedure CheckClosedWindow(const System:String);
+var Profile:TProfileAnalysisForm; I:Integer; Found:Boolean;
+begin
+ Profile:=TProfileAnalysisForm.Create(MainForm); Found:=False;
+ try
+  Profile.Show; Application.ProcessMessages;
+  for I:=0 to Profile.lvFlat.Items.Count-1 do if StartsStr('dibuja(',Profile.lvFlat.Items[I].Caption) then Found:=Trim(Profile.lvFlat.Items[I].SubItems[3])='5';
+  Check(Found,System+': closing the window of graphics.h keeps the profile');
+ finally Profile.Free end;
+end;
+procedure NativeClosedWindowTest;
+var Source,Output,OldExec,OldName:String; Edit:TEditor; Native:TdevCompilerSet; Saved,Config:TWindowsGameConfig; Started:QWord; OpenProject:TProject; OldOption:Integer;
+begin
+ if not FileExists(SourceRoot+'/Compat/native/lib/libpenguin-graphics.a') then begin WriteLn('[SKIP] profile of a closed window: run Compat/native/build-graphics.sh'); Exit end;
+ Source:=Dir+'ventana.cpp'; Check(CopyFile(SourceRoot+'/Source/Tests/SafetyTest/fixtures/profile_window.cpp',Source),'window fixture');
+ Native:=devCompilerSets.CompilationSet; OldExec:=devDirs.Exec; OldName:=Native.gppName; OldOption:=Native.GetOption(PROFILE_OPTION);
+ OpenProject:=MainForm.Project; MainForm.Project:=nil; Saved:=MainForm.Compiler.StandaloneConfig; Config:=Saved; Config.Mode:=cmNative;
+ Edit:=MainForm.EditorList.NewEditor(Source,False,False); MainForm.Show; Edit.Activate;
+ try
+  MainForm.Compiler.StandaloneConfig:=Config; devDirs.Exec:=IncludeTrailingPathDelimiter(SourceRoot); Native.gppName:={$IFDEF DARWIN}'clang++'{$ELSE}'g++'{$ENDIF};
+  Native.SetOption(PROFILE_OPTION,1); MainForm.actCompileExecute(nil); Started:=GetTickCount64;
+  repeat CheckSynchronize(10); Application.ProcessMessages until not MainForm.Compiler.Compiling or (GetTickCount64-Started>60000);
+  if not MainForm.Compiler.Succeeded then WriteLn(MainForm.LogOutput.Lines.Text);
+  Check(MainForm.Compiler.Succeeded and FileExists(ChangeFileExt(Source,EXE_EXT)),'a graphics program that is profiled builds');
+  RunCommandInDir(Dir,'/usr/bin/env',['SDL_VIDEODRIVER=dummy','perl','-e','alarm 20; exec @ARGV',ChangeFileExt(Source,EXE_EXT)],Output);
+  CheckClosedWindow('native');
+ finally
+  Native.SetOption(PROFILE_OPTION,OldOption); Native.gppName:=OldName; devDirs.Exec:=OldExec; MainForm.Compiler.StandaloneConfig:=Saved;
+  MainForm.EditorList.ForceCloseEditor(Edit); MainForm.Project:=OpenProject;
+ end;
+end;
+
+// Also with GCC
+procedure WindowsProfileTest(Config:TWindowsGameConfig; Native:TdevCompilerSet);
+var Command:TStringList; Source,Exe,Output,Key:String; Edit:TEditor; Code,OldProfile:Integer; OpenProject:TProject; Saved:TWindowsGameConfig;
+begin
+ Config.Mode:=cmWindows; Config.Enabled:=True; // it has no windows.h
+ Source:=Dir+'perfil windows.cpp'; Exe:=ChangeFileExt(Source,'.exe');
+ Check(CopyFile(SourceRoot+'/Source/Tests/SafetyTest/fixtures/profile.cpp',Source),'profile fixture');
+ Command:=TStringList.Create; OldProfile:=Native.GetOption(PROFILE_OPTION); Saved:=MainForm.Compiler.StandaloneConfig;
+ OpenProject:=MainForm.Project; MainForm.Project:=nil; // a standalone file
+ Edit:=MainForm.EditorList.NewEditor(Source,False,False);
+ try
+  Native.SetOption(PROFILE_OPTION,1); C.CompilerSet:=Native; C.StandaloneConfig:=Config; C.SourceFile:=Source;
+  Check(C.Compile,'Windows profile build starts'); WaitCompile;
+  Check(C.Succeeded,'Windows profile build links');
+  Check(WindowsGameCommand(Config,Exe,'','',Command)=wgOK,'the profiled Windows program can be run'); Key:=Command[0]; Command.Delete(0);
+  RunCommandInDir(Dir,Key,Command.ToStringArray,Output,Code);
+  Check(FileExists(Exe+TIMES_EXT),'the profiled Windows program leaves its times');
+  MainForm.Compiler.StandaloneConfig:=Config; MainForm.Compiler.SourceFile:=Source; MainForm.Compiler.Target:=ctFile; MainForm.Compiler.SelectCompatibility; CheckTimes('windows');
+  Check(CopyFile(SourceRoot+'/Source/Tests/SafetyTest/fixtures/profile_window.cpp',Source) and DeleteFile(Exe) and DeleteFile(Exe+TIMES_EXT),'window fixture');
+  Check(C.Compile,'Windows graphics profile build starts'); WaitCompile; Check(C.Succeeded,'Windows graphics profile build links');
+  RunCommandInDir(Dir,Key,Command.ToStringArray,Output,Code); CheckClosedWindow('windows');
+ finally
+  Native.SetOption(PROFILE_OPTION,OldProfile); MainForm.Compiler.StandaloneConfig:=Saved; Command.Free;
+  Edit.Text.Modified:=False; MainForm.EditorList.CloseEditor(Edit); MainForm.Project:=OpenProject;
+ end;
+end;
+
 procedure WindowsToolsTest(const Config:TWindowsGameConfig; Native:TdevCompilerSet; Hooks:TCallbacks);
 const Lines:array[0..11] of String=('#include <windows.h>','#include <stdio.h>','int suma(int a,int b)','{',
   '    int total = a + b;','    return total;','}','int main()','{','    int x = suma(2, 3);',
   '    printf("x=%d\n", x);','    return x + 2;');
-var Command:TStringList; Source,Exe,Output,Key:String; Edit:TEditor; Port,I,OldDebug,OldProfile:Integer; Started:QWord; OpenProject:TProject;
+var Command:TStringList; Source,Exe,Output,Key:String; Edit:TEditor; Port,I,OldDebug:Integer; Started:QWord; OpenProject:TProject;
   procedure WaitUntilPaused(Line:Integer; const Name:String);
   begin
    Started:=GetTickCount64;
@@ -610,7 +746,7 @@ begin
  Source:=Dir+'debug windows.cpp'; Output:='';
  for I:=0 to High(Lines) do Output:=Output+Lines[I]+LineEnding;
  AtomicWriteFile(Source,Output+'}'+LineEnding);
- Command:=TStringList.Create; OldDebug:=Native.GetOption('-g3'); OldProfile:=Native.GetOption(PROFILE_OPTION);
+ Command:=TStringList.Create; OldDebug:=Native.GetOption('-g3');
  MainForm.Compiler.StandaloneConfig:=Config;
  OpenProject:=MainForm.Project; MainForm.Project:=nil; // a standalone file
  Edit:=MainForm.EditorList.NewEditor(Source,False,False);
@@ -629,8 +765,9 @@ begin
   if MainForm.Compiler.WindowsTool('lldb-dap')='' then begin
    C.CompilerSet:=Native; C.StandaloneConfig:=Config; C.SourceFile:=Source; C.SelectCompatibility;
   end;
+  if NoDebugger then begin WriteLn('[SKIP] Windows debugger: PENGUIN_TEST_NO_DEBUGGER'); Exit end;
   if C.WindowsTool('lldb-dap')='' then begin
-   WriteLn('[SKIP] Windows debugger and profiler: this toolchain has no LLDB'); Exit;
+   WriteLn('[SKIP] Windows debugger: this toolchain has no LLDB'); Exit;
   end;
   Native.SetOption('-g3',1); C.CompilerSet:=Native; C.StandaloneConfig:=Config; C.SourceFile:=Source;
   Check(C.Compile,'Windows build with debug information starts'); WaitCompile;
@@ -675,21 +812,134 @@ begin
   Started:=GetTickCount64;
   repeat Application.ProcessMessages; CheckSynchronize(10) until not devExecutor.Running or (GetTickCount64-Started>30000);
   Check(not devExecutor.Running,'Stop ends the paused Windows program');
-  // Profile
-  Native.SetOption('-g3',0); Native.SetOption(PROFILE_OPTION,1); C.CompilerSet:=Native; C.SourceFile:=Source;
-  Check(C.Compile,'Windows profile build starts'); WaitCompile;
-  Check(C.Succeeded,'Windows profile build links');
-  WindowsGameCommand(Config,Exe,'','',Command); Key:=Command[0]; Command.Delete(0);
-  RunCommandInDir(Dir,Key,Command.ToStringArray,Output,I);
-  Check(FileExists(Dir+WINDOWS_PROFILE_FILE),'the profiled Windows program leaves its counters');
-  Check(RunCommand(C.WindowsTool('llvm-profdata'),['show','--all-functions','--counts',Dir+WINDOWS_PROFILE_FILE],Output) and
-    (Pos('suma',Output)>0) and (Pos('Function count: 1',Output)>0),'the counters name the Windows functions');
  finally
   MainForm.Debugger.Stop; MainForm.Debugger.DeleteWatchVars(True); MainForm.Debugger.DeleteBreakPointsOf(Edit);
-  Native.SetOption('-g3',OldDebug); Native.SetOption(PROFILE_OPTION,OldProfile);
+  Native.SetOption('-g3',OldDebug);
   Edit.Text.Modified:=False; MainForm.EditorList.CloseEditor(Edit); Command.Free;
   MainForm.Project:=OpenProject;
  end;
+end;
+
+function PortAnswers(Port:Integer):Boolean;
+var S:LongInt; A:TInetSockAddr;
+begin
+ S:=fpSocket(AF_INET,SOCK_STREAM,0); FillChar(A,SizeOf(A),0); A.sin_family:=AF_INET; A.sin_port:=HToNs(Port); A.sin_addr:=StrToNetAddr('127.0.0.1');
+ Result:=fpConnect(S,@A,SizeOf(A))=0; CloseSocket(S);
+end;
+
+// Run > Attach to process, with a Windows program that Penguin started
+procedure WindowsAttachTest(Config:TWindowsGameConfig; Native:TdevCompilerSet);
+var Command:TStringList; Source,Exe,Output,Key,Secret,Lldb:String; Edit:TEditor; Port,OldDebug,I,Before:Integer; OpenProject:TProject; Saved:TWindowsGameConfig; Started:QWord;
+ procedure Launch(const Params:String); begin
+  Port:=FreeLoopbackPort; Secret:=RandomKey; Command.Clear;
+  Check((Length(Secret)=32) and (WindowsGameCommand(Config,Exe,Params,'',Command,Port,Secret)=wgOK),'the program can be started for a later attach');
+  Key:=Command[0]; Command.Delete(0); devExecutor.ExecuteAndWatch(Key,Command,Dir,nil); Started:=GetTickCount64;
+  repeat Application.ProcessMessages; CheckSynchronize(10) until (GetTickCount64-Started>60000) or PortAnswers(Port);
+  Sleep(1500);
+ end;
+ function WatchesKnown:Boolean; var K:Integer; begin Result:=True; for K:=0 to MainForm.Debugger.WatchVarList.Count-1 do Result:=Result and PWatchVar(MainForm.Debugger.WatchVarList[K])^.Available end;
+ procedure Settle(Wanted:Boolean; const Name:String); begin
+  Started:=GetTickCount64;
+  repeat Application.ProcessMessages; CheckSynchronize(10) until (MainForm.Debugger.Paused=Wanted) or not MainForm.Debugger.Executing or (GetTickCount64-Started>90000);
+  Started:=GetTickCount64; repeat Application.ProcessMessages; CheckSynchronize(10) until ((GetTickCount64-Started>700) and (MainForm.Debugger.Paused=Wanted) and (not Wanted or WatchesKnown)) or not MainForm.Debugger.Executing or (GetTickCount64-Started>90000);
+  if MainForm.Debugger.Paused<>Wanted then WriteLn(MainForm.DebugOutput.Lines.Text);
+  Check(MainForm.Debugger.Executing and (MainForm.Debugger.Paused=Wanted),Name);
+ end;
+ function Watch(Index:Integer):String; begin Result:=PWatchVar(MainForm.Debugger.WatchVarList[Index])^.Node.Text; WriteLn('watch ',Result,' line ',Edit.Text.CaretY) end;
+begin
+ Lldb:=''; Source:=Dir+'adjuntar.cpp'; Exe:=ChangeFileExt(Source,'.exe'); Config.Mode:=cmWindows; Config.Enabled:=True;
+ Check(CopyFile(SourceRoot+'/Source/Tests/SafetyTest/fixtures/attach.cpp',Source),'attach fixture');
+ Command:=TStringList.Create; OldDebug:=Native.GetOption('-g3'); Saved:=MainForm.Compiler.StandaloneConfig;
+ OpenProject:=MainForm.Project; MainForm.Project:=nil; Edit:=MainForm.EditorList.NewEditor(Source,False,False);
+ try
+  Native.SetOption('-g3',1); C.CompilerSet:=Native; C.StandaloneConfig:=Config; C.Target:=ctFile; C.SourceFile:=Source;
+  Check(C.Compile,'attach fixture build starts'); WaitCompile; Check(C.Succeeded,'attach fixture builds with debug information');
+  if NoDebugger then begin WriteLn('[SKIP] attach to a Windows program: PENGUIN_TEST_NO_DEBUGGER'); Exit end;
+  Lldb:=C.WindowsTool('lldb-dap'); if Lldb='' then begin WriteLn('[SKIP] attach to a Windows program: this toolchain has no LLDB'); Exit end;
+  // The loop
+  Launch(''); Check(devExecutor.Running,'the program runs without waiting for a debugger');
+  Before:=DialogCount; Check(not MainForm.Debugger.AttachWindows(Exe,Lldb,Port,RandomKey) and (DialogCount=Before+1) and devExecutor.Running,'a wrong key is refused and the program goes on');
+  MainForm.Debugger.AddWatchVar('vueltas'); MainForm.Debugger.AddWatchVar('limite');
+  Check(MainForm.Debugger.AttachWindows(Exe,Lldb,Port,Secret),'the debugger attaches'); Settle(True,'an endless loop stops');
+  Check((Edit.Text.CaretY in [13,14]) and (Pos('1000',Watch(1))>0) and (Pos('vueltas',Watch(0))>0),'at its line, with its variables'); Output:=Watch(0);
+  for I:=1 to 3 do begin MainForm.Debugger.Next; Settle(True,'steps'); Check(Edit.Text.CaretY in [13,14,15],'inside the loop, line '+IntToStr(Edit.Text.CaretY)) end;
+  MainForm.Debugger.Continue; Settle(False,'the program goes on'); Check(devExecutor.Running,'and runs');
+  MainForm.Debugger.AddBreakPoint(14,Edit); Settle(True,'a new breakpoint stops it'); Check(Edit.Text.CaretY=14,'at the breakpoint');
+  MainForm.Debugger.DeleteBreakPointsOf(Edit); MainForm.Debugger.Stop;
+  Started:=GetTickCount64; repeat Application.ProcessMessages; CheckSynchronize(10) until GetTickCount64-Started>2000;
+  Check(devExecutor.Running and not MainForm.Debugger.Executing,'leaving the debugger does not end the program');
+  // Again, and to the end
+  MainForm.Debugger.AddWatchVar('salir'); Check(MainForm.Debugger.AttachWindows(Exe,Lldb,Port,Secret),'it can be attached to again'); Settle(True,'and stops again');
+  MainForm.Debugger.Assign('salir','1'); MainForm.Debugger.Continue; Started:=GetTickCount64;
+  repeat Application.ProcessMessages; CheckSynchronize(10) until not MainForm.Debugger.Executing or (GetTickCount64-Started>60000);
+  Check(Pos('7',MainForm.DebugOutput.Lines.Text)>0,'its loop can be ended by changing a variable');
+  Started:=GetTickCount64; repeat Application.ProcessMessages; CheckSynchronize(10) until not devExecutor.Running or (GetTickCount64-Started>30000);
+  Check(not devExecutor.Running,'and the program ends');
+  // Inside Windows
+  MainForm.Debugger.DeleteWatchVars(True); MainForm.Debugger.AddWatchVar('total'); MainForm.Debugger.AddWatchVar('segundos');
+  Launch('300'); Check(MainForm.Debugger.AttachWindows(Exe,Lldb,Port,Secret),'the debugger attaches to a program that waits'); Settle(True,'it stops');
+  Check((Edit.Text.CaretY=21) and (Pos('600',Watch(0))>0) and (Pos('300',Watch(1))>0),'and shows the line that waits, with its variables');
+  MainForm.Debugger.Next; Settle(False,'a step waits for Windows, as the program does');
+  MainForm.Debugger.Pause; Settle(True,'Pause stops it too'); Check(Edit.Text.CaretY=21,'at the same line');
+  MainForm.Debugger.Stop; devExecutor.Reset; Started:=GetTickCount64;
+  repeat Application.ProcessMessages; CheckSynchronize(10) until not devExecutor.Running or (GetTickCount64-Started>30000);
+  Check(not devExecutor.Running,'Stop execution ends it');
+  Launch('20'); Check(MainForm.Debugger.AttachWindows(Exe,Lldb,Port,Secret),'a short wait'); Settle(True,'also stops'); Check(Edit.Text.CaretY=21,'at the wait');
+  MainForm.Debugger.Next; Started:=GetTickCount64; repeat Application.ProcessMessages; CheckSynchronize(10) until GetTickCount64-Started>500; Settle(True,'the step ends when Windows returns');
+  Check(Edit.Text.CaretY=22,'at the next line'); MainForm.Debugger.Next; Settle(True,'and another'); Check((Edit.Text.CaretY=23) and (Pos('41',Watch(0))>0),'runs it');
+ finally
+  MainForm.Debugger.Stop; MainForm.Debugger.DeleteWatchVars(True); MainForm.Debugger.DeleteBreakPointsOf(Edit); if devExecutor.Running then devExecutor.Reset;
+  Native.SetOption('-g3',OldDebug); MainForm.Compiler.StandaloneConfig:=Saved; Command.Free;
+  Edit.Text.Modified:=False; MainForm.EditorList.CloseEditor(Edit); MainForm.Project:=OpenProject;
+ end;
+end;
+
+// The same from the menus: Run, and then Attach to process. A window project has no terminal
+procedure WindowsAttachMenuTest(Config:TWindowsGameConfig);
+var Folder:String; Started:QWord; Project:TProject; Before:Integer;
+ procedure Wait(Condition,Milliseconds:Integer); begin
+  Started:=GetTickCount64;
+  repeat Application.ProcessMessages; CheckSynchronize(10)
+  until ((Condition=0) and not MainForm.Compiler.Compiling) or ((Condition=1) and MainForm.Debugger.Paused) or ((Condition=2) and not devExecutor.Running) or (GetTickCount64-Started>Milliseconds);
+ end;
+begin
+ if NoDebugger or not FileExists(ExtractFilePath(ExpandFileName(Config.Toolchain)+'/bin/')+'lldb-dap') then Exit;
+ Folder:=Dir+'adjuntar menu/'; ForceDirectories(Folder); Check(CopyFile(SourceRoot+'/Source/Tests/SafetyTest/fixtures/attach.cpp',Folder+'main.cpp'),'attach project');
+ AtomicWriteFile(Folder+'Adjuntar.dev','[Project]'+LineEnding+'FileName=Adjuntar.dev'+LineEnding+'Name=Adjuntar'+LineEnding+'Type=0'+LineEnding+'Ver=2'+LineEnding+'IsCpp=1'+LineEnding+'UnitCount=1'+LineEnding+LineEnding+
+  '[Unit1]'+LineEnding+'FileName=main.cpp'+LineEnding+'CompileCpp=1'+LineEnding+'Compile=1'+LineEnding+'Link=1'+LineEnding+'Priority=1000'+LineEnding);
+ MainForm.Show; MainForm.actCloseAllExecute(nil); MainForm.OpenProject(Folder+'Adjuntar.dev'); Project:=MainForm.Project;
+ try
+  Config.Mode:=cmWindows; Config.Enabled:=True; Project.Options.WindowsGame:=Config; Project.SetCompilerOption('-g3',1); Project.OpenUnit(0).Activate; Check(Project.GetCompilerOption('-g3')=1,'a project without saved options can turn one on');
+  MainForm.actCompileExecute(nil); Wait(0,90000); Check(MainForm.Compiler.Succeeded and FileExists(Project.Executable),'the project builds with debug information');
+  MainForm.actAttachProcess.Update; Check(MainForm.actAttachProcess.Enabled and not MainForm.Compiler.CanAttachWindows,'nothing to attach to yet');
+  Before:=DialogCount; MainForm.actAttachProcessExecute(nil); Check((DialogCount=Before+1) and (LastDialog=Lang[80111]),'and it says how');
+  MainForm.actRunExecute(nil); Wait(9,4000); Check(devExecutor.Running,'Run starts it');
+  MainForm.actAttachProcess.Update; Check(MainForm.actAttachProcess.Enabled and MainForm.Compiler.CanAttachWindows,'the menu can attach to it');
+  Started:=GetTickCount64; repeat Application.ProcessMessages; CheckSynchronize(50) until PortAnswers(MainForm.Compiler.AttachPort) or (GetTickCount64-Started>120000); Wait(9,2000); // Wine starts
+  MainForm.actAttachProcessExecute(nil); Wait(1,90000); Check(MainForm.Debugger.Paused,'and stops its loop'); MainForm.actAttachProcess.Update; Check(not MainForm.actAttachProcess.Enabled,'only once');
+  MainForm.Debugger.Stop; Check(devExecutor.Running,'it goes on without the debugger'); MainForm.actStopExecuteExecute(nil); Wait(2,30000);
+  Check(not devExecutor.Running and not MainForm.Compiler.CanAttachWindows,'until it is stopped');
+  Project.SetCompilerOption('-g3',0); MainForm.actRebuildExecute(nil); Wait(0,90000); MainForm.actRunExecute(nil); Wait(9,3000);
+  Check(devExecutor.Running and not MainForm.Compiler.CanAttachWindows,'a program without debug information opens no port'); MainForm.actStopExecuteExecute(nil); Wait(2,30000);
+ finally MainForm.Debugger.Stop; if devExecutor.Running then devExecutor.Reset; Project.Modified:=False; MainForm.actCloseProjectExecute(nil); MainForm.actCloseAllExecute(nil) end;
+end;
+
+// Only these, with an environment that is installed already
+procedure QuickAttachTest;
+var Config:TWindowsGameConfig;
+begin
+ DiscoverWindowsGameConfig(IncludeTrailingPathDelimiter(GetEnvironmentVariable('PENGUIN_RESOURCES_DATA')),Config);
+ Config.Toolchain:=GetEnvironmentVariable('PENGUIN_TEST_WINDOWS_TOOLCHAIN'); Config.Runner:=GetEnvironmentVariable('PENGUIN_TEST_WINDOWS_RUNNER'); Config.Prefix:=GetEnvironmentVariable('PENGUIN_TEST_WINDOWS_PREFIX');
+ C:=TProbeCompiler.Create; try MainForm.Show; C.Target:=ctFile; WindowsToolsTest(Config,devCompilerSets.CompilationSet,nil); WindowsAttachMenuTest(Config); WindowsAttachTest(Config,devCompilerSets.CompilationSet) finally C.Free end;
+end;
+
+procedure MenuAttach; // with what WindowsBuildTests installed
+var Config:TWindowsGameConfig;
+begin
+ if GetEnvironmentVariable('PENGUIN_TEST_WINDOWS_TOOLCHAIN')='' then Exit;
+ DiscoverWindowsGameConfig(Dir+'resources/',Config);
+ Config.Toolchain:=ExpandFileName(GetEnvironmentVariable('PENGUIN_TEST_WINDOWS_TOOLCHAIN')); Config.Runner:=ExpandFileName(GetEnvironmentVariable('PENGUIN_TEST_WINDOWS_RUNNER')); Config.Prefix:=ExpandFileName(GetEnvironmentVariable('PENGUIN_TEST_WINDOWS_PREFIX'));
+ WindowsAttachMenuTest(Config);
 end;
 
 procedure WindowsBuildTests;
@@ -726,8 +976,14 @@ begin
  Check(fpSymlink(PChar(ExpandFileName(Repo+'/Compat/windows/include-case')),PChar(Resources+'Compat/windows/include-case'))=0,
    'link the header spellings into the selected environment');
  ForceDirectories(Resources+'Compat/common/include/penguin');
- Check(CopyFile(Repo+'/Compat/common/include/penguin/colors.h',Resources+'Compat/common/include/penguin/colors.h'),
+ Check(CopyFile(Repo+'/Compat/common/include/penguin/colors.h',Resources+'Compat/common/include/penguin/colors.h') and
+   CopyFile(Repo+'/Compat/common/include/penguin/console_scan.h',Resources+'Compat/common/include/penguin/console_scan.h') and
+   CopyFile(Repo+'/Compat/common/include/penguin/bgi.h',Resources+'Compat/common/include/penguin/bgi.h') and
+   CopyFile(Repo+'/Compat/common/include/penguin/text_screen.h',Resources+'Compat/common/include/penguin/text_screen.h'),
    'copy shared palette names into the selected environment');
+ ForceDirectories(Resources+'Compat/common/profile');
+ Check(CopyFile(Repo+'/Compat/common/profile/profile.c',Resources+'Compat/common/profile/profile.c') and
+   CopyFile(Repo+'/Compat/common/profile/profile.h',Resources+'Compat/common/profile/profile.h'),'copy the profile sources');
  ForceDirectories(Resources+'Compat/common/include/bits');
  Check(CopyFile(Repo+'/Compat/common/include/bits/stdc++.h',Resources+'Compat/common/include/bits/stdc++.h'),
    'copy shared C++ header into the selected environment');
@@ -876,6 +1132,8 @@ begin
    Check(C.SelectCompatibility and not C.WindowsActive,'portable standard headers keep Automatic standalone native');
    WindowsGCCNoticeTest(Config);
    WindowsToolsTest(Config,Native,Hooks);
+   WindowsProfileTest(Config,Native);
+   WindowsAttachTest(Config,Native);
   finally C.Free end;
  finally
   MainForm.Project:=nil; ProjectCopy.Free; Commands.Free; Text.Free; Hooks.Free;
@@ -924,7 +1182,7 @@ var Proj:TProject; Builder:TCompiler; Hook:TCallbacks; Config:TWindowsGameConfig
  var Start:QWord;
  begin
   Start:=GetTickCount64;
-  while Builder.Compiling and (GetTickCount64-Start<15000) do CheckSynchronize(10);
+  while Builder.Compiling and (GetTickCount64-Start<60000) do CheckSynchronize(10);
   Check(not Builder.Compiling,'resource regression compiler completes');
  end;
 begin
@@ -1005,7 +1263,6 @@ begin
     (Proj.Options.VersionInfo.Build=7) and (Ini.ReadInteger('VersionInfo','Build',-1)=7),'native build and save preserve resource metadata and build number');
   finally Ini.Free end;
   Config.Mode:=cmWindows; Proj.Options.WindowsGame:=Config;
-  Check(not Builder.Compile,'Windows project rejects unsupported generated metadata before toolchain setup');
   Proj.Options.PrivateResource:=''; Proj.Options.Icon:='';
   Proj.Options.IncludeVersionInfo:=False; Proj.Options.SupportXPThemes:=False;
   Config.Mode:=cmNative; Proj.Options.WindowsGame:=Config;
@@ -1016,7 +1273,6 @@ begin
   Proj.Options.ObjectOutput := 'object files';
   Config.Mode:=cmWindows; Proj.Options.WindowsGame:=Config;
   Proj.Units[1].Compile:=True;
-  Check(not Builder.Compile,'Windows project also rejects an active RC');
   // Cleaning remains available even when the source project contains resources.
   Config.Mode:=cmNative; Proj.Options.WindowsGame:=Config;
   Builder.Clean;
@@ -1124,24 +1380,60 @@ begin
   Project.CloseUnit(Project.Units.IndexOf(FirstTab));
 end;
 
+// A change that waits to be told while the IDE stops watching, as when it compiles
+type TMonitorProbe=class Monitor:TdevFileMonitor; Changes:Integer; procedure Changed(Sender:TObject; ChangeType:TdevMonitorChangeType; Filename:String); end;
+procedure TMonitorProbe.Changed(Sender:TObject; ChangeType:TdevMonitorChangeType; Filename:String);
+begin Inc(Changes); Monitor.BeginUpdate; Monitor.EndUpdate end;
+procedure FileMonitorTest;
+var Probe:TMonitorProbe; I:Integer; Name:String;
+begin
+ Probe:=TMonitorProbe.Create; Probe.Monitor:=TdevFileMonitor.Create(nil); Name:=Dir+'vigilado.cpp';
+ try
+  Probe.Monitor.OnNotifyChange:=Probe.Changed; AtomicWriteFile(Name,'1'); Probe.Monitor.Monitor(Name);
+  for I:=1 to 3 do begin
+   Sleep(100); AtomicWriteFile(Name,StringOfChar('x',I*10)); Sleep(1300); // noticed, and not told yet
+   Probe.Monitor.BeginUpdate; Probe.Monitor.EndUpdate;
+  end;
+  CheckSynchronize(10); Check(Probe.Changes=3,'a file that changes while the IDE stops watching is told once');
+ finally Probe.Monitor.Free; Probe.Free end;
+end;
+
 procedure NativeProfilerTest;
 var
   Source, ProgramPath, Output:String;
   Edit:TEditor;
+{$IFNDEF DARWIN}
   Profile:TProfileAnalysisForm;
   I:Integer;
   Found:Boolean;
+{$ELSE}
+  Native:TdevCompilerSet; Saved,Config:TWindowsGameConfig; Started:QWord; OldExec,OldName:String; Before:Integer; OpenProject:TProject;
+{$ENDIF}
 begin
+{$IFDEF DARWIN}
+  Source:=Dir+'perfil ñ.cpp'; ProgramPath:=ChangeFileExt(Source,EXE_EXT); Native:=devCompilerSets.CompilationSet; OldExec:=devDirs.Exec;
+  Check(CopyFile(SourceRoot+'/Source/Tests/SafetyTest/fixtures/profile.cpp',Source),'profile fixture');
+  OpenProject:=MainForm.Project; MainForm.Project:=nil; // a standalone file
+  Edit:=MainForm.EditorList.NewEditor(Source,False,False); MainForm.Show; Edit.Activate;
+  Saved:=MainForm.Compiler.StandaloneConfig; Config:=Saved; Config.Mode:=cmNative; MainForm.Compiler.StandaloneConfig:=Config;
+  try
+   devDirs.Exec:=IncludeTrailingPathDelimiter(SourceRoot); Native.SetOption(PROFILE_OPTION,1); OldName:=Native.gppName; Native.gppName:='clang++'; MainForm.actCompileExecute(nil); Started:=GetTickCount64;
+   repeat CheckSynchronize(10); Application.ProcessMessages until not MainForm.Compiler.Compiling or (GetTickCount64-Started>60000);
+   Check(MainForm.Compiler.Succeeded and FileExists(ProgramPath),'a program that measures its times builds');
+   Check(RunCommandInDir(Dir,ProgramPath,[],Output) and FileExists(ProgramPath+TIMES_EXT),'the program leaves its times next to it');
+   CheckTimes('macos');
+   Before:=DialogCount; MainForm.actProfileExecute(nil); Application.ProcessMessages;
+   Check(Assigned(ProfileAnalysisForm) and (ProfileAnalysisForm.lvFlat.Items.Count>8) and (DialogCount=Before),'Profile shows the times that are there'); ProfileAnalysisForm.Close; Application.ProcessMessages;
+   AtomicWriteFile(ProgramPath+TIMES_EXT,'penguin-profile 1'); MainForm.actProfileExecute(nil); Application.ProcessMessages;
+   Check((ProfileAnalysisForm.lvFlat.Items.Count=0) and (Trim(ProfileAnalysisForm.memFlat.Lines.Text)=Lang[80316]),'an incomplete file is explained'); ProfileAnalysisForm.Close; Application.ProcessMessages;
+   MainForm.actDeleteProfileExecute(nil); Check(not FileExists(ProgramPath+TIMES_EXT),'the profiling information can be deleted');
+  finally Native.gppName:=OldName; MainForm.Project:=OpenProject; devDirs.Exec:=OldExec; Native.SetOption(PROFILE_OPTION,0); MainForm.Compiler.StandaloneConfig:=Saved; MainForm.EditorList.ForceCloseEditor(Edit) end;
+{$ELSE}
   Source:=Dir+'profile-main.cpp'; ProgramPath:=ChangeFileExt(Source, EXE_EXT);
   AtomicWriteFile(Source,'__attribute__((noinline)) int counted(int x){return x+1;}'+LineEnding+
     'int main(){volatile int n=0;for(int i=0;i<7;i++)n=counted(n);return 0;}');
-{$IFDEF DARWIN}
-  Check(RunCommand('/usr/bin/xcrun',['clang++','-O0','-fprofile-instr-generate',Source,'-o',ProgramPath],Output),
-    'LLVM compiles the profiler fixture');
-{$ELSE}
   Check(RunCommand('/usr/bin/g++',['-O0','-pg',Source,'-o',ProgramPath],Output),
     'GCC compiles the profiler fixture');
-{$ENDIF}
   Check(RunCommandInDir(Dir,ProgramPath,[],Output),'profiler fixture runs and writes its profile');
   Edit:=MainForm.EditorList.NewEditor(Source,False,False);
   Profile:=TProfileAnalysisForm.Create(MainForm);
@@ -1152,7 +1444,14 @@ begin
       if Pos('counted',Profile.lvFlat.Items[I].Caption)>0 then
         Found:=Trim(Profile.lvFlat.Items[I].SubItems[3])='7';
     Check(Found,'profiler window shows seven real calls after the external tool completes');
+    // With real times gprof writes other units
+    MainForm.EditorList.ForceCloseEditor(Edit); Source:=Dir+'profile-times.cpp'; ProgramPath:=ChangeFileExt(Source,EXE_EXT); DeleteFile(Dir+GPROF_CHECKFILE);
+    Check(CopyFile(SourceRoot+'/Source/Tests/SafetyTest/fixtures/profile.cpp',Source) and RunCommand('/usr/bin/g++',['-O0','-pg',Source,'-o',ProgramPath,'-lpthread'],Output) and RunCommandInDir(Dir,ProgramPath,[],Output),'a slow program is profiled');
+    Edit:=MainForm.EditorList.NewEditor(Source,False,False); Profile.Free; Profile:=TProfileAnalysisForm.Create(MainForm); Profile.Show; Application.ProcessMessages;
+    Check((Profile.lvFlat.Items.Count>5) and (Profile.lvFlat.Items[0].Caption='lenta(double)') and (Trim(Profile.lvFlat.Items[0].SubItems[3])='3') and (StrToFloat(Trim(Profile.lvFlat.Items[0].SubItems[2]))>0.2),
+      'gprof: the slow function is the first one, with its time');
   finally Profile.Free; MainForm.EditorList.ForceCloseEditor(Edit) end;
+{$ENDIF}
 end;
 
 procedure InterfaceMatrix;
@@ -1433,7 +1732,7 @@ begin
    MainForm.actCompileUpdate(MainForm.actCompile);
    MainForm.actAbortCompilationUpdate(MainForm.actAbortCompilation);
    Check((MainForm.Project=nil) and not MainForm.actAbortCompilation.Enabled and not devExecutor.Running and
-     (GetTickCount64-Started<3000),'closing a project cancels F11 before releasing it and does not run');
+     (GetTickCount64-Started<Soon),'closing a project cancels F11 before releasing it and does not run');
    Proj:=nil;
    MainForm.actCloseProjectExecute(nil);
    Check(MainForm.Project=nil,'closing an already closed project is harmless');
@@ -1462,7 +1761,7 @@ begin
   Timer.Interval:=50; Timer.OnTimer:=Hook.CancelTool; Timer.Enabled:=True;
   Started:=GetTickCount64;
   Check(not PrintPDF('test.pdf','test-printer','Test',1,Error,@PrintProbeRunner) and
-    (Error='') and (GetTickCount64-Started<3000),'Cancel stops a stubborn print submission without an error dialog');
+    (Error='') and (GetTickCount64-Started<Soon),'Cancel stops a stubborn print submission without an error dialog');
   PrintProbeCalls:=0; Printers.Add('stale'); Timer.Enabled:=True;
   GetPrinters(Printers,DefaultPrinter,@PrintProbeRunner);
   Check((PrintProbeCalls=1) and (Printers.Count=0) and (DefaultPrinter=''),
@@ -1490,7 +1789,7 @@ begin
    Outcome.OutputTruncated and (Length(Output)<1000), 'oversized tool output fails visibly instead of showing partial results');
  Started:=GetTickCount64;
  Check(not RunToolWithProgress('/bin/sh -c '+QuotedStr('sleep 30'),'','Tool',Output,Outcome,100) and
-   Outcome.Cancelled and (Output<>'') and (GetTickCount64-Started<3000),
+   Outcome.Cancelled and (Output<>'') and (GetTickCount64-Started<Soon),
    'external tool deadline stops the process and reports the timeout');
  Timer:=TTimer.Create(nil); Hook:=TCallbacks.Create;
  try
@@ -1498,15 +1797,295 @@ begin
   Started:=GetTickCount64;
   Check(not RunToolWithProgress('/bin/sh -c '+QuotedStr('sleep 30'),'','Tool',Output,Outcome) and
     Outcome.Cancelled and (Output='') and (Hook.SetupTicks>0) and
-    (GetTickCount64-Started<3000), 'external tool remains responsive and Cancel stops it');
+    (GetTickCount64-Started<Soon), 'external tool remains responsive and Cancel stops it');
  finally Timer.Free; Hook.Free end;
 end;
 
+// File > Export > For another computer. With PENGUIN_EXPORT_DIR the .zip files stay there
+procedure ProgramExportTests;
+var Hook:TCallbacks; Timer:TTimer; Base,Home,OldExec,OutDir,Zip,Folder,Report,Guide:String; Proj:TProject; Code:Integer; Before:Integer;
+ procedure Shell(const Command:String); begin RunCommandInDir(Dir,'/bin/sh',['-c',Command+' 2>&1'],Report,Code) end;
+ function Export(System:Integer; const Name:String):Boolean;
+ begin
+  Hook.ExportForms:=0; Hook.ExportChoice:=System; Zip:=OutDir+Name+'.zip'; DeleteFile(Zip); ExportAnswer:=Zip; Before:=DialogCount;
+  MainForm.actExportProgramExecute(MainForm.FindComponent('actExportProgram')); Result:=FileExists(Zip);
+  Shell('rm -rf "'+Dir+'unzipped" && unzip -q -d "'+Dir+'unzipped" "'+Zip+'" && find "'+Dir+'unzipped" -type f | sed "s#.*unzipped/##" | sort');
+ end;
+begin
+ Hook:=TCallbacks.Create; Timer:=TTimer.Create(nil); Timer.Interval:=40; Timer.OnTimer:=Hook.AnswerExport; Timer.Enabled:=True;
+ OldExec:=devDirs.Exec; devDirs.Exec:=IncludeTrailingPathDelimiter(SourceRoot); SetReply(mrNo);
+ OutDir:=IncludeTrailingPathDelimiter(GetEnvironmentVariable('PENGUIN_EXPORT_DIR')); if OutDir='/' then OutDir:=Dir;
+ try
+  Base:=Dir+'Mis cosas/'; Home:=Base+'proyecto ñ/'; ForceDirectories(Home+'datos'); ForceDirectories(Base+'comun');
+  AtomicWriteFile(Home+'main.cpp','#include <fstream>'+LineEnding+'#include <iostream>'+LineEnding+'#include <string>'+LineEnding+
+   '#include "../comun/suma.h"'+LineEnding+'#include "Cabecera.h"'+LineEnding+
+   'int main(){std::ifstream f("datos/notas.txt");std::string s;std::getline(f,s);std::cout<<s<<suma(SEIS,1);return 4;}'+LineEnding);
+  AtomicWriteFile(Home+{$IFDEF DARWIN}'cabecera.h'{$ELSE}'Cabecera.h'{$ENDIF},'#define SEIS 6'+LineEnding);
+  AtomicWriteFile(Base+'comun/suma.h','#ifdef __cplusplus'+LineEnding+'extern "C"'+LineEnding+'#endif'+LineEnding+'int suma(int,int);'+LineEnding);
+  AtomicWriteFile(Base+'comun/suma.c','#include "suma.h"'+LineEnding+'int suma(int a,int b){int new=a+b;return new;}'+LineEnding);
+  AtomicWriteFile(Home+'datos/notas.txt','NOTA'+LineEnding); AtomicWriteFile(Home+'diario.txt','private'+LineEnding); AtomicWriteFile(Home+'.oculto','x');
+  MainForm.actCloseAllExecute(nil);
+  Proj:=TProject.Create(Home+'tarea.dev','Tarea'); MainForm.Project:=Proj;
+  Proj.AddUnit(Home+'main.cpp',Proj.Node,False); Proj.AddUnit(Base+'comun/suma.c',Proj.Node,False); Proj.Units[0].CompileCpp:=True; Proj.Units[1].CompileCpp:=False;
+  Proj.Options.typ:=dptCon; Proj.Options.useGPP:=True; Proj.Options.Includes.Add(Base+'comun'); Proj.Options.Includes.Add(GetUserDir+'private headers');
+  Proj.Options.LinkerCmd:='-lbgi -lgdi32'; Proj.Options.HostApplication:=GetUserDir+'host'; Proj.SaveAll;
+  Check(Export({$IFDEF DARWIN}0{$ELSE}2{$ENDIF},'tarea-host'),'a project is exported for this system');
+  WriteLn(Hook.ExportReport); WriteLn(Hook.ExportNotes); WriteLn(Report);
+  Check(DialogCount=Before+1,'exporting only says where it was saved');
+  Check((Pos('+proyecto ñ/main.cpp (',Hook.ExportReport)>0) and (Pos('+comun/suma.h (',Hook.ExportReport)>0) and (Pos('+comun/suma.c (',Hook.ExportReport)>0),'sources and headers are required, also outside the project folder');
+  Check((Pos('+proyecto ñ/datos/notas.txt',Hook.ExportReport)>0) and (Pos('-proyecto ñ/diario.txt',Hook.ExportReport)>0) and (Pos('oculto',Hook.ExportReport)=0),'only the data named by the code is ticked');
+  {$IFDEF DARWIN}Check(Pos('cabecera.h',Hook.ExportNotes)>0,'a name with other capitals is reported');{$ENDIF}
+  Check((Pos('datos/notas.txt',Report)>0) and (Pos('diario',Report)=0) and (Pos('.o'+LineEnding,Report)=0) and (Pos('README.txt',Report)>0),'the .zip has what was ticked and a guide');
+  Folder:=Dir+'unzipped/tarea-'+TargetName(ptHost)+'/proyecto ñ/';
+  Shell('cd "'+Folder+'" && ./tarea'); Check((Report='NOTA7') and (WEXITSTATUS(Code)=4),'the program of the .zip runs with its data');
+  Shell('cd "'+Folder+'" && make clean && make && ./tarea'); Check((Pos('NOTA7',Report)>0) and (WEXITSTATUS(Code)=4),'its Makefile builds it again, C and C++ together');
+  Shell('grep -rl -e "'+ExcludeTrailingPathDelimiter(GetUserDir)+'" -e "'+ExcludeTrailingPathDelimiter(Dir)+'" "'+Dir+'unzipped" --include="*.dev" --include=Makefile --include="*.txt"');
+  Check(Trim(Report)='','no folder of this computer is in the project, the Makefile or the guide');
+  Shell('cat "'+Folder+'tarea.dev" "'+Folder+'Makefile"'); Check((Pos('Includes=../comun',Report)>0) and (Pos('-lgdi32',Copy(Report,Pos('LIBS',Report),MaxInt))=0),'folders become relative and the libraries of WinBGIm are left out');
+  Check(Export({$IFDEF DARWIN}2{$ELSE}0{$ENDIF},'tarea-other'),'the project is exported for the other system');
+  Check((Pos('/tarea'+LineEnding,Report)=0) and (Pos('Makefile',Report)>0),'without a program for it');
+  Proj.Options.Includes.Add(Base+'comun/otra carpeta'); Proj.SaveAll; AtomicWriteFile(Home+'main.cpp','int main(){return broken;}'+LineEnding);
+  Proj.Modified:=False; MainForm.actCloseProjectExecute(nil); MainForm.OpenProject(Home+'tarea.dev');
+  Check((MainForm.Project.Options.Includes.Count=3) and (MainForm.Project.Options.Includes[0]=Base+'comun') and (MainForm.Project.Options.Includes[2]=Base+'comun/otra carpeta'),'include folders with spaces survive reopening the project');
+  Check(not Export({$IFDEF DARWIN}0{$ELSE}2{$ENDIF},'tarea-broken') and (DialogCount=Before+1) and (Pos('broken',LastDialog)>0),'a program that does not compile is reported before saving');
+  MainForm.Project.Modified:=False; MainForm.actCloseProjectExecute(nil);
+  // One file with graphics.h and pause
+  AtomicWriteFile(Home+'dibujo.cpp','#include <graphics.h>'+LineEnding+'#include <iostream>'+LineEnding+'#include <cstdlib>'+LineEnding+
+   'int main(){int gd=DETECT,gm;initgraph(&gd,&gm,"");setcolor(RED);circle(100,100,50);outtextxy(5,5,"hola");std::cout<<graphresult()<<getpixel(150,100);closegraph();system("color 1E");return 6;}'+LineEnding);
+  MainForm.OpenFile(Home+'dibujo.cpp');
+  Check(Export(2,'dibujo-linux') and (Pos('graphics.h',Hook.ExportNotes)>0),'graphics.h is exported for Linux');
+  Check((Pos('build-graphics.sh',Report)>0) and (Pos('graphics/bgi.c',Report)>0) and (Pos('LiberationMono',Report)>0) and (Pos('main.cpp',Report)=0) and (Pos('.a'+LineEnding,Report)=0),'with the sources it needs, and no other program');
+  Shell('cat "'+Dir+'unzipped/dibujo-Linux/README.txt"; test -x "'+Dir+'unzipped/dibujo-Linux/penguin-libs/Compat/native/build-graphics.sh" && echo EXECUTABLE'); Guide:=Report;
+  Check((Pos('libxrandr-dev',Guide)>0) and (Pos('make',Guide)>0) and (Pos('EXECUTABLE',Guide)>0),'and a guide with the packages to install');
+  Check(Export(1,'dibujo-windows') and (Pos('penguin/bgi.h',Report)>0) and (Pos('Compat/windows/include/graphics.h',Report)>0) and (Pos('native',Report)=0),'and for Windows');
+  {$IFDEF DARWIN}
+  Check(Export(0,'dibujo-mac'),'and for macOS');
+  Shell('cd "'+Dir+'unzipped/dibujo-macOS" && export SDL_VIDEODRIVER=dummy && ./dibujo && exit 9; ./dibujo; make clean >/dev/null; make >/dev/null && ./dibujo');
+  Check((Pos('04',Report)>0) and (WEXITSTATUS(Code)=6),'where it runs and builds without downloading anything');
+  {$ENDIF}
+  Lang.Open('Spanish.lng'); Check(Export(2,'dibujo-guia') and (Pos('LEEME.txt',Report)>0),'the guide is in the language of the IDE'); Lang.Open('English.lng');
+  AtomicWriteFile(Home+'simple.cpp','int main(){return 0;}'+LineEnding); MainForm.OpenFile(Home+'simple.cpp');
+  Check(Export(2,'simple') and (Pos('simple.cpp',Hook.ExportNotes)>0) and (Pos('penguin-libs',Report)=0),'a simple program is told that its file is enough');
+  Check(not DirectoryExists(GetPrivateTempDir+'export') and (FindAllDirectories(GetPrivateTempDir).Count=0),'nothing is left in the temporary folder');
+  MainForm.actCloseAllExecute(nil);
+ finally ExportAnswer:=''; devDirs.Exec:=OldExec; Timer.Free; Hook.Free end;
+end;
+{$I ../WorkflowTest/workflow.inc}
+procedure ProgramTargetTests;
+var Hook:TCallbacks; Timer:TTimer; Selector:TComboBox; Plain,WindowsFile,Header,Report,OldExec:String; Ini:TIniFile; Proj:TProject; Config:TWindowsGameConfig; Code:Integer;
+ procedure Settle; var Start:QWord; Tick:Integer; begin Start:=GetTickCount64; Tick:=Hook.TargetTicks; while (GetTickCount64-Start<400) or (Hook.TargetTicks<Tick+8) do begin Application.ProcessMessages; Sleep(10) end end;
+ procedure Reopen(const Name:String); begin MainForm.actCloseAllExecute(nil); MainForm.OpenFile(Name); Settle end;
+begin
+ Hook:=TCallbacks.Create; Timer:=TTimer.Create(nil); Timer.Interval:=40; Timer.OnTimer:=Hook.AnswerTarget;
+ AskProgramTarget:=True;
+ try
+  Selector:=MainForm.FindComponent('cmbTarget') as TComboBox;
+  Plain:=Dir+'target-plain.cpp'; AtomicWriteFile(Plain,'int main(){return 0;}'+LineEnding);
+  WindowsFile:=Dir+'target-windows.cpp'; AtomicWriteFile(WindowsFile,'#include <windows.h>'+LineEnding+'int main(){return 0;}'+LineEnding);
+  Header:=Dir+'target.h'; AtomicWriteFile(Header,'int f();'+LineEnding);
+  Timer.Enabled:=True; Hook.TargetChoice:=-1;
+  Reopen(Header); Check(Hook.TargetForms=0,'a header does not ask for a target');
+  Reopen(Plain); Check((Hook.TargetForms=1) and (Hook.TargetReport='1'),'opening a program asks once and suggests this system');
+  Check((FileTarget(devData.Ini,Plain)=ptUndecided) and (Selector.ItemIndex=0),'deciding later leaves the program automatic');
+  Reopen(Plain); Check(Hook.TargetForms=1,'a postponed question is not repeated when opening');
+  MainForm.actCompileExecute(nil);
+  Check((Hook.TargetForms=2) and not MainForm.Compiler.Compiling and not FileExists(Dir+'target-plain'),'compiling asks again, and cancelling does not compile');
+  Hook.TargetChoice:=1; MainForm.actCompileExecute(nil); WaitMainCompile;
+  Check((Hook.TargetForms=3) and (FileTarget(devData.Ini,Plain)=ptHost) and FileExists(Dir+'target-plain'),'the answer is saved and the program is built');
+  Reopen(Plain); MainForm.actCompileExecute(nil); WaitMainCompile;
+  Check((Hook.TargetForms=3) and (Selector.ItemIndex=1),'a known program is not asked again');
+  Hook.TargetChoice:=2; Reopen(WindowsFile); Check((Hook.TargetForms=4) and (Hook.TargetReport='2'),'windows.h suggests Windows');
+  Check((Selector.ItemIndex=2) and (FileTarget(devData.Ini,WindowsFile)=ptWindows),'the selector follows the program in view');
+  // This system was chosen for a program with windows.h: one warning, answered "change"
+  MainForm.actCloseAllExecute(nil); SetFileTarget(devData.Ini,WindowsFile,ptUndecided);
+  DialogCount:=0; SetReply(mrYes); Hook.TargetChoice:=1; Reopen(WindowsFile);
+  Check((DialogCount=1) and (FileTarget(devData.Ini,WindowsFile)=ptWindows),'a target without windows.h is warned and can be changed');
+  Selector.ItemIndex:=3; Selector.OnChange(Selector);
+  Check(FileTarget(devData.Ini,WindowsFile)=ptOther,'the selector changes the target of the file');
+  Reopen(Plain); Check((Selector.ItemIndex=1) and (FileTarget(devData.Ini,WindowsFile)=ptOther),'targets are independent');
+  // "Always" answers for the next new programs
+  Plain:=Dir+'target-always.cpp'; AtomicWriteFile(Plain,'int main(){return 0;}'+LineEnding);
+  Hook.TargetForms:=0; Hook.TargetAlways:=True; Hook.TargetChoice:=1; Reopen(Plain);
+  Check((Hook.TargetForms=1) and (SessionTarget=ptHost) and (Pos('NewPrograms',ReadText(devData.INIFileName))=0),'the general answer lasts for this session and is not saved');
+  Plain:=Dir+'target-next.cpp'; AtomicWriteFile(Plain,'int main(){return 0;}'+LineEnding); Reopen(Plain);
+  Check((Hook.TargetForms=1) and (FileTarget(devData.Ini,Plain)=ptHost),'the next program takes it without asking');
+  SessionTarget:=ptUndecided;
+  // A file changed on disk while another question is open
+  DialogCount:=0; SetReply(mrYes); Application.ModalStarted;
+  AtomicWriteFile(Plain,'int main(){return 5;}'+LineEnding);
+  MainForm.FileMonitorNotifyChange(nil,mctChanged,Plain); MainForm.FileMonitorNotifyChange(nil,mctChanged,Plain); Settle;
+  Check(DialogCount=0,'a changed file waits for the open question');
+  Application.ModalFinished; Settle;
+  Check((DialogCount=1) and (Pos('return 5',MainForm.EditorList.FileIsOpen(Plain).Text.Text)>0),'then it is asked once and reloaded');
+  Lang.Open('Spanish.lng'); Check((rsMbYes='&Sí') and (rsMbCancel='Cancelar') and (rsMtConfirmation='Confirmación'),'the buttons of messages follow the language');
+  Lang.Open('English.lng'); Check((rsMbYes='&Yes') and (rsMbNo='&No'),'and return to English');
+  // conio.h and pause, built for this system by the IDE, alone and in a project
+  OldExec:=devDirs.Exec; devDirs.Exec:=IncludeTrailingPathDelimiter(SourceRoot);
+  Check(NativeCompatibilityReady(wnConsole,devDirs.Exec),'the native console library is installed for this test');
+  Plain:=Dir+'native console.cpp'; AtomicWriteFile(Plain,'#include <conio2.h>'+LineEnding+'#include <cstdlib>'+LineEnding+
+   'int main(){textcolor(YELLOW); cputs("NATIVE"); return system("cls & exit 3") >> 8;}'+LineEnding);
+  Hook.TargetForms:=0; Hook.TargetAlways:=False; Reopen(Plain);
+  Check((Hook.TargetForms=1) and (FileTarget(devData.Ini,Plain)=ptHost),'conio2.h can be for this system');
+  MainForm.actCompileExecute(nil); WaitMainCompile;
+  Check(FileExists(Dir+'native console') and not FileExists(Dir+'native console.exe'),'conio2.h builds a native program');
+  RunCommandInDir(Dir,Dir+'native console',[],Report,Code); Check((Report='NATIVE') and (WEXITSTATUS(Code)=3),'the native program uses Penguin''s conio and system');
+  MainForm.actCloseAllExecute(nil);
+  Proj:=TProject.Create(Dir+'native project.dev','Native'); MainForm.Project:=Proj;
+  Proj.AddUnit(Plain,Proj.Node,False); Proj.Options.typ:=dptCon; Proj.Options.useGPP:=True;
+  Config:=Proj.Options.WindowsGame; SetConfigTarget(Config,ptHost); Proj.Options.WindowsGame:=Config; Proj.SaveAll;
+  MainForm.actRebuildExecute(nil); WaitMainCompile;
+  RunCommandInDir(Dir,Proj.Executable,[],Report,Code); Check((Report='NATIVE') and (WEXITSTATUS(Code)=3),'a project links the native console');
+  // graphics.h without Windows, with a simulated window
+  MainForm.Project.Modified:=False; MainForm.actCloseProjectExecute(nil); MainForm.actCloseAllExecute(nil);
+  if NativeCompatibilityReady(wnGraphics,devDirs.Exec) then begin
+   Plain:=Dir+'native graphics.cpp'; AtomicWriteFile(Plain,'#include <graphics.h>'+LineEnding+'#include <iostream>'+LineEnding+
+    'int main(){int gd=DETECT,gm;initgraph(&gd,&gm,"");setcolor(RED);circle(100,100,50);std::cout<<graphresult()<<getpixel(150,100);closegraph();return 6;}'+LineEnding);
+   Hook.TargetForms:=0; Hook.TargetChoice:=1; Reopen(Plain);
+   Check((Hook.TargetForms=1) and (Hook.TargetReport='1') and (FileTarget(devData.Ini,Plain)=ptHost),'graphics.h suggests this system');
+   MainForm.actCompileExecute(nil); WaitMainCompile;
+   Check(FileExists(Dir+'native graphics') and not FileExists(Dir+'native graphics.exe'),'graphics.h builds a native program');
+   RunCommandInDir(Dir,'/usr/bin/env',['SDL_VIDEODRIVER=dummy',Dir+'native graphics'],Report,Code);
+   Check((Report='04') and (WEXITSTATUS(Code)=6),'the native program draws and returns its code');
+   MainForm.actCloseAllExecute(nil);
+  end else WriteLn('[SKIP] native graphics.h: run Compat/native/build-graphics.sh');
+  devDirs.Exec:=OldExec;
+  // Projects keep it in their own file; an earlier explicit mode is not asked
+  Proj:=TProject.Create(Dir+'target.dev','Target'); MainForm.Project:=Proj; Proj.SaveAll; MainForm.actCloseProjectExecute(nil);
+  Hook.TargetForms:=0; Hook.TargetAlways:=False; Hook.TargetChoice:=3; MainForm.OpenProject(Dir+'target.dev'); Settle;
+  Check((Hook.TargetForms=1) and (ConfigTarget(MainForm.Project.Options.WindowsGame)=ptOther) and (Selector.ItemIndex=3),'a project asks and stores its target');
+  MainForm.Project.Modified:=False; MainForm.actCloseProjectExecute(nil); MainForm.OpenProject(Dir+'target.dev'); Settle;
+  Check((Hook.TargetForms=1) and (Selector.ItemIndex=3),'a reopened project remembers it');
+  MainForm.Project.Modified:=False; MainForm.actCloseProjectExecute(nil);
+  Ini:=TIniFile.Create(Dir+'target.dev'); try Ini.DeleteKey('WindowsGame','ForOtherUnix'); Ini.WriteInteger('WindowsGame','Mode',2) finally Ini.Free end;
+  MainForm.OpenProject(Dir+'target.dev'); Settle;
+  Check((Hook.TargetForms=1) and (Selector.ItemIndex=2),'a project already fixed to Windows is not asked');
+  MainForm.Project.Modified:=False; MainForm.actCloseProjectExecute(nil);
+  Check(not Selector.Enabled,'without a program there is no target to choose');
+ finally AskProgramTarget:=False; Timer.Free; Hook.Free end;
+end;
+// Resources of Windows programs: windres, its errors and what builds again
+function TemplateIcon(Proj:TProject):String;
+var F:TNewTemplateForm;
+begin
+ F:=TNewTemplateForm.Create(MainForm);
+ try
+  try
+   F.TempProject:=Proj; F.Show; Application.ProcessMessages; Result:='';
+   if F.HasIcon(0) then Result:='shown';
+  except on E:Exception do Result:=E.Message end;
+ finally Application.ProcessMessages; F.Free end;
+end;
+procedure ResourceTests;
+var Folder,Report,Exe,Make,Driver,OldExec,OldText:String; Proj:TProject; Config,Saved:TWindowsGameConfig; Command:TStringList; Code:Integer; Args:array of String; Options:TProjectOptionsFrm; Tab:TWinControl; Hook:TCallbacks; Timer:TTimer; Out:String;
+ procedure Wait; var Start:QWord; begin
+  Start:=GetTickCount64;
+  repeat CheckSynchronize(10); Application.ProcessMessages until not MainForm.Compiler.Compiling or (GetTickCount64-Start>90000);
+ end;
+ procedure Build; begin
+  MainForm.actCompileExecute(nil); Wait;
+  if not MainForm.Compiler.Succeeded then WriteLn(MainForm.LogOutput.Lines.Text,LineEnding,'dialog: ',LastDialog);
+  Check(not MainForm.Compiler.Compiling,'the resource build ends');
+ end;
+ function Error(const FileName,Line,Text:String):Boolean; var K:Integer; begin
+  Result:=False;
+  for K:=0 to MainForm.CompilerOutput.Items.Count-1 do with MainForm.CompilerOutput.Items[K] do begin
+   if (Caption=Line) and (Pos(FileName,SubItems.Text)>0) and ((Pos(Text,SubItems.Text)>0) or ((Text='expected') and (Pos('syntax error',SubItems.Text)>0))) then Result:=True;
+  end;
+  if not Result then for K:=0 to MainForm.CompilerOutput.Items.Count-1 do WriteLn(MainForm.CompilerOutput.Items[K].Caption,'|',StringReplace(MainForm.CompilerOutput.Items[K].SubItems.Text,LineEnding,'|',[rfReplaceAll]));
+ end;
+ procedure Change(const Name,Old,New:String); begin AtomicWriteFile(Folder+Name,StringReplace(ReadText(Folder+Name),Old,New,[])) end;
+begin
+ if GetEnvironmentVariable('PENGUIN_TEST_WINDOWS_TOOLCHAIN')='' then begin WriteLn('[SKIP] Windows resources: no test toolchain configured'); Exit end;
+ Command:=TStringList.Create; OldExec:=devDirs.Exec; Saved:=MainForm.Compiler.StandaloneConfig;
+ Hook:=TCallbacks.Create; Timer:=TTimer.Create(nil); Timer.Interval:=40; Timer.OnTimer:=Hook.AnswerExport; Timer.Enabled:=False;
+ Out:=IncludeTrailingPathDelimiter(GetEnvironmentVariable('PENGUIN_EXPORT_DIR')); if Out='/' then Out:=Dir;
+ try
+  Folder:=Dir+'Mis recursos/'; ForceDirectories(Folder); AtomicWriteFile(Folder+'extra.rc','55 RCDATA { L"Extra" }'+LineEnding); MainForm.Show;
+  RunCommand('/bin/sh',['-c','cp "'+SourceRoot+'/Manual/examples/windows-resources/"* "'+Folder+'"; touch -t 202601010000 "'+Folder+'"*'],Report);
+  MainForm.actCloseAllExecute(nil); MainForm.OpenProject(Folder+'Recursos.dev'); Proj:=MainForm.Project;
+  Report:=GetEnvironmentVariable('PENGUIN_RESOURCES_DATA'); if Report='' then Report:=Dir+'resources'; // what WindowsBuildTests installed
+  DiscoverWindowsGameConfig(IncludeTrailingPathDelimiter(Report),Config); Config.Mode:=cmWindows; Config.Enabled:=True;
+  Config.Toolchain:=ExpandFileName(GetEnvironmentVariable('PENGUIN_TEST_WINDOWS_TOOLCHAIN')); Config.Runner:=ExpandFileName(GetEnvironmentVariable('PENGUIN_TEST_WINDOWS_RUNNER'));
+  Proj.Options.WindowsGame:=Config; Exe:=Proj.Executable;
+  Build; Check(FileExists(Exe),'a project with menu, dialog, icon, version and styles builds'); Make:=ReadText(Proj.MakeFileName);
+  Check((Pos('penguin-resources.rc recursos.rc recursos.h penguin.ico',Make)>0),'the resources depend on their headers and icons');
+  Driver:=Dir+'drive.exe';
+  Check(RunCommand(Config.Toolchain+'/bin/x86_64-w64-mingw32-'+{$IFDEF DARWIN}'clang++'{$ELSE}'g++'{$ENDIF},['-std=c++17','-static','-w',SourceRoot+'/Source/Tests/WindowsCompatMatrix/cases/drive_resources.cpp','-lversion','-lgdi32','-o',Driver],Report),'the driver of the example builds');
+  Check(WindowsGameCommand(Config,Driver,ExtractFileName(Exe),WindowsDefaultPrefix(GetUserDataDir),Command)=wgOK,'the example can be run');
+  Report:=Command[0]; Command.Delete(0); Args:=Command.ToStringArray; OldText:=Report; RunCommandInDir(Folder,OldText,Args,Report,Code); WriteLn(Report);
+  Check((Pos('CASE_DONE failures=0',Report)>0),'its menu opens the dialog, and the icon, version and styles are inside');
+  // Only what changed
+  Build; Check(Pos('windres',MainForm.LogOutput.Lines.Text)=0,'without changes no resource is compiled again');
+  Change('recursos.rc','Saludar...','Presentarse...'); Build;
+  Check((Pos('windres ',MainForm.LogOutput.Lines.Text)>0) and (Pos('-c ''saludo.cpp''',MainForm.LogOutput.Lines.Text)=0) and (Pos('P'#0'r'#0'e'#0's'#0'e'#0'n'#0't'#0'a'#0'r',ReadText(Exe))>0),'changing the .rc builds it again, and only that');
+  RunCommand('/usr/bin/touch',[Folder+'penguin.ico'],Report); Build; Check(Pos('windres ',MainForm.LogOutput.Lines.Text)>0,'changing the icon builds its resource');
+  Proj.Options.VersionInfo.Minor:=7; Build; Check(Pos('penguin-resources.rc'' -o',MainForm.LogOutput.Lines.Text)>0,'changing the version builds it');
+  // Errors, with their line
+  OldText:=ReadText(Folder+'recursos.rc');
+  Change('recursos.rc','MENUITEM "Sa&lir", IDM_SALIR','MENUITEM "Sa&lir"'); Build;
+  Check(not MainForm.Compiler.Succeeded and (MainForm.Compiler.ErrorCount=1) and Error('recursos.rc','14','expected'),'a syntax error shows its file and line');
+  AtomicWriteFile(Folder+'recursos.rc',StringReplace(OldText,'"penguin.ico"','"otro.ico"',[])); Build;
+  Check(not MainForm.Compiler.Succeeded and Error('recursos.rc','5','otro.ico'),'a missing icon too');
+  AtomicWriteFile(Folder+'recursos.rc',StringReplace(OldText,'"recursos.h"','"numeros.h"',[])); Build;
+  Check(not MainForm.Compiler.Succeeded and Error('recursos.rc','3','numeros.h'),'and a missing header');
+  // The code page of old Windows, a .res, folders with spaces and native targets
+  ForceDirectories(Folder+'mas recursos'); AtomicWriteFile(Folder+'mas recursos/viejo.rc','STRINGTABLE { 9 "A'#$F1'o" }'+LineEnding+'#include "id 9.h"'+LineEnding); AtomicWriteFile(Folder+'mas recursos/id 9.h',''+LineEnding);
+  AtomicWriteFile(Folder+'recursos.rc',OldText); Proj.AddUnit(Folder+'mas recursos/viejo.rc',Proj.Node,False);
+  RunCommandInDir(Folder,Config.Toolchain+'/bin/x86_64-w64-mingw32-windres',['-O','res','-i','mas recursos/viejo.rc','-o','otro.res','-c','1252'],Report,Code);
+  Build; Check(MainForm.Compiler.Succeeded and (Pos('A'#0#$F1#0'o'#0,ReadText(Exe))>0),'a .rc saved in Windows-1252 keeps its letters, in a folder with spaces');
+  AtomicWriteFile(Folder+'mas recursos/viejo.rc','STRINGTABLE { 9 "A'#$F1'o" }'+LineEnding+'#include "id 9.h"'+LineEnding+LineEnding+'8 MENU { MENUITEM "x" }'+LineEnding); Build;
+  Check(not MainForm.Compiler.Succeeded and Error('viejo.rc','4','expected'),'its errors have their file and line too');
+  Proj.Units[Proj.Units.Count-1].Compile:=False; Proj.Options.ObjFiles.Add('otro.res'); Build;
+  Check(MainForm.Compiler.Succeeded and (Pos('A'#0#$F1#0'o'#0,ReadText(Exe))>0),'a compiled .res is linked');
+  MainForm.Compiler.Target:=ctProject; MainForm.actCleanExecute(nil); Wait; Check(not FileExists(Exe) and not FileExists(Folder+'Recursos.exe.penguin-resources.rc.win.o'),'cleaning removes the program and its resources'); Build; Check(MainForm.Compiler.Succeeded,'cleaning and building again works');
+  // For another computer: the resources go to Windows, and only there
+  Proj.Units[Proj.Units.Count-1].Compile:=True; Proj.Options.ObjFiles.Clear; devDirs.Exec:=IncludeTrailingPathDelimiter(SourceRoot);
+  AtomicWriteFile(Folder+'mas recursos/viejo.rc','STRINGTABLE { 9 "A'#$F1'o" }'+LineEnding+'#include "id 9.h"'+LineEnding); RunCommandInDir(Folder,Config.Toolchain+'/bin/x86_64-w64-mingw32-windres',['-O','res','-i','extra.rc','-o','otro.res'],Report,Code); Proj.Options.ObjFiles.Add('otro.res');
+  Hook.ExportChoice:=1; Hook.ExportForms:=0; ExportAnswer:=Out+'recursos-windows.zip'; Timer.Enabled:=True; MainForm.actExportProgramExecute(MainForm.FindComponent('actExportProgram')); WriteLn(Hook.ExportReport,Hook.ExportNotes);
+  RunCommand('/bin/sh',['-c','cd "'+Dir+'" && rm -rf res-zip && unzip -q -d res-zip "'+ExportAnswer+'" && cd res-zip && find . -type f && cat $(find . -name Makefile)'],Report); WriteLn(Report);
+  Check((Pos('/Recursos.exe',Report)>0) and (Pos('/recursos.rc',Report)>0) and (Pos('/penguin.ico',Report)>0) and (Pos('/recursos.h',Report)>0) and (Pos('/viejo.rc',Report)>0) and (Pos('/otro.res',Report)>0) and (Pos('penguin-resources',Hook.ExportReport)=0) and (Pos('WINDRES',Report)>0),'a program with resources is exported for Windows');
+  RunCommand('/bin/sh',['-c','cat "$(find "'+Dir+'res-zip" -name Recursos.exe)"'],OldText);
+  Check((Pos('A'#0#$F1#0'o'#0,OldText)>0) and (Pos('E'#0'x'#0't'#0'r'#0'a'#0,OldText)>0) and (Pos('Common-Controls',OldText)>0),'and its .exe has all of them');
+  Hook.ExportChoice:={$IFDEF DARWIN}2{$ELSE}0{$ENDIF}; Hook.ExportForms:=0; ExportAnswer:=Out+'recursos-other.zip'; MainForm.actExportProgramExecute(MainForm.FindComponent('actExportProgram')); Timer.Enabled:=False;
+  RunCommand('/bin/sh',['-c','cd "'+Dir+'" && rm -rf res-zip && unzip -q -d res-zip "'+ExportAnswer+'" && cat $(find res-zip -name Makefile)'],Report);
+  Check((Pos('saludo.cpp',Report)>0) and (LowerCase(Report)=StringReplace(LowerCase(Report),'windres','',[])) and (Pos('.rc',Report)=0),'the other systems do not get them');
+  Config.Mode:=cmNative; Config.Enabled:=False; Proj.Options.WindowsGame:=Config; DialogCount:=0; SetReply(mrOk); MainForm.actCompileExecute(nil);
+  Check((DialogCount=1) and (Pos('recursos.rc',LastDialog)>0),'a native target explains that resources are for Windows');
+  // The icon of a project in a new template: PNG in its small images, and missing
+  Proj.Options.Icon:='penguin.ico'; Check(TemplateIcon(Proj)='shown','a template shows the icon of its project');
+  Proj.Options.Icon:='no-existe.ico'; Check(TemplateIcon(Proj)='','and opens without it when it is missing'); Proj.Options.Icon:='penguin.ico';
+  // Project options
+  Options:=TProjectOptionsFrm.Create(MainForm);
+  try
+   Options.SetInterface(Proj); Tab:=Options.FindComponent('tabWindows') as TWinControl; Options.PageControl.ActivePage:=TTabSheet(Tab); Options.Show; Application.ProcessMessages;
+   SaveFormImage(Options,'project-windows');
+   Check((TImage(Tab.FindComponent('imgWindowsIcon')).Picture.Width>0) and ControlsFit(Tab) and (Pos('penguin.ico',TLabel(Options.FindComponent('tabWindows').FindComponent('lblWindowsIcon')).Caption)>0) and (TSpinEdit(Tab.FindComponent('spnVersion1')).Value=7),'the options show the icon and the version');
+   TEdit(Tab.FindComponent('edtVersion1')).Text:='Nuevo'; TButton(Tab.FindComponent('btnRemoveIcon')).Click; Options.GetInterface(Proj);
+   Check(Proj.Options.Icon='','the icon can be removed'); devDirs.Icons:=SourceRoot+'/Icons'; Timer.OnTimer:=Hook.AnswerIcon; Timer.Enabled:=True;
+   TButton(Tab.FindComponent('btnIconLibrary')).Click; Options.GetInterface(Proj); WriteLn('icon: ',Proj.Options.Icon);
+   Check((Proj.Options.Icon<>'') and FileExists(Folder+Proj.Options.Icon) and (TImage(Tab.FindComponent('imgWindowsIcon')).Picture.Width>0),'the library copies its icon to the project');
+   Check((Proj.Options.VersionInfo.ProductName='Nuevo'),'and change them');
+  finally Application.ProcessMessages; Options.Free end; // Cocoa resizes later, and must find the form
+  Proj.Modified:=False; MainForm.actCloseProjectExecute(nil); MainForm.actCloseAllExecute(nil); Application.ProcessMessages;
+ finally ExportAnswer:=''; Timer.Free; Hook.Free; Command.Free; devDirs.Exec:=OldExec; MainForm.Compiler.StandaloneConfig:=Saved end;
+end;
 procedure TRunner.Run(Data:PtrInt);
 begin
  try
   if GetEnvironmentVariable('PENGUIN_GUI_AUDIT')='1' then begin
    RunGuiAudit(SourceRoot,Dir); Application.Terminate; Exit;
+  end;
+  if GetEnvironmentVariable('PENGUIN_PROFILE_ONLY')='1' then begin
+    MainForm.Show; FileMonitorTest; NativeProfilerTest; NativeClosedWindowTest; MainForm.Close; Application.Terminate; Exit;
+  end;
+  if GetEnvironmentVariable('PENGUIN_ATTACH_ONLY')='1' then begin
+   QuickAttachTest; MainForm.Close; Application.Terminate; Exit;
+  end;
+  if GetEnvironmentVariable('PENGUIN_RESOURCES_ONLY')='1' then begin
+   ResourceTests; MainForm.Close; Application.Terminate; Exit;
+  end;
+  if GetEnvironmentVariable('PENGUIN_WORKFLOW')<>'' then begin
+   WorkflowTest; MainForm.Close; Application.Terminate; Exit;
   end;
   if GetEnvironmentVariable('PENGUIN_GUI_MATRIX_ONLY')='1' then begin
    MainForm.Show; InterfaceMatrix; Application.Terminate; Exit;
@@ -1643,7 +2222,7 @@ begin
   DialogViewportTest;
   DebuggerDisconnectTest;
   SearchDialogTest;
-  TemplateRecoveryTests;
+  ProgramTargetTests; ProgramExportTests; TemplateRecoveryTests;
   ProjectRecoveryTests;
   PrintCancellationTests;
   LegacyResourceTests;
@@ -1676,13 +2255,13 @@ begin
   WelcomeLayoutTest;
   InterfaceMatrix;
   ExternalToolTests;
-  NativeProfilerTest;
+  FileMonitorTest; NativeProfilerTest; NativeClosedWindowTest;
   IconLibraryTest;
   DialogRegressionTest;
   ReleaseLinksTest;
   CompatibilityLayoutTest;
   SetupErrorTest;
-  WindowsBuildTests;
+  WindowsBuildTests; ResourceTests; MenuAttach;
  except
   on X:Exception do begin WriteLn(StdErr,X.ClassName,': ',X.Message); DumpExceptionBackTrace(StdErr); Halt(1) end;
  end;
@@ -1691,6 +2270,7 @@ begin
 end;
 var Runner:TRunner; LegacySettings:TStringList;
 begin
+ AskProgramTarget:=False; // only its own tests answer it
  SourceRoot:=GetCurrentDir;
  Dir:=IncludeTrailingPathDelimiter(ExpandFileName(ParamStr(2))); ForceDirectories(Dir);
  LegacySettings:=TStringList.Create;

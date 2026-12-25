@@ -1,0 +1,339 @@
+{
+ "git": [
+  {
+   "repository": "metalsharp/MetalSharp-Wine",
+   "revision": "4c6dd5da74d00079b780315df02b97d3f2b4811f",
+   "location": "MetalSharp-Wine"
+  },
+  {
+   "repository": "HansKristian-Work/vkd3d-proton",
+   "revision": "91320c71a02fcd8852d427c73c8e7cd2351cdb14",
+   "location": "MetalSharp-Wine/src/metalvulkan/sources/vkd3d-proton"
+  },
+  {
+   "repository": "KhronosGroup/MoltenVK",
+   "revision": "5189f8de",
+   "location": "MetalSharp-Wine/src/metalvulkan/sources/MoltenVK"
+  },
+  {
+   "repository": "dttdrv/SPIRV-Cross",
+   "revision": "c1af57390a0dd4950af578ec2135120ac218806f",
+   "location": "MetalSharp-Wine/src/metalvulkan/sources/MoltenVK/External/SPIRV-Cross"
+  },
+  {
+   "repository": "KhronosGroup/SPIRV-Tools",
+   "revision": "0d6fd73ca73830ccab5fa1f00ed5ed40124e2c55",
+   "location": "MetalSharp-Wine/src/metalvulkan/sources/MoltenVK/External/SPIRV-Tools"
+  },
+  {
+   "repository": "KhronosGroup/SPIRV-Headers",
+   "revision": "29981f65241605e08b0ede4cfeb999fe3b723c6a",
+   "location": "MetalSharp-Wine/src/metalvulkan/sources/MoltenVK/External/SPIRV-Tools/external/spirv-headers"
+  },
+  {
+   "repository": "KhronosGroup/Vulkan-Headers",
+   "revision": "ca4ece43971296ea761ab4d80425b2bdc142db71",
+   "location": "MetalSharp-Wine/src/metalvulkan/sources/MoltenVK/External/Vulkan-Headers"
+  },
+  {
+   "repository": "KhronosGroup/Vulkan-Tools",
+   "revision": "8c66b352925cb771f793a4d3220b1321ae0febf1",
+   "location": "MetalSharp-Wine/src/metalvulkan/sources/MoltenVK/External/Vulkan-Tools"
+  },
+  {
+   "repository": "USCiLab/cereal",
+   "revision": "a56bad8bbb770ee266e930c95d37fff2a5be7fea",
+   "location": "MetalSharp-Wine/src/metalvulkan/sources/MoltenVK/External/cereal"
+  },
+  {
+   "repository": "zeux/volk",
+   "revision": "776893306c5d3b22b6185b5d4a258b81d94572bf",
+   "location": "MetalSharp-Wine/src/metalvulkan/sources/MoltenVK/External/Volk"
+  },
+  {
+   "repository": "NVIDIA/nvapi",
+   "revision": "d08488fcc82eef313b0464db37d2955709691e94",
+   "location": "MetalSharp-Wine/src/metalvulkan/sources/nvapi"
+  },
+  {
+   "repository": "microsoft/DirectXShaderCompiler",
+   "revision": "v1.9.2609",
+   "location": "MetalSharp-Wine/src/metalvulkan/sources/DirectXShaderCompiler"
+  },
+  {
+   "repository": "KhronosGroup/SPIRV-Tools",
+   "revision": "ef96ed763b43b59b33b31b362f09a02b729fa1c9",
+   "location": "kosmickrisp/SPIRV-Tools"
+  },
+  {
+   "repository": "KhronosGroup/SPIRV-Headers",
+   "revision": "496543121ce6419f23d6fa5d7194ba66c36212d2",
+   "location": "kosmickrisp/SPIRV-Headers"
+  },
+  {
+   "repository": "metalsharp/MetalCL",
+   "revision": "cc8252b4ffc1f1c3ba0fef6c919e38c9b364097b",
+   "location": "MetalCL"
+  },
+  {
+   "repository": "KhronosGroup/SPIRV-LLVM-Translator",
+   "revision": "75fe29c7b6157648660d3e3b8b2eb4b9ea19fd39",
+   "location": "MetalCL-toolchain/spvtr"
+  },
+  {
+   "repository": "KhronosGroup/SPIRV-Headers",
+   "revision": "7944ae8122329d77f6618b5984bd95335828eb1a",
+   "location": "MetalCL-toolchain/spvh"
+  },
+  {
+   "repository": "mstorsjo/llvm-mingw",
+   "revision": "20261104",
+   "location": "llvm-mingw"
+  },
+  {
+   "repository": "mingw-w64/mingw-w64",
+   "revision": "ee9bd87644156c41072a11ad957d1e11831a72df",
+   "location": "llvm-mingw/mingw-w64"
+  }
+ ],
+ "dependencies": [
+  {
+   "component": "gmp",
+   "url": "https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz",
+   "filename": "gmp-gmp-6.3.0.tar.xz",
+   "sha256": "a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898",
+   "recipe": "MetalSharp-Wine/scripts/build-deps.sh"
+  },
+  {
+   "component": "nettle",
+   "url": "https://ftp.gnu.org/gnu/nettle/nettle-3.10.2.tar.gz",
+   "filename": "nettle-nettle-3.10.2.tar.gz",
+   "sha256": "fe9ff51cb1f2abb5e65a6b8c10a92da0ab5ab6eaf26e7fc2b675c45f1fb519b5",
+   "recipe": "MetalSharp-Wine/scripts/build-deps.sh"
+  },
+  {
+   "component": "libpng",
+   "url": "https://download.sourceforge.net/libpng/libpng-1.6.50.tar.xz",
+   "filename": "libpng-libpng-1.6.50.tar.xz",
+   "sha256": "4df396518620a7aa3651443e87d1b2862e4e88cad135a8b93423e01706232307",
+   "recipe": "MetalSharp-Wine/scripts/build-deps.sh"
+  },
+  {
+   "component": "gettext",
+   "url": "https://ftp.gnu.org/gnu/gettext/gettext-0.26.tar.xz",
+   "filename": "gettext-gettext-0.26.tar.xz",
+   "sha256": "d1fb86e260cfe7da6031f94d2e44c0da55903dbae0a2fa0fae78c91ae1b56f00",
+   "recipe": "MetalSharp-Wine/scripts/build-deps.sh"
+  },
+  {
+   "component": "libunistring",
+   "url": "https://ftp.gnu.org/gnu/libunistring/libunistring-1.3.tar.xz",
+   "filename": "libunistring-libunistring-1.3.tar.xz",
+   "sha256": "f245786c831d25150f3dfb4317cda1acc5e3f79a5da4ad073ddca58886569527",
+   "recipe": "MetalSharp-Wine/scripts/build-deps.sh"
+  },
+  {
+   "component": "libtasn1",
+   "url": "https://ftp.gnu.org/gnu/libtasn1/libtasn1-4.20.0.tar.gz",
+   "filename": "libtasn1-libtasn1-4.20.0.tar.gz",
+   "sha256": "92e0e3bd4c02d4aeee76036b2ddd83f0c732ba4cda5cb71d583272b23587a76c",
+   "recipe": "MetalSharp-Wine/scripts/build-deps.sh"
+  },
+  {
+   "component": "libidn2",
+   "url": "https://ftp.gnu.org/gnu/libidn/libidn2-2.3.8.tar.gz",
+   "filename": "libidn2-libidn2-2.3.8.tar.gz",
+   "sha256": "f557911bf6171621e1f72ff35f5b1825bb35b52ed45325dcdee931e5d3c0787a",
+   "recipe": "MetalSharp-Wine/scripts/build-deps.sh"
+  },
+  {
+   "component": "freetype",
+   "url": "https://download.savannah.gnu.org/releases/freetype/freetype-2.14.1.tar.xz",
+   "filename": "freetype-freetype-2.14.1.tar.xz",
+   "sha256": "32427e8c471ac095853212a37aef816c60b42052d4d9e48230bab3bdf2936ccc",
+   "recipe": "MetalSharp-Wine/scripts/build-deps.sh"
+  },
+  {
+   "component": "pcre2",
+   "url": "https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.46/pcre2-10.46.tar.bz2",
+   "filename": "pcre2-pcre2-10.46.tar.bz2",
+   "sha256": "15fbc5aba6beee0b17aecb04602ae39432393aba1ebd8e39b7cabf7db883299f",
+   "recipe": "MetalSharp-Wine/scripts/build-deps.sh"
+  },
+  {
+   "component": "libffi",
+   "url": "https://github.com/libffi/libffi/releases/download/v3.5.2/libffi-3.5.2.tar.gz",
+   "filename": "libffi-libffi-3.5.2.tar.gz",
+   "sha256": "f3a3082a23b37c293a4fcd1053147b371f2ff91fa7ea1b2a52e335676bac82dc",
+   "recipe": "MetalSharp-Wine/scripts/build-deps.sh"
+  },
+  {
+   "component": "glib",
+   "url": "https://download.gnome.org/sources/glib/2.86/glib-2.86.0.tar.xz",
+   "filename": "glib-glib-2.86.0.tar.xz",
+   "sha256": "b5739972d737cfb0d6fd1e7f163dfe650e2e03740bb3b8d408e4d1faea580d6d",
+   "recipe": "MetalSharp-Wine/scripts/build-deps.sh"
+  },
+  {
+   "component": "gnutls",
+   "url": "https://www.gnupg.org/ftp/gcrypt/gnutls/v3.8/gnutls-3.8.10.tar.xz",
+   "filename": "gnutls-gnutls-3.8.10.tar.xz",
+   "sha256": "db7fab7cce791e7727ebbef2334301c821d79a550ec55c9ef096b610b03eb6b7",
+   "recipe": "MetalSharp-Wine/scripts/build-deps.sh"
+  },
+  {
+   "component": "gstreamer",
+   "url": "https://gstreamer.freedesktop.org/src/gstreamer/gstreamer-1.26.7.tar.xz",
+   "filename": "gstreamer-gstreamer-1.26.7.tar.xz",
+   "sha256": "18a5e214114dc501407697dd458514bba62cadd5414c60f793cf70141a4d0bb3",
+   "recipe": "MetalSharp-Wine/scripts/build-deps.sh"
+  },
+  {
+   "component": "sdl2",
+   "url": "https://github.com/libsdl-org/SDL/releases/download/release-2.32.10/SDL2-2.32.10.tar.gz",
+   "filename": "sdl2-SDL2-2.32.10.tar.gz",
+   "sha256": "5f5993c530f084535c65a6879e9b26ad441169b3e25d789d83287040a9ca5165",
+   "recipe": "MetalSharp-Wine/scripts/build-deps.sh"
+  },
+  {
+   "component": "gstlibav",
+   "url": "https://gstreamer.freedesktop.org/src/gst-libav/gst-libav-1.26.7.tar.xz",
+   "filename": "gstlibav-gst-libav-1.26.7.tar.xz",
+   "sha256": "91d4a7a14527d97fe0ce7ccedb3554e8f692b216429ef2b1850944bbf5435c09",
+   "recipe": "MetalSharp-Wine/scripts/build-deps.sh"
+  },
+  {
+   "component": "vkloader",
+   "url": "https://github.com/KhronosGroup/Vulkan-Loader/archive/refs/tags/vulkan-sdk-1.4.363.0.tar.gz",
+   "filename": "vkloader-vulkan-sdk-1.4.363.0.tar.gz",
+   "sha256": "941eff558fc74f248745fb7df367640cf89a8457f216dae498a74ae14b6ba6f7",
+   "recipe": "MetalSharp-Wine/scripts/build-deps.sh"
+  },
+  {
+   "component": "vkheaders",
+   "url": "https://github.com/KhronosGroup/Vulkan-Headers/archive/refs/tags/vulkan-sdk-1.4.363.0.tar.gz",
+   "filename": "vkheaders-vulkan-sdk-1.4.363.0.tar.gz",
+   "sha256": "4a078be12bef21cfebc09d878b77a63cff9d68f899254a0b00d0e37ef73e7f7e",
+   "recipe": "MetalSharp-Wine/scripts/build-deps.sh"
+  },
+  {
+   "component": "gstbase",
+   "url": "https://gstreamer.freedesktop.org/src/gst-plugins-base/gst-plugins-base-1.26.7.tar.xz",
+   "filename": "gstbase-gst-plugins-base-1.26.7.tar.xz",
+   "sha256": "969e3cbf05dfab92cf37e94840fbe398517d7ba3275331d1c216a2e30a7208d0",
+   "recipe": "MetalSharp-Wine/scripts/build-deps.sh"
+  },
+  {
+   "component": "cabextract",
+   "url": "https://www.cabextract.org.uk/cabextract-1.11.tar.gz",
+   "filename": "cabextract-1.11.tar.gz",
+   "sha256": "b5546db1155e4c718ff3d4b278573604f30dd64c3c5bfd4657cd089b823a3ac6",
+   "recipe": "MetalSharp-Wine/scripts/build-cabextract.sh"
+  },
+  {
+   "component": "innoextract",
+   "url": "https://github.com/dscharrer/innoextract/releases/download/1.9/innoextract-1.9.tar.gz",
+   "filename": "innoextract-1.9.tar.gz",
+   "sha256": "6344a69fc1ed847d4ed3e272e0da5998948c6b828cb7af39c6321aba6cf88126",
+   "recipe": "MetalSharp-Wine/scripts/build-innoextract.sh"
+  },
+  {
+   "component": "ffmpeg",
+   "url": "https://ffmpeg.org/releases/ffmpeg-8.0.tar.xz",
+   "filename": "ffmpeg-ffmpeg-8.0.tar.xz",
+   "sha256": "b2751fccb6cc4c77708113cd78b561059b6fa904b24162fa0be2d60273d27b8e",
+   "recipe": "MetalSharp-Wine/scripts/build-deps.sh"
+  },
+  {
+   "component": "xz",
+   "url": "https://github.com/tukaani-project/xz/releases/download/v5.8.4/xz-5.8.4.tar.gz",
+   "filename": "xz-5.8.4.tar.gz",
+   "sha256": "0014c7886930454fe8bd4228665b51af55eeae560ea135c9c4cd33f55b2591d9",
+   "recipe": "MetalSharp-Wine/scripts/build-innoextract.sh"
+  },
+  {
+   "component": "liberation-fonts",
+   "url": "https://github.com/liberationfonts/liberation-fonts/files/7261482/liberation-fonts-ttf-2.1.5.tar.gz",
+   "filename": "liberation-fonts-ttf-2.1.5.tar.gz",
+   "sha256": "7191c669bf38899f73a2094ed00f7b800553364f90e2637010a69c0e268f25d0",
+   "recipe": "MetalSharp-Wine/scripts/fetch-fonts.sh"
+  },
+  {
+   "component": "boost",
+   "url": "https://archives.boost.io/release/1.83.0/source/boost_1_83_0.tar.bz2",
+   "filename": "boost_1_83_0.tar.bz2",
+   "sha256": "6478edfe2f3305127cffe8caf73ea0176c53769f4bf1585be237eb30798c3b8e",
+   "recipe": "MetalSharp-Wine/scripts/build-innoextract.sh"
+  },
+  {
+   "component": "gstgood",
+   "url": "https://gstreamer.freedesktop.org/src/gst-plugins-good/gst-plugins-good-1.26.7.tar.xz",
+   "filename": "gstgood-gst-plugins-good-1.26.7.tar.xz",
+   "sha256": "82af18a1f3e4a060db61d2630fbb975269b80b55bb2fdcfddfab5c6440d30781",
+   "recipe": "MetalSharp-Wine/scripts/build-deps.sh"
+  },
+  {
+   "component": "gstbad",
+   "url": "https://gstreamer.freedesktop.org/src/gst-plugins-bad/gst-plugins-bad-1.26.7.tar.xz",
+   "filename": "gstbad-gst-plugins-bad-1.26.7.tar.xz",
+   "sha256": "a0ab17dddd4c029ecd7a423c30badd5a3c7599ea42707016d1d57545f5723ccf",
+   "recipe": "MetalSharp-Wine/scripts/build-deps.sh"
+  },
+  {
+   "component": "lazarus-3.8",
+   "url": "https://gitlab.com/freepascal.org/lazarus/lazarus.git at 57e899e4bbe50b6653ec20434bdb7799aa629e06",
+   "filename": "lazarus-3.8-57e899e4bbe50b6653ec20434bdb7799aa629e06.tar.gz",
+   "sha256": "e6187192845116f48a1f534fb05aa667b975b3c2e18ce3df6781ec1ac06d5f06",
+   "recipe": "packaging/bootstrap-macos-ci.sh"
+  },
+  {
+   "component": "fpc-3.2.4rc2",
+   "url": "https://gitlab.com/freepascal.org/fpc/source.git at 2a105860ee8a8687f3c66918b3441469c0370db4",
+   "filename": "fpc-3.2.4rc2-2a105860ee8a8687f3c66918b3441469c0370db4.tar.gz",
+   "sha256": "4b3b6db637bac186fc6f1c461146ec7d5b1aa6564a2ad5ec98d28e3cb2d2efdf",
+   "recipe": "packaging/bootstrap-macos-ci.sh"
+  },
+  {
+   "component": "GNU Make",
+   "url": "https://ftp.gnu.org/gnu/make/make-4.4.1.tar.gz",
+   "filename": "make-4.4.1.tar.gz",
+   "sha256": "dd16fb1d67bfab79a72f5e8390735c49e3e8e70b4945a15ab1f81ddb78658fb3",
+   "recipe": "packaging/build-compat-make.sh"
+  },
+  {
+   "component": "AStyle",
+   "url": "https://sourceforge.net/projects/astyle/files/astyle/astyle%203.6/astyle-3.6.20.tar.bz2/download",
+   "filename": "astyle-3.6.20.tar.bz2",
+   "sha256": "b058f3e176334dba65477fd126105d3df4eab9e954eab1c76b568cd5370cfbe9",
+   "recipe": "packaging/build-macos.sh"
+  },
+  {
+   "component": "llvm23",
+   "url": "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.7/llvm-project-23.1.7.src.tar.xz",
+   "filename": "llvm-project-23.1.7.src.tar.xz",
+   "sha256": "dad1251bcc0b96000c6dc68097b571b7de9794cb77c30c0adbd35d297de6923c",
+   "recipe": "MetalSharp-Wine/scripts/build-llvm23.sh and MetalCL/scripts/build-toolchain.sh"
+  },
+  {
+   "component": "mesa",
+   "url": "https://gitlab.freedesktop.org/mesa/mesa/-/archive/807e901f790f1b81a90080dba65d4378b882fe33/mesa-807e901f790f1b81a90080dba65d4378b882fe33.tar.gz",
+   "filename": "mesa-807e901f790f1b81a90080dba65d4378b882fe33.tar.gz",
+   "sha256": "1c6df97a1002d26230e12c6eb2f6679454b582922c84de7c1f2186e9349cf6b0",
+   "recipe": "MetalSharp-Wine/scripts/build-kosmickrisp.sh and build-zink.sh, with patches/mesa"
+  },
+  {
+   "component": "zlib",
+   "url": "https://zlib.net/fossils/zlib-1.3.1.tar.gz",
+   "filename": "zlib-1.3.1.tar.gz",
+   "sha256": "9a93b2b7dfdac77ceba5a558a580e74667dd6fede4585b91eefb60f03b72df23",
+   "recipe": "mesa/subprojects/zlib.wrap"
+  },
+  {
+   "component": "zlib-meson",
+   "url": "https://wrapdb.mesonbuild.com/v2/zlib_1.3.1-1/get_patch",
+   "filename": "zlib_1.3.1-1_patch.zip",
+   "sha256": "e79b98eb24a75392009cec6f99ca5cdca9881ff20bfa174e8b8926d5c7a47095",
+   "recipe": "mesa/subprojects/zlib.wrap"
+  }
+ ]
+}

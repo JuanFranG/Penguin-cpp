@@ -100,6 +100,9 @@ type
     // A program built for Windows. LldbDap: the Windows compiler's. The caller
     // then starts the program with DebugPort; the session follows it
     function StartWindows(const Exe, LldbDap: String; out DebugPort: Integer): Boolean;
+    // One that is running, started with that port and key (see debug-server.c).
+    // Stop leaves it running
+    function AttachWindows(const Exe, LldbDap: String; DebugPort: Integer; const Key: String): Boolean;
     procedure Stop;
 
     // While paused
@@ -144,10 +147,13 @@ type
     property Engine: TDebugEngine read fEngine;
   end;
 
+// A free port of this computer for a program to listen on, or 0
+function FreeLoopbackPort: Integer;
+
 implementation
 
 uses
-  Process, Math, Sockets, devExec, main, devCFG, Utils, CPUFrm, GdbMI, Version, devPlatform;
+  Process, Math, BaseUnix, Sockets, devExec, main, devCFG, Utils, CPUFrm, GdbMI, Version, devPlatform;
 
 const
   MaxWatchChildren = 200; // long arrays: the first ones are enough
@@ -347,6 +353,64 @@ begin
     AddBreakPoint(I);
   fWindowsSince := GetTickCount64;
   fWindowsWait.Enabled := True;
+  MainForm.UpdateAppTitle;
+  Application.HintHidePause := 5000;
+end;
+
+// Whether the program accepts the key: LLDB can then connect
+function ProgramAcceptsKey(Port: Integer; const Key: String): Boolean;
+const
+  // Without them, writing to a program that has just closed would end the IDE
+  Quiet = {$IFDEF DARWIN}0{$ELSE}$4000{$ENDIF}; // MSG_NOSIGNAL
+  SO_NOSIGPIPE = $1022;
+var
+  Yes: LongInt;
+  S: LongInt;
+  Address: TInetSockAddr;
+  Patience: TTimeVal;
+  Answer: array[0..1] of Char;
+begin
+  Result := False;
+  S := fpSocket(AF_INET, SOCK_STREAM, 0);
+  if S < 0 then
+    Exit;
+  Patience.tv_sec := 3;
+  Patience.tv_usec := 0;
+  fpSetSockOpt(S, SOL_SOCKET, SO_RCVTIMEO, @Patience, SizeOf(Patience));
+{$IFDEF DARWIN}
+  Yes := 1;
+  fpSetSockOpt(S, SOL_SOCKET, SO_NOSIGPIPE, @Yes, SizeOf(Yes));
+{$ENDIF}
+  FillChar(Address, SizeOf(Address), 0);
+  Address.sin_family := AF_INET;
+  Address.sin_port := HToNs(Port);
+  Address.sin_addr := StrToNetAddr('127.0.0.1');
+  if fpConnect(S, @Address, SizeOf(Address)) = 0 then
+    Result := (fpSend(S, @Key[1], Length(Key), Quiet) = Length(Key)) and
+      (fpRecv(S, @Answer, 2, 0) = 2) and (Answer = 'OK');
+  CloseSocket(S);
+end;
+
+function TDebugger.AttachWindows(const Exe, LldbDap: String; DebugPort: Integer; const Key: String): Boolean;
+var
+  I: integer;
+begin
+  Stop;
+  Result := ProgramAcceptsKey(DebugPort, Key);
+  if not Result then begin
+    MessageDlg(Lang[80112], mtError, [mbOK], 0);
+    Exit;
+  end;
+  Result := StartEngine(LldbDap);
+  if not Result then
+    Exit;
+  fExecuting := True;
+  fPaused := False;
+  fPartialOutput := '';
+  fEngine.LoadProgram(Exe, ProgramLoaded);
+  for I := 0 to fBreakPointList.Count - 1 do
+    AddBreakPoint(I);
+  TDapEngine(fEngine).AttachRemote(DebugPort, Attached);
   MainForm.UpdateAppTitle;
   Application.HintHidePause := 5000;
 end;

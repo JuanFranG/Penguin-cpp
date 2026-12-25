@@ -1,6 +1,6 @@
-welcome	TMainForm	Penguin cpp 0.6.2	1200	792
-workspace	TMainForm	Tutorial - [Tutorial.dev] - Penguin cpp 0.6.2	1200	792
-header	TMainForm	Tutorial - [Tutorial.dev] - Penguin cpp 0.6.2	1200	792
+welcome	TMainForm	Penguin cpp 0.6.3	1200	792
+workspace	TMainForm	Tutorial - [Tutorial.dev] - Penguin cpp 0.6.3	1200	792
+header	TMainForm	Tutorial - [Tutorial.dev] - Penguin cpp 0.6.3	1200	792
 new-project	TNewProjectForm	New Project	540	465
 project-options	TProjectOptionsFrm	Project Options	636	414
 project-files	TProjectOptionsFrm	Project Options	636	414
@@ -8,6 +8,7 @@ project-compiler	TProjectOptionsFrm	Project Options	636	414
 project-flags	TProjectOptionsFrm	Project Options	636	414
 project-directories	TProjectOptionsFrm	Project Options	636	414
 project-output	TProjectOptionsFrm	Project Options	636	414
+project-windows	TProjectOptionsFrm	Project Options	636	414
 editor-options	TEditorOptForm	Editor Options	897	671
 editor-fonts	TEditorOptForm	Editor Options	897	671
 environment	TEnviroForm	Environment Options	726	632
@@ -43,5 +44,7 @@ windows-compatibility	TGameForm	Windows compatibility...	660	332
 setup-working	TSetupForm	Preparing Windows compatibility	540	232
 setup-ready	TSetupForm	Preparing Windows compatibility	540	232
 updates	TUpdateForm	Check for updates	600	332
-debugger	TMainForm	Tutorial - [Tutorial.dev] - [Debugging] - Penguin cpp 0.6.2	1200	792
+program-target	TTargetForm	hello.cpp	520	422
+export-program	TExportForm	Export for another computer	560	516
+debugger	TMainForm	Tutorial - [Tutorial.dev] - [Debugging] - Penguin cpp 0.6.3	1200	792
 cpu-active	TCPUForm	CPU Window	910	550

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="El mismo código puede ser un programa de macOS, de Windows o de Linux.">
+<title>Elige para qué equipo es — Penguin cpp</title>
+<link rel="stylesheet" href="../../manual.css"><script src="../../manual.js" defer></script>
+<link rel="alternate" hreflang="en" href="../en/target.html"><link rel="alternate" hreflang="es" href="target.html">
+</head>
+<body class="guide">
+<a class="skip" href="#main">Ir al contenido</a>
+<header class="site-header"><a class="brand" href="index.html"><img src="../../assets/penguin.png" alt="" width="44" height="44"><span>Penguin cpp<small>DOCUMENTACIÓN</small></span></a><nav aria-label="Proyecto"><a href="https://juanfrang.github.io/Penguin-cpp/">Proyecto</a><a href="../../es/index.html">Referencia de ventanas</a><a href="../../es/windows.html">Programas Windows</a><a href="https://github.com/JuanFranG/Penguin-cpp/issues">Pedir ayuda</a><a href="../en/target.html" lang="en" hreflang="en">English</a></nav></header>
+<div class="manual-shell">
+<aside><details class="contents" open><summary>Capítulos</summary><nav aria-label="Capítulos"><strong>Empieza aquí</strong><a href="install.html">1. Instalar y abrir por primera vez</a><a href="first-program.html">2. Tu primer programa</a><a href="target.html" aria-current="page">3. Elige para qué equipo es</a><a href="window.html">4. Conoce la ventana</a><a href="errors.html">5. Entender y corregir errores</a><strong>El día a día</strong><a href="editing.html">6. Escribir más rápido</a><a href="projects.html">7. Proyectos con varios archivos</a><a href="debugging.html">8. Depurar paso a paso</a><strong>Avanzado</strong><a href="profiling.html">9. Medir tu programa</a><a href="windows.html">10. Programas de Windows</a><a href="customize.html">11. Déjalo a tu gusto</a><a href="advanced.html">12. Opciones avanzadas</a><a href="help.html">13. Actualizar y resolver problemas</a></nav></details></aside>
+<main id="main">
+<article><h1>Elige para qué equipo es</h1><p class="lead">El mismo código puede ser un programa de macOS, de Windows o de Linux.</p>
+<p>La primera vez que abres o compilas un programa, Penguin pregunta para qué equipo es. Solo pregunta una vez por programa.</p>
+<figure class="screenshot" style="max-width:520px"><a href="../../assets/windows/program-target.png" data-viewer title="Ampliar la imagen"><img src="../../assets/windows/program-target.png" width="520" height="422" loading="lazy" decoding="async" alt="Penguin marca la opción que mejor va con tu código."></a><figcaption>Penguin marca la opción que mejor va con tu código.</figcaption></figure>
+<h2>Qué elegir</h2>
+<ul><li><strong>Tu sistema</strong> (<em>macOS</em> o <em>Linux</em>): el programa corre directo en tu equipo. Es lo normal para aprender.</li><li><strong><em>Windows</strong></em>: crea un <code>.exe</code>. Elígelo si tu profesor pide un <code>.exe</code> o si el código usa <code>windows.h</code>.</li><li><strong>El otro sistema</strong>: Penguin lo prueba aquí y después envías el código para compilarlo allí.</li></ul>
+<p>Si no estás seguro, pulsa <kbd>Enter</kbd>: la opción recomendada sirve.</p>
+<p class="note"><em>Use it for my new programs until I close Penguin</em> evita la pregunta en los demás programas nuevos de hoy. Al volver a abrir Penguin, pregunta otra vez.</p>
+<h2>Cambia de idea</h2>
+<p>El destino está en la barra de herramientas, junto a la lista de compiladores. Cámbialo ahí y pulsa <kbd>F11</kbd>. <em>Automatic</em> deja que Penguin lo decida según las cabeceras que uses.</p>
+<h2>Qué funciona en cada destino</h2>
+<ul><li><code>iostream</code>, <code>string</code>, <code>vector</code> y el resto de C++: en todos.</li><li><code>conio.h</code>, <code>conio2.h</code> y <code>system(&quot;pause&quot;)</code>: en todos.</li><li><code>graphics.h</code>: en todos, con el mismo dibujo.</li><li><code>windows.h</code>: solo en <em>Windows</em>. Si eliges otro, Penguin te avisa y ofrece cambiarlo.</li></ul>
+<figure class="screenshot" style="max-width:640px"><a href="../../assets/guide/graphics-native.png" data-viewer title="Ampliar la imagen"><img src="../../assets/guide/graphics-native.png" width="640" height="512" loading="lazy" decoding="async" alt="rebote.cpp como programa de macOS: no necesita el entorno Windows."></a><figcaption><a href="../../examples/windows-graphics/rebote.cpp">rebote.cpp</a> como programa de macOS: no necesita el entorno Windows.</figcaption></figure>
+<h2>Entrega tu programa a otra persona</h2>
+<ol><li>Elige <strong>File → Export → For another computer</strong>.</li><li>Marca dónde se va a usar.</li><li>Si tu programa lee archivos, márcalos o añádelos con <em>Add files</em>.</li><li>Pulsa <em>Save .zip</em>.</li></ol>
+<figure class="screenshot" style="max-width:560px"><a href="../../assets/windows/export-program.png" data-viewer title="Ampliar la imagen"><img src="../../assets/windows/export-program.png" width="560" height="516" loading="lazy" decoding="async" alt="El .zip lleva el código y una guía breve; si se puede, también el programa ya creado."></a><figcaption>El <code>.zip</code> lleva el código y una guía breve; si se puede, también el programa ya creado.</figcaption></figure>
+<p>Un programa de Linux se compila en Linux y uno de macOS en un Mac, así que en esos casos el <code>.zip</code> lleva el código. El <code>.exe</code> de Windows sí se crea desde aquí.</p>
+<p class="note">macOS puede bloquear un programa que llega de otro Mac. La guía del <code>.zip</code> explica cómo abrirlo.</p>
+<aside class="check"><h2>Cómo comprobarlo</h2><ul><li>Abre <code>hello.cpp</code>, elige tu sistema y pulsa <kbd>F11</kbd>. En <em>Compile Log</em>, el resultado se llama <code>hello</code>, sin <code>.exe</code>.</li><li>Cambia el destino a <em>Windows</em> en la barra y pulsa <kbd>F11</kbd>. Ahora el resultado es <code>hello.exe</code> y muestra lo mismo.</li></ul></aside>
+</article>
+<nav class="turn" aria-label="Anterior / Siguiente"><a rel="prev" href="first-program.html"><small>Anterior</small>Tu primer programa</a><a rel="next" href="window.html"><small>Siguiente</small>Conoce la ventana</a></nav>
+<footer><p>Penguin cpp 0.6.3</p></footer>
+</main>
+</div>
+<dialog id="image-viewer" aria-labelledby="viewer-caption"><div class="viewer-bar"><a id="viewer-original" href="#">Abrir la imagen original</a><button type="button" id="viewer-close">Cerrar</button></div><img id="viewer-image" alt=""><p id="viewer-caption"></p></dialog>
+</body>
+</html>

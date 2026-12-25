@@ -34,7 +34,8 @@ jobs:
           sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            lazarus fpc lcl-qt5-3.0 libqt5pas-dev dpkg-dev lintian apt-utils gnupg
+            lazarus fpc lcl-qt5-3.0 libqt5pas-dev dpkg-dev lintian apt-utils gnupg \
+            gcc g++ make python3 libx11-dev libxext-dev libxrandr-dev
 
       - name: Build the package
         run: packaging/build-deb.sh

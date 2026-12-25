@@ -4,11 +4,20 @@ Revisión documental del 13 de noviembre de 2026. Esta lista no autoriza por
 sí misma la redistribución de un paquete ni sustituye la revisión del acuerdo
 de la versión concreta. Dar crédito no reemplaza los permisos de licencia.
 
-## Base abierta del prototipo
+## `graphics.h` nativo
 
-El código nuevo de `native/` tiene licencia MIT. El prototipo utiliza SDL3
-como biblioteca separada; los binarios de SDL3 usados en las pruebas están
-en la carpeta de compilación ignorada y no se incluyen en este directorio.
+El código propio de `native/` tiene licencia MIT. Un programa nativo que usa `graphics.h`
+lleva dentro partes de estos componentes. Sus fuentes se descargan de su sitio oficial y se
+comprueban por SHA-256 en [build-graphics.sh](native/build-graphics.sh):
+
+| Componente | Licencia | Qué pide a quien reparte el programa |
+|---|---|---|
+| SDL 3.4.22 | zlib | No atribuirse su autoría |
+| FreeType 2.15.0 | FTL | Citar en la documentación que se usa el proyecto FreeType (freetype.org) |
+| stb_image 2.30, la copia de SDL | MIT o dominio público | Nada con la segunda opción |
+| Letras Liberation 2 | SIL OFL 1.1 | No venderlas sueltas y conservar su nombre |
+
+## Base abierta revisada
 
 | Componente | Licencia upstream revisada | Implicación para el proyecto |
 |---|---|---|
@@ -82,7 +91,7 @@ not relicense any of its components under Penguin's GPL or the prototype's MIT.
 ## Integración local posterior
 
 El paquete de integración puede incluir LLVM-MinGW 20261104, GNU Make 4.4.1
-y un subconjunto curado de MetalSharp Wine 6.5 ARM64/FEX. Conserva avisos
+y un subconjunto curado de MetalSharp Wine ARM64/FEX (6.5 hasta Penguin 0.6.2, 17.0 desde la 0.6.3). Conserva avisos
 y licencias upstream; GNU Make incluye además su tar de fuentes fijado. Se
 excluyen FMOD, shims Intel, instaladores Microsoft, SDK de shaders, el conversor
 Apple y las descargas opcionales de Mono/Gecko. El inventario y los hashes se
@@ -90,6 +99,6 @@ registran en `penguin-runtime.json`; véase `WINDOWS-MODE.md`.
 
 En aquella integración faltaba recopilar las fuentes correspondientes
 completas y recetas de los componentes copyleft, y completar la revisión de
-dependencias. Ese estado histórico queda sustituido para el perfil revisado 0.5.0 por [REDISTRIBUTION.md](REDISTRIBUTION.md), acompañado de fuentes en la release. La observación
+dependencias. Ese estado histórico queda sustituido para el perfil revisado por [REDISTRIBUTION.md](REDISTRIBUTION.md), acompañado de fuentes en la release. La observación
 anterior de herramientas no incluidas se refiere al estado previo a esta
 integración local.

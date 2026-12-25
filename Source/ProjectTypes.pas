@@ -125,7 +125,7 @@ begin
   CharsetID := $04E4; // Windows multilingual
   CompanyName := '';
   FileVersion := '';
-  FileDescription := 'Developed using the Dev-C++ IDE';
+  FileDescription := '';
   InternalName := '';
   LegalCopyright := '';
   LegalTrademarks := '';
@@ -171,6 +171,12 @@ begin
   ResourceIncludes := TStringList.Create;
   MakeIncludes := TStringList.Create;
   ObjFiles := TStringList.Create;
+  // Folders may have spaces
+  Includes.StrictDelimiter := True;
+  Libs.StrictDelimiter := True;
+  ResourceIncludes.StrictDelimiter := True;
+  MakeIncludes.StrictDelimiter := True;
+  ObjFiles.StrictDelimiter := True;
   Includes.Delimiter := ';';
   Libs.Delimiter := ';';
   PrivateResource := '';

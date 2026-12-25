@@ -27,7 +27,7 @@ uses
   ActnList, ToolFrm, Debugger, ClassBrowser, CodeCompletion, CppParser, CppTokenizer, SyncObjs,
   StrUtils, SynEditTypes, devFileMonitor, devMonitorTypes, EditorList, devShortcuts,
   devCFG, SynEditTextBuffer, CppPreprocessor, CBUtils, StatementList, AStyleFormatterOptionsFrm,
-  ClangFormatterOptionsFrm, ExtDlgs, PenguinPalette, WelcomeTiles, UpdateCheckFrm, UpdateInstall, WindowsGameFrm, WindowsGameCore, WindowsSetupFrm;
+  ClangFormatterOptionsFrm, ExtDlgs, PenguinPalette, WelcomeTiles, UpdateCheckFrm, UpdateInstall, WindowsGameFrm, WindowsGameCore, WindowsSetupFrm, ProgramTarget, ProgramTargetFrm;
 
 type
   TRunEndAction = (reaNone, reaProfile);
@@ -181,6 +181,9 @@ type
     RTFItem: TMenuItem;
     TEXItem: TMenuItem;
     actExportProject: TAction;
+    actExportProgram: TAction;
+    ExportProgramItem: TMenuItem;
+    N44Export: TMenuItem;
     actPrint: TAction;
     actPrintSU: TAction;
     actExit: TAction;
@@ -596,6 +599,8 @@ type
     procedure actExportRTFExecute(Sender: TObject);
     procedure actExportTexExecute(Sender: TObject);
     procedure actExportProjectExecute(Sender: TObject);
+    procedure actExportProgramExecute(Sender: TObject);
+    procedure actExportProgramUpdate(Sender: TObject);
     procedure actPrintExecute(Sender: TObject);
     procedure actPrintSUExecute(Sender: TObject);
     procedure actExitExecute(Sender: TObject);
@@ -867,7 +872,11 @@ type
     fProject: TProject;
     fDebugger: TDebugger;
     fCompiler: TCompiler;
-    fParserTarget: String;            // folder of the Windows compiler the parser reads headers from, '' native
+    fParserTarget: String;            // the Windows compiler and headers that the parser reads, '' native
+    cmbTarget: TComboBox; // the computer the program is for, beside the compilers
+    fPendingFileChanges: TStringList; // file and what happened to it, while another dialog is open
+    fTargetAsked: TStringList; // programs left for the compilation, or confirmed, in this session
+    fTargetQueued: Boolean;
     fParserSet: TdevCompilerSet;      // what that compiler answered
     fUpdatePending: Boolean;
     fZoomDelta: Integer; // wheel turned towards the next zoom step
@@ -902,7 +911,7 @@ type
     function PrepareBuildEnvironment: Boolean;
     procedure SelectCompilerTarget(ForcedCompileTarget: TTarget);
     function BindExistingTarget(ForcedCompileTarget: TTarget = ctInvalid): Boolean;
-    function PrepareForCompile(ForcedCompileTarget: TTarget = ctInvalid): Boolean;
+    function PrepareForCompile(ForcedCompileTarget: TTarget = ctInvalid; AskTarget: Boolean = True): Boolean;
     function PrepareForClean(ForcedCompileTarget: TTarget = ctInvalid): Boolean;
     procedure ProjectWindowClose(Sender: TObject; var Action: TCloseAction);
     procedure BuildOpenWith;
@@ -944,9 +953,22 @@ type
     procedure ReleaseTabImages; // before closing without FormClose (Halt)
     procedure CloseTabProc(Sender: TObject);
     procedure ScanActiveProject;
-    function ProfileDataFile: String;
+    function ProfiledProgram: String;
+    function ProfileDataFile(const ProgramFile: String): String;
     function WindowsToolReady(const Tool: String; out Changed: Boolean): Boolean;
     procedure SelectParserTarget(const FileName: String; Rescan: Boolean = True);
+    // The computer the program is for: the open project, or the file in the editor
+    function TargetProgram(out FileName, ProgramName: String): Boolean;
+    function CurrentTarget: TProgramTarget;
+    procedure SetCurrentTarget(Target: TProgramTarget);
+    function ProgramNeed(const FileName: String; out Reason: String): TWindowsNeed;
+    function DecideTarget(Compiling: Boolean): Boolean;
+    procedure QueueTargetQuestion;
+    procedure ApplicationModalEnd(Sender: TObject);
+    procedure NotifyPendingFiles(Data: PtrInt);
+    procedure AskOpenedTarget(Data: PtrInt);
+    procedure UpdateTargetSelector;
+    procedure cmbTargetChange(Sender: TObject);
     procedure UpdateCompilerList;
     function GetCompileTarget: TTarget;
     procedure UpdateAppTitle;
@@ -984,7 +1006,7 @@ uses
   NewFunctionFrm, NewVarFrm, NewClassFrm, ProfileAnalysisFrm, FilePropertiesFrm, AddToDoFrm,
   ViewToDoFrm, CPUFrm, TipOfTheDayFrm, WindowListFrm, RemoveUnitFrm,
   ParamsFrm, ProcessListFrm, SynEditHighlighter, devPlatform, SynEditCompat, LCLProc,
-  EditorPrint, PdfPrint, ToolRunner, crc, devInstance, PenguinTheme, FileCtrl;
+  EditorPrint, PdfPrint, ToolRunner, ProgramExport, ProgramExportFrm, WindowsResources, crc, devInstance, PenguinTheme, FileCtrl;
 
 {$R *.lfm}
 
@@ -1151,6 +1173,9 @@ begin
   FreeAndNil(devImageThemes);
   FreeAndNil(fEditorList);
   FreeAndNil(fCompiler);
+  FreeAndNil(fTargetAsked);
+  Application.RemoveOnModalEndHandler(ApplicationModalEnd);
+  FreeAndNil(fPendingFileChanges);
   FreeAndNil(fParserSet);
   FreeAndNil(fDebugger);
   FreeAndNil(dmMain);
@@ -1252,6 +1277,7 @@ begin
   actExportRTF.Caption := Lang[ID_ITEM_EXPORTRTF];
   actExportTex.Caption := Lang[ID_ITEM_EXPORTTEX];
   actExportProject.Caption := Lang[ID_ITEM_EXPORTPROJECT];
+  actExportProgram.Caption := Lang[80261];
 
   // Top level
   actPrint.Caption := Lang[ID_ITEM_PRINT];
@@ -1436,6 +1462,11 @@ begin
 
   // Message Control tabs
   CompSheet.Caption := Lang[ID_SHEET_COMP];
+  cmbTarget.Hint := Lang[80250];
+  cmbTarget.ShowHint := True;
+  cmbTarget.Items.Text := Lang[80251] + LineEnding + TargetName(ptHost) + LineEnding + TargetName(ptWindows) +
+    LineEnding + TargetName(ptOther); // in the order of TProgramTarget
+  UpdateTargetSelector;
   LogSheet.Caption := Lang[ID_SHEET_COMPLOG];
   actShortenCompPaths.Caption := Lang[80025];
   Canvas.Font.Assign(Font); // room for the check box beside the log
@@ -1702,6 +1733,7 @@ begin
       UpdateCompilerList;
       ScanActiveProject;
       MainPanel.Visible := False;
+      QueueTargetQuestion;
     end else begin
       fProject.Free;
       fProject := nil;
@@ -1750,6 +1782,7 @@ begin
   if not Assigned(fProject) then
     SelectParserTarget(e.FileName);
     CppParser.ParseFile(e.FileName, e.InProject, True);
+  QueueTargetQuestion;
 end;
 
 procedure TMainForm.OpenFileList(List: TStringList; AEncoding: TEncoding = nil);
@@ -2189,6 +2222,7 @@ begin
 
           // Save project preferences to disk. Don't force save all editors yet
           fProject.SaveOptions;
+          QueueTargetQuestion;
         end;
       finally
         MainPanel.Visible := False;
@@ -2423,6 +2457,147 @@ procedure TMainForm.actExportProjectExecute(Sender: TObject);
 begin
   if assigned(fProject) then
     fProject.ExportToHTML;
+end;
+
+procedure TMainForm.actExportProgramUpdate(Sender: TObject);
+var
+  FileName, ProgramName: String;
+begin
+  TAction(Sender).Enabled := TargetProgram(FileName, ProgramName) and not fCompiler.Compiling;
+end;
+
+procedure TMainForm.actExportProgramExecute(Sender: TObject);
+var
+  Prog: TExportProgram;
+  Tools: TExportTools;
+  System: TExportSystem;
+  Config: TWindowsGameConfig;
+  I: Integer;
+  Icon: String;
+  Files: TStringList;
+
+  procedure AddOther(const Name: String);
+  begin
+    if Name = '' then
+      Exit;
+    SetLength(Prog.OtherFiles, Length(Prog.OtherFiles) + 1);
+    Prog.OtherFiles[High(Prog.OtherFiles)] := fProject.ResolvePath(Name);
+  end;
+
+  procedure AddResource(const Name: String);
+  begin
+    SetLength(Prog.Units, Length(Prog.Units) + 1);
+    Prog.Units[High(Prog.Units)].FileName := fProject.ResolvePath(Name);
+    Prog.Units[High(Prog.Units)].Resource := True;
+    Prog.Units[High(Prog.Units)].Link := True;
+  end;
+
+  procedure AddFolder(const Name: String);
+  begin
+    SetLength(Prog.IncludeDirs, Length(Prog.IncludeDirs) + 1);
+    Prog.IncludeDirs[High(Prog.IncludeDirs)] := fProject.ResolvePath(Name);
+  end;
+
+begin
+  if not PrepareForCompile(ctInvalid, False) then // saves what is being edited
+    Exit;
+  Finalize(Prog);
+  FillChar(Prog, SizeOf(Prog), 0);
+  fCompiler.ExportFlags(Prog.CFlags, Prog.CppFlags, Prog.Libs);
+  if Assigned(fProject) then begin
+    if not fProject.SaveAll then
+      Exit;
+    Prog.MainFile := fProject.FileName;
+    Prog.LinkCpp := fProject.Options.useGPP;
+    Prog.OwnMakefile := fProject.Options.UseCustomMakefile;
+    case fProject.Options.typ of
+      dptGUI: Prog.Kind := ekWindow;
+      dptStat: Prog.Kind := ekStatic;
+      dptDyn: Prog.Kind := ekShared;
+    else
+      Prog.Kind := ekConsole;
+    end;
+    Prog.Name := ExtractFileName(fProject.Executable);
+    if Prog.Kind in [ekConsole, ekWindow] then
+      Prog.Name := ChangeFileExt(Prog.Name, '');
+    for I := 0 to fProject.Units.Count - 1 do
+      with fProject.Units[I] do
+        if Compile and (GetFileTyp(FileName) in [utcSrc, utcppSrc]) then begin
+          SetLength(Prog.Units, Length(Prog.Units) + 1);
+          Prog.Units[High(Prog.Units)].FileName := fProject.ResolvePath(FileName);
+          Prog.Units[High(Prog.Units)].Cpp := CompileCpp;
+          Prog.Units[High(Prog.Units)].Link := Link;
+          if OverrideBuildCmd then
+            Prog.Units[High(Prog.Units)].Command := BuildCmd;
+        end else if ActiveResource(fProject, I) then
+          AddResource(FileName)
+        else
+          AddOther(FileName);
+    for I := 0 to fProject.Options.ObjFiles.Count - 1 do
+      if GetFileTyp(fProject.Options.ObjFiles[I]) = utResSrc then
+        AddResource(fProject.Options.ObjFiles[I]);
+    for I := 0 to fProject.Options.ResourceIncludes.Count - 1 do begin
+      SetLength(Prog.ResourceDirs, I + 1);
+      Prog.ResourceDirs[I] := fProject.ResolvePath(fProject.Options.ResourceIncludes[I]);
+    end;
+    if Prog.Kind in [ekConsole, ekWindow] then begin
+      Icon := fProject.Options.Icon;
+      if Icon <> '' then
+        Icon := fProject.ResolvePath(Icon);
+      if not FileExists(Icon) then
+        Icon := '';
+      if Icon <> '' then
+        Icon := ExtractRelativePath(fProject.FileName, Icon);
+      Files := TStringList.Create;
+      try
+        for I := 0 to High(Prog.Units) do
+          if Prog.Units[I].Resource and SameText(ExtractFileExt(Prog.Units[I].FileName), RC_EXT) then
+            Files.Add(ExtractRelativePath(fProject.FileName, Prog.Units[I].FileName));
+        Prog.Script := ResourceScript(fProject.Options, fProject.Name, Icon, fProject.Directory, Files);
+      finally
+        Files.Free;
+      end;
+    end;
+    AddOther(fProject.Options.Icon);
+    AddOther(fProject.Options.PrivateResource);
+    for I := 0 to fProject.Options.MakeIncludes.Count - 1 do
+      AddOther(fProject.Options.MakeIncludes[I]);
+    if Prog.OwnMakefile then
+      AddOther(fProject.Options.CustomMakefile);
+    for I := 0 to fProject.Options.Includes.Count - 1 do
+      AddFolder(fProject.Options.Includes[I]);
+    for I := 0 to fProject.Options.Libs.Count - 1 do
+      if (fProject.Options.Libs[I] <> '') and (fProject.Options.Libs[I][1] <> '/') then
+        Prog.Libs := Trim('"-L' + fProject.Options.Libs[I] + '" ' + Prog.Libs);
+    Config := fProject.Options.WindowsGame;
+  end else begin
+    Prog.MainFile := fCompiler.SourceFile;
+    Prog.Name := ChangeFileExt(ExtractFileName(Prog.MainFile), '');
+    SetLength(Prog.Units, 1);
+    Prog.Units[0].FileName := Prog.MainFile;
+    Prog.Units[0].Cpp := GetFileTyp(Prog.MainFile) = utcppSrc;
+    Prog.Units[0].Link := True;
+    Prog.LinkCpp := Prog.Units[0].Cpp;
+    Config := fCompiler.StandaloneConfig;
+  end;
+
+  FillChar(Tools, SizeOf(Tools), 0);
+  if DeveloperToolsInstalled then
+    Tools.Make := devCompilerSets.CompilationSet.makeName;
+  if ResolveWindowsCompilers(Config, Tools.WindowsC, Tools.WindowsCpp) <> wgOK then
+    Tools.WindowsC := ''
+  else
+  begin
+    Tools.WindowsMake := WindowsMakeProgram(Config);
+    Tools.Windres := ExtractFilePath(Tools.WindowsC) + 'x86_64-w64-mingw32-windres';
+  end;
+  case CurrentTarget of
+    ptWindows: System := esWindows;
+    ptOther: System := OtherUnix;
+  else
+    System := HostSystem;
+  end;
+  ExportProgram(Prog, System, Tools, devDirs.Exec, GetPrivateTempDir);
 end;
 
 // Lazarus' SynEdit has no printing: the file is laid out as a PDF and sent to
@@ -3116,7 +3291,7 @@ begin
   Result := True;
 end;
 
-function TMainForm.PrepareForCompile(ForcedCompileTarget: TTarget = ctInvalid): Boolean;
+function TMainForm.PrepareForCompile(ForcedCompileTarget: TTarget = ctInvalid; AskTarget: Boolean = True): Boolean;
 var
   i: Integer;
   e: TEditor;
@@ -3166,7 +3341,7 @@ begin
       end;
   end;
 
-  Result := True;
+  Result := not AskTarget or DecideTarget(True);
 end;
 
 function TMainForm.PrepareForClean(ForcedCompileTarget: TTarget = ctInvalid): Boolean;
@@ -3293,7 +3468,7 @@ begin
   LayoutDebugControls(nil);
 end;
 
-// LLDB and llvm-profdata come with LLVM, not with GCC MinGW-w64. The user can
+// LLDB comes with LLVM, not with GCC MinGW-w64. The user can
 // go to the compatibility window to change it, or leave it and get the error.
 // Changed: the program must be built again with the new choice
 function TMainForm.WindowsToolReady(const Tool: String; out Changed: Boolean): Boolean;
@@ -4047,8 +4222,9 @@ begin
   tbCompilers.AutoSize := False;
   tbClasses.AutoSize := False;
   if tbCompilers.Visible then begin
-    cmbCompilers.Width := Min(250, Max(1, Right - 2));
-    tbCompilers.Width := cmbCompilers.Width + 2;
+    cmbCompilers.Width := Min(250, Max(1, Right - cmbTarget.Width - 6));
+    cmbTarget.Left := cmbCompilers.Width + 4;
+    tbCompilers.Width := cmbTarget.Left + cmbTarget.Width + 2;
   end;
   if tbClasses.Visible then begin
     cmbClasses.Width := Max(1, (Right - 2) div 2);
@@ -4059,7 +4235,8 @@ begin
   ToolbarDock.ReAlign;
   if tbCompilers.Visible then begin
     Right := Max(1, ToolbarDock.ClientWidth - tbCompilers.Left - 4);
-    cmbCompilers.Width := Max(1, Right - 2);
+    cmbCompilers.Width := Max(1, Right - cmbTarget.Width - 6);
+    cmbTarget.Left := cmbCompilers.Width + 4;
     tbCompilers.Width := Right;
     ToolbarDock.ReAlign;
   end;
@@ -4295,7 +4472,7 @@ begin
 end;
 
 procedure TMainForm.WindowsGameClick(Sender: TObject);
-var Config: TWindowsGameConfig;
+var Config: TWindowsGameConfig; FileName, ProgramName: String;
 begin
   if fCompiler.Compiling or fDebugger.Executing or devExecutor.Running then Exit;
   if Assigned(fProject) then Config := fProject.Options.WindowsGame
@@ -4307,6 +4484,9 @@ begin
     end else begin
       devData.BeginUpdate;
       try
+        // A mode chosen here also replaces the one of the file in view
+        if (Config.Mode <> fCompiler.StandaloneConfig.Mode) and TargetProgram(FileName, ProgramName) then
+          SetFileTarget(devData.Ini, FileName, ptUndecided);
         WriteWindowsGameConfig(devData.Ini, Config);
         devData.EndUpdate(True);
       except devData.EndUpdate(False); raise end;
@@ -4327,6 +4507,164 @@ begin
     if not ToolsMenu.Items[I].Enabled then
       ToolsMenu.Items[I].Caption := fTools.ToolList[J]^.Title + ' (Tool not found)';
   end;
+end;
+
+function TMainForm.TargetProgram(out FileName, ProgramName: String): Boolean;
+var
+  e: TEditor;
+begin
+  FileName := '';
+  ProgramName := '';
+  Result := Assigned(fProject);
+  if Result then begin
+    ProgramName := fProject.Name;
+    Exit;
+  end;
+  // A header is not a program, and a new file has no name to remember yet
+  e := fEditorList.GetEditor;
+  Result := Assigned(e) and not e.New and (GetFileTyp(e.FileName) in [utcSrc, utcppSrc]);
+  if Result then begin
+    FileName := e.FileName;
+    ProgramName := ExtractFileName(FileName);
+  end;
+end;
+
+function TMainForm.CurrentTarget: TProgramTarget;
+var
+  FileName, ProgramName: String;
+begin
+  Result := ptUndecided;
+  if not TargetProgram(FileName, ProgramName) then
+    Exit;
+  if Assigned(fProject) then
+    Result := ConfigTarget(fProject.Options.WindowsGame)
+  else
+    Result := ConfigTarget(FileConfig(devData.Ini, FileName, fCompiler.StandaloneConfig));
+end;
+
+procedure TMainForm.SetCurrentTarget(Target: TProgramTarget);
+var
+  FileName, ProgramName: String;
+  Config: TWindowsGameConfig;
+begin
+  if not TargetProgram(FileName, ProgramName) then
+    Exit;
+  if Assigned(fProject) then begin
+    Config := fProject.Options.WindowsGame;
+    SetConfigTarget(Config, Target);
+    fProject.Options.WindowsGame := Config;
+    fProject.ResolveCompatibility;
+    fProject.SaveOptions;
+    fProject.Modified := True;
+  end else begin
+    devData.BeginUpdate;
+    try
+      SetFileTarget(devData.Ini, FileName, Target);
+      devData.EndUpdate(True);
+    except
+      devData.EndUpdate(False);
+      raise;
+    end;
+  end;
+  SelectParserTarget(FileName);
+  if FileName <> '' then
+    CppParser.ParseFile(FileName, False, True);
+  UpdateTargetSelector;
+end;
+
+function TMainForm.ProgramNeed(const FileName: String; out Reason: String): TWindowsNeed;
+var
+  Config: TWindowsGameConfig;
+begin
+  if Assigned(fProject) then
+    Exit(fProject.WindowsNeed(Reason));
+  Config := fCompiler.StandaloneConfig;
+  Result := WindowsGameCore.WindowsNeed(FileName, nil, (Config.Toolchain <> '') and (Config.Runner <> ''), Reason);
+end;
+
+// Asks what the program is for, unless it is known. False: the user cancelled
+function TMainForm.DecideTarget(Compiling: Boolean): Boolean;
+var
+  FileName, ProgramName, Reason, Key: String;
+  Target, Chosen: TProgramTarget;
+  Need: TWindowsNeed;
+  Always: Boolean;
+begin
+  Result := True;
+  if not AskProgramTarget or not TargetProgram(FileName, ProgramName) then
+    Exit;
+  Key := FileName;
+  if Assigned(fProject) then
+    Key := fProject.FileName;
+  Target := CurrentTarget;
+  if not Compiling and ((Target <> ptUndecided) or (fTargetAsked.IndexOf(Key) >= 0)) then
+    Exit;
+  Need := ProgramNeed(FileName, Reason);
+  if Target <> ptUndecided then begin
+    // windows.h may have been added after choosing. Once per session: the
+    // code may avoid it in a way that only the compiler sees
+    if (fTargetAsked.IndexOf(Key) < 0) and TargetLacks(Target, Need, Reason, devDirs.Exec) then begin
+      fTargetAsked.Add(Key);
+      Chosen := Target;
+      ConfirmLackingTarget(Reason, Chosen);
+      if Chosen <> Target then
+        SetCurrentTarget(Chosen);
+    end;
+    Exit;
+  end;
+  Target := SessionTarget;
+  Always := False;
+  if (Target = ptUndecided) or TargetLacks(Target, Need, Reason, devDirs.Exec) then
+    case ChooseProgramTarget(ProgramName, Need, Reason, devDirs.Exec, Compiling, Target, Always) of
+      taCancelled:
+        Exit(False);
+      taLater: begin
+          fTargetAsked.Add(Key);
+          Exit;
+        end;
+      taChosen:
+        if TargetLacks(Target, Need, Reason, devDirs.Exec) then
+          fTargetAsked.Add(Key); // confirmed there: do not repeat it now
+    end;
+  if Always then
+    SessionTarget := Target;
+  SetCurrentTarget(Target);
+end;
+
+// Not while files are being opened: one question at the end, for what is in view
+procedure TMainForm.QueueTargetQuestion;
+begin
+  if not AskProgramTarget or fTargetQueued then
+    Exit;
+  fTargetQueued := True;
+  Application.QueueAsyncCall(AskOpenedTarget, 0);
+end;
+
+procedure TMainForm.AskOpenedTarget(Data: PtrInt);
+begin
+  fTargetQueued := False;
+  // Another dialog is open: it is asked when compiling
+  if Assigned(Screen.ActiveCustomForm) and (fsModal in Screen.ActiveCustomForm.FormState) then
+    Exit;
+  DecideTarget(False);
+end;
+
+procedure TMainForm.UpdateTargetSelector;
+var
+  FileName, ProgramName: String;
+begin
+  if not Assigned(cmbTarget) or (csDestroying in ComponentState) then
+    Exit;
+  cmbTarget.Enabled := TargetProgram(FileName, ProgramName) and not fCompiler.Compiling;
+  cmbTarget.ItemIndex := Ord(CurrentTarget);
+end;
+
+procedure TMainForm.cmbTargetChange(Sender: TObject);
+begin
+  if fCompiler.Compiling or fDebugger.Executing or devExecutor.Running then
+    UpdateTargetSelector // the running program keeps its target
+  else if cmbTarget.ItemIndex >= 0 then
+    SetCurrentTarget(TProgramTarget(cmbTarget.ItemIndex));
 end;
 
 procedure TMainForm.UpdateCompilerList;
@@ -4354,6 +4692,7 @@ begin
   finally
     cmbCompilers.Items.EndUpdate;
   end;
+  UpdateTargetSelector;
 end;
 
 procedure TMainForm.UpdateClassBrowsing;
@@ -4420,10 +4759,11 @@ procedure TMainForm.SelectParserTarget(const FileName: String; Rescan: Boolean);
 var
   Config: TWindowsGameConfig;
   Windows: Boolean;
-  C, Cpp, Target, Data: String;
+  C, Cpp, Target, Data, Selected: String;
   I: Integer;
   Source: TdevCompilerSet;
 begin
+  UpdateTargetSelector;
   if not CppParser.Enabled then
     Exit;
   if Assigned(fProject) then begin
@@ -4431,16 +4771,21 @@ begin
     Config := fProject.Options.WindowsGame;
     Windows := Config.Enabled;
   end else begin
-    Config := fCompiler.StandaloneConfig;
+    Config := FileConfig(devData.Ini, FileName, fCompiler.StandaloneConfig);
     Windows := (Config.Mode = cmWindows) or ((Config.Mode = cmAutomatic) and
-      FileNeedsWindows(FileName, nil, (Config.Toolchain <> '') and (Config.Runner <> '')));
+      FileNeedsWindows(FileName, nil, (Config.Toolchain <> '') and (Config.Runner <> ''), devDirs.Exec));
   end;
   Target := '';
   if Windows and (ResolveWindowsCompilers(Config, C, Cpp) = wgOK) then
     Target := ExtractFileDir(Cpp);
-  if Target = fParserTarget then
+  Selected := '';
+  if Target <> '' then begin
+    Data := IncludeTrailingPathDelimiter(Config.DataDirectory) + 'Compat/';
+    Selected := Target + PathSeparator + Data;
+  end;
+  if Selected = fParserTarget then
     Exit;
-  fParserTarget := Target;
+  fParserTarget := Selected;
   CppParser.Reset;
   RebuildClassesToolbar; // its lists point to the statements just freed
   CppParser.ClearIncludePaths;
@@ -4453,12 +4798,13 @@ begin
       fParserSet.SetProperties(Target, ExtractFileName(Cpp));
     end;
     Source := fParserSet;
-    Data := IncludeTrailingPathDelimiter(Config.DataDirectory) + 'Compat/';
     {$IFNDEF DARWIN}CppParser.AddIncludePath(Data + 'windows/include-case');{$ENDIF}
     CppParser.AddIncludePath(Data + 'windows/include');
     CppParser.AddIncludePath(Data + 'common/include');
   end;
   CppParser.ResetDefines;
+  if (Target = '') and NativeCompatibilityReady(wnConsole, devDirs.Exec) then
+    CppParser.AddIncludePath(devDirs.Exec + 'Compat/native/include');
   if not Assigned(Source) then
     Exit;
   for I := 0 to Source.CDir.Count - 1 do
@@ -5028,23 +5374,39 @@ begin
   devClassBrowsing.ShowFilter := Ord(ClassBrowser.ShowFilter);
 end;
 
-// The counts a profiled run leaves next to the program
-function TMainForm.ProfileDataFile: String;
+// The program of the current file or project; '' without one
+function TMainForm.ProfiledProgram: String;
+var
+  e: TEditor;
 begin
-  if fCompiler.WindowsActive then Result := WINDOWS_PROFILE_FILE else Result := GPROF_CHECKFILE;
+  Result := '';
+  e := fEditorList.GetEditor;
+  case GetCompileTarget of
+    ctProject: Result := fProject.Executable;
+    ctFile: if Assigned(e) then begin
+      Result := ChangeFileExt(e.FileName, EXE_EXT);
+      if fCompiler.WindowsActive then
+        Result := ChangeFileExt(e.FileName, '.exe');
+    end;
+  end;
+end;
+
+// What a profiled run leaves next to the program
+function TMainForm.ProfileDataFile(const ProgramFile: String): String;
+begin
+{$IFNDEF DARWIN}
+  if not fCompiler.WindowsActive then
+    Exit(ExtractFilePath(ProgramFile) + GPROF_CHECKFILE);
+{$ENDIF}
+  Result := ProgramFile + TIMES_EXT;
 end;
 
 procedure TMainForm.actProfileExecute(Sender: TObject);
 var
-  ProfilingEnabled, StripEnabled, Changed: boolean;
+  ProfilingEnabled, StripEnabled: boolean;
   path: String;
-  e: TEditor;
 begin
   if not BindExistingTarget or not fCompiler.SelectCompatibility then Exit;
-  if not WindowsToolReady('llvm-profdata', Changed) then Exit;
-  if Changed then begin
-    StartCompilation(True, csaProfile); Exit;
-  end;
   case GetCompileTarget of
     ctProject: begin
         // Check if we enabled proper options
@@ -5090,22 +5452,14 @@ begin
   end;
 
   // If we're done setting up options, check if there's profiling data already
-  path := '';
-  case GetCompileTarget of
-    ctProject: begin
-        path := ExtractFilePath(fProject.Executable) + ProfileDataFile;
-      end;
-    ctFile: begin
-        e := fEditorList.GetEditor;
-        if Assigned(e) then
-          path := ExtractFilePath(ChangeFileExt(e.FileName, EXE_EXT)) + ProfileDataFile;
-      end;
-    ctNone: Exit;
-  end;
+  if ProfiledProgram = '' then Exit;
+  path := ProfileDataFile(ProfiledProgram);
 
   //Gather data by running our project...
   fRunEndAction := reaProfile;
-  if not FileExists(path) then begin
+  // Older than the program: of another version of it
+  if not FileExists(path) or (FileAge(path) < FileAge(ProfiledProgram)) then begin
+    DeleteFile(path);
     fRunEndAction := reaProfile;
     actRunExecute(nil);
   end else begin // If the data is there, open up the form
@@ -5152,6 +5506,12 @@ var
   e: TEditor;
   p: TBufferCoord;
 begin
+  // Another question is open: this one waits until it closes
+  if Application.ModalLevel > 0 then begin
+    if fPendingFileChanges.IndexOf(Filename) < 0 then
+      fPendingFileChanges.AddObject(Filename, TObject(PtrInt(Ord(ChangeType))));
+    Exit;
+  end;
   // Deactivate monitoring for this file. One message is enough
   FileMonitor.BeginUpdate;
   try
@@ -5187,6 +5547,26 @@ begin
     end;
   finally
     FileMonitor.EndUpdate;
+  end;
+end;
+
+procedure TMainForm.ApplicationModalEnd(Sender: TObject);
+begin
+  if fPendingFileChanges.Count > 0 then
+    Application.QueueAsyncCall(NotifyPendingFiles, 0);
+end;
+
+procedure TMainForm.NotifyPendingFiles(Data: PtrInt);
+var
+  FileName: String;
+  ChangeType: TdevMonitorChangeType;
+begin
+  while (fPendingFileChanges.Count > 0) and (Application.ModalLevel = 0) do begin
+    FileName := fPendingFileChanges[0];
+    ChangeType := TdevMonitorChangeType(PtrInt(fPendingFileChanges.Objects[0]));
+    fPendingFileChanges.Delete(0);
+    if Assigned(fEditorList.FileIsOpen(FileName)) then
+      FileMonitorNotifyChange(FileMonitor, ChangeType, FileName);
   end;
 end;
 
@@ -5476,6 +5856,7 @@ procedure TMainForm.UpdateAppTitle;
 var
   e: TEditor;
 begin
+  UpdateTargetSelector;
   if Assigned(fProject) then begin
     if fDebugger.Executing then begin
       Caption := Format('%s - [%s] - [Debugging] - %s %s',
@@ -6024,8 +6405,9 @@ end;
 procedure TMainForm.actAttachProcessUpdate(Sender: TObject);
 begin
   TCustomAction(Sender).Visible := True;
-  TCustomAction(Sender).Enabled := (GetCompileTarget <> ctNone) and
-    not fCompiler.Compiling and not devExecutor.Running and not fDebugger.Executing;
+  // While a Windows program that Penguin started is running, to that one
+  TCustomAction(Sender).Enabled := (GetCompileTarget <> ctNone) and not fCompiler.Compiling and
+    not fDebugger.Executing and (not devExecutor.Running or fCompiler.CanAttachWindows);
 end;
 
 procedure TMainForm.actAttachProcessExecute(Sender: TObject);
@@ -6033,6 +6415,11 @@ var
   Exe: String;
   E: TEditor;
 begin
+  if fCompiler.CanAttachWindows then begin
+    PrepareDebugger;
+    fDebugger.AttachWindows(fCompiler.AttachProgram, fCompiler.AttachDebugger, fCompiler.AttachPort, fCompiler.AttachKey);
+    Exit;
+  end;
   if not BindExistingTarget or not fCompiler.SelectCompatibility then Exit;
   if fCompiler.WindowsActive then begin
     MessageDlg(Lang[80111], mtInformation, [mbOK], 0); Exit;
@@ -6119,20 +6506,10 @@ end;
 procedure TMainForm.actDeleteProfileExecute(Sender: TObject);
 var
   path: String;
-  e: TEditor;
 begin
   path := '';
-  case GetCompileTarget of
-    ctProject: begin
-        path := ExtractFilePath(fProject.Executable) + ProfileDataFile;
-      end;
-    ctFile: begin
-        e := fEditorList.GetEditor;
-        if Assigned(e) then
-          path := ExtractFilePath(ChangeFileExt(e.FileName, EXE_EXT)) + ProfileDataFile;
-      end;
-    ctNone: Exit;
-  end;
+  if ProfiledProgram <> '' then
+    path := ProfileDataFile(ProfiledProgram);
 
   if path <> '' then begin
     if DeleteFile(PChar(path)) then begin
@@ -6398,6 +6775,16 @@ begin
 
   // Create a compiler
   fCompiler := TCompiler.Create;
+
+  fTargetAsked := TStringList.Create;
+  fPendingFileChanges := TStringList.Create;
+  Application.AddOnModalEndHandler(ApplicationModalEnd);
+  cmbTarget := TComboBox.Create(Self);
+  cmbTarget.Name := 'cmbTarget';
+  cmbTarget.Style := csDropDownList;
+  cmbTarget.Parent := tbCompilers;
+  cmbTarget.SetBounds(cmbCompilers.Width + 4, 0, 130, cmbCompilers.Height);
+  cmbTarget.OnChange := cmbTargetChange;
   with fCompiler do begin
     OnLogEntry := LogEntryProc;
     OnOutput := CompOutputProc;

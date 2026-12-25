@@ -1,5 +1,5 @@
 // graphics.h: una pelota que rebota con doble bufer y un pincel con el raton.
-// Compila en modo Automatic: Penguin elige Windows por la cabecera.
+// Sirve para macOS, Linux y Windows.
 #include <graphics.h>
 
 int main()
@@ -24,7 +24,7 @@ int main()
         bar(0, 0, ancho, 39);
         setcolor(WHITE);
         settextstyle(DEFAULT_FONT, HORIZ_DIR, 1);
-        sprintf(texto, "Rebotes: %d   Clic: mueve la estrella   Tecla: salir", rebotes);
+        snprintf(texto, sizeof texto, "Rebotes: %d   Clic: mueve la estrella   Tecla: salir", rebotes);
         outtextxy(12, 12, texto);
 
         int estrella[] = {pincelX, pincelY - 40, pincelX + 24, pincelY + 32, pincelX - 38, pincelY - 12,

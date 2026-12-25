@@ -162,12 +162,19 @@ begin
   Terminated := True;
 end;
 
+// PENGUIN_TEST_SLOW=1, for an emulated computer
+function Patience: Integer;
+begin
+  Result := 1;
+  if GetEnvironmentVariable('PENGUIN_TEST_SLOW') = '1' then Result := 8;
+end;
+
 // Handles the engine's events until Flag is set; False after Timeout
 function Wait(var Flag: Boolean; Timeout: Integer = 10000): Boolean;
 var
   Deadline: QWord;
 begin
-  Deadline := GetTickCount64 + QWord(Timeout);
+  Deadline := GetTickCount64 + QWord(Timeout) * Patience;
   while not Flag and (GetTickCount64 < Deadline) do
     CheckSynchronize(20);
   Result := Flag;
@@ -351,7 +358,7 @@ begin
     R.Reset;
     E.Run;
     Check(Wait(R.Running), 'the program runs');
-    Sleep(300);
+    Sleep(300 * Patience); // past the loader of the system
     E.Interrupt;
     Check(Wait(R.Stopped) and (R.Info.Reason = dsInterrupted), 'interrupt pauses it');
     Check(R.Info.Frame.Func = 'main', 'paused in main', R.Info.Frame.Func);
@@ -381,7 +388,7 @@ function WaitForText(P: TProcess; var Text: String; const What: String; Timeout:
 var
   Deadline: QWord;
 begin
-  Deadline := GetTickCount64 + QWord(Timeout);
+  Deadline := GetTickCount64 + QWord(Timeout) * Patience;
   repeat
     ReadAvailable(P, Text);
     if Pos(What, Text) > 0 then
@@ -466,7 +473,7 @@ begin
       R.Output := '';
       E.Run;
       Check(Wait(R.Running), 'the program runs');
-      Sleep(300);
+      Sleep(300 * Patience); // past the loader of the system
       Line := '21' + LineEnding;
       P.Input.Write(Line[1], Length(Line)); // typed in its terminal
       Check(WaitForText(P, Text, 'doble=42'), 'it reads the keyboard and writes in its terminal',

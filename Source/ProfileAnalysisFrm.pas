@@ -73,9 +73,8 @@ type
     procedure LoadText;
     procedure DoFlat;
     procedure DoGraph;
-    function UsesLLVM: Boolean;
-    function LLVMCommand: String;
-    procedure DoFlatLLVM;
+    function HasTimes: Boolean;
+    procedure DoFlatTimes;
   end;
 
 var
@@ -84,7 +83,7 @@ var
 implementation
 
 uses DialogLayout, MacSupport,
-  devCFG, Version, Utils, main, StrUtils, MultiLangSupport, CppParser, Editor, devPlatform, ToolRunner;
+  devCFG, Version, Utils, main, StrUtils, MultiLangSupport, CppParser, Editor, devPlatform, ToolRunner, ProfileData;
 
 {$R *.lfm}
 
@@ -93,7 +92,8 @@ function TProfileAnalysisForm.RunProfileTool(const Command, Directory: String;
 var
   Outcome: TProcessResult;
 begin
-  Result := RunToolWithProgress(Command, Directory, Lang[ID_PROF_CAPTION], Output, Outcome);
+  Result := RunToolWithProgress(Command, Directory, Lang[ID_PROF_CAPTION], Output, Outcome, 30000, nil, True,
+    32 * 1024 * 1024); // nm lists every symbol of the program
   if not Result and (Output <> '') then
     MessageDlg(Output, mtError, [mbOK], 0);
 end;
@@ -104,12 +104,16 @@ var
 begin
   LoadText;
 
-  if UsesLLVM then begin
-    // Calls counted, no times nor call graph (see DoFlatLLVM)
+  if HasTimes then begin
     tabGraph.TabVisible := False;
-    lvFlat.Columns[1].Caption := '% calls';
-    for I in [2, 3, 5, 6] do
+    for I := 0 to 4 do
+      lvFlat.Columns[I].Caption := Lang[80310 + I];
+    for I := 5 to 6 do
       lvFlat.Columns[I].Visible := False;
+    lvFlat.Columns[0].Width := lvFlat.Columns[0].Width + 100;
+    // Only what was called is in the list, and no command makes it
+    chkHideNotCalled.Visible := False;
+    CustomCommands.Visible := False;
   end;
 
   // Spawn DoFlat
@@ -122,8 +126,8 @@ begin
   ProfileAnalysisForm := nil;
 end;
 
-// clang's counters: always on macOS, and for Windows programs on both systems
-function TProfileAnalysisForm.UsesLLVM: Boolean;
+// Measured by the program itself: always on macOS, and in Windows programs on both systems
+function TProfileAnalysisForm.HasTimes: Boolean;
 begin
   Result := {$IFDEF DARWIN}True{$ELSE}MainForm.Compiler.WindowsActive{$ENDIF};
 end;
@@ -138,8 +142,8 @@ var
   buffer: TStringList;
   addeditem: TListItem;
 begin
-  if UsesLLVM then begin
-    DoFlatLLVM; Exit;
+  if HasTimes then begin
+    DoFlatTimes; Exit;
   end;
 
   // Set up GPROF execution...
@@ -179,9 +183,15 @@ begin
 
   i := 0;
 
-  // Find and skip headers
-  while (i < buffer.Count) and not ContainsStr(buffer[i], 'Ts/call') do
+  // Find and skip headers. The unit depends on the times: Ts/call only when
+  // there are none, or s/call, ms/call, us/call...
+  while (i < buffer.Count) and not (ContainsStr(buffer[i], 's/call') and ContainsStr(buffer[i], 'calls')) do
     Inc(i);
+  if i < buffer.Count then begin
+    Line := Trim(Copy(buffer[i], Pos('calls', buffer[i]) + 5, MaxInt));
+    lvFlat.Columns[5].Caption := 'Self ' + Copy(Line, 1, Pos(' ', Line) - 1);
+    lvFlat.Columns[6].Caption := 'Total ' + Copy(Line, 1, Pos(' ', Line) - 1);
+  end;
 
   Inc(i);
 
@@ -200,7 +210,8 @@ begin
     addeditem.Data := MainForm.CppParser.FindStatementOf(Phrase, nil);
 
     // Dive remaining part based on spaces
-    Line := TrimLeft(buffer[i]);
+    // Without the name: functions of a library have no calls, only time
+    Line := TrimLeft(Copy(buffer[i], 1, 54)) + ' ';
     for J := 1 to 6 do begin
 
       // Copy until next space
@@ -229,127 +240,63 @@ begin
   flatloaded := true;
 end;
 
-// The command that lists the counts: llvm-profdata reads the program's raw
-// profile as it is, with no .profdata merged first
-function TProfileAnalysisForm.LLVMCommand: String;
-begin
-  if MainForm.Compiler.WindowsActive then
-    Result := MainForm.Compiler.WindowsTool('llvm-profdata')
-  else
-    Result := devPlatform.FindDeveloperTool(devCompilerSets.CompilationSet.gprofName);
-  if Result = '' then
-    Result := devCompilerSets.CompilationSet.gprofName;
-  Result := '"' + Result + '" show --all-functions --counts ' + MainForm.ProfileDataFile;
-end;
-
-// macOS has no gprof. A program built with -fprofile-instr-generate counts
-// the calls to each of its functions, and writes them to default.profraw in
-// its working folder when it ends: no times, and no call graph. llvm-profdata
-// lists them as
-//   Counters:
-//     _Z3fibi:
-//       Hash: 0x000000000001835b
-//       Counters: 2
-//       Function count: 21891
-//       Block counts: [10946]
-//     ...
-//   Instrumentation level: Front-end
-//   Total count: 33138
-// with mangled names, a static function's after its file's
-// ("prog.cpp:_ZL5ayudai"); c++filt turns them into C++ ones.
-procedure TProfileAnalysisForm.DoFlatLLVM;
-type
-  TCalls = record
-    Name: String;
-    Count: Int64;
-    IsStatic: Boolean;
-  end;
+procedure TProfileAnalysisForm.DoFlatTimes;
 var
-  Dir, Cmd, Line, Phrase, ToolOutput: String;
-  Buffer, Trailer, Demangled: TStringList;
-  Calls: array of TCalls;
-  Item: TCalls;
-  Total: Int64;
-  I, J, N: Integer;
+  ProgramFile, Dir, Nm, Cmd, Phrase, Symbols, Output: String;
+  Data, Demangled: TStringList;
+  Rows: TProfileRows;
+  Sum: Double;
+  I, N: Integer;
   AddedItem: TListItem;
-
-  // The options' hidden functions (not the custom command's: it has none)
-  function Shown(const C: TCalls): Boolean;
-  begin
-    Result := chkCustom.Checked or ((C.Count >= spnMinCount.Value) and
-      not (chkHideNotCalled.Checked and (C.Count = 0)) and not (chkSuppressStatic.Checked and C.IsStatic));
-  end;
-
 begin
-  if Assigned(MainForm.Project) then
-    Dir := ExtractFilePath(MainForm.Project.Executable)
-  else
-    Dir := ExtractFilePath(MainForm.EditorList.GetEditor.FileName);
-  if chkCustom.Checked then
-    Cmd := editCustom.Text
-  else
-    Cmd := LLVMCommand;
+  ProgramFile := MainForm.ProfiledProgram;
+  Dir := ExtractFilePath(ProgramFile);
+  Nm := '';
+  if MainForm.Compiler.WindowsActive then
+    Nm := MainForm.Compiler.WindowsTool('x86_64-w64-mingw32-nm');
+  if Nm = '' then
+    Nm := 'nm';
 
-  Buffer := TStringList.Create;
-  Trailer := TStringList.Create;
+  Data := TStringList.Create;
   Demangled := TStringList.Create;
   try
-    if not RunProfileTool(Cmd, Dir, ToolOutput) then Exit;
-    Buffer.Text := ToolOutput;
-
-    // The functions, and the lines after them (or an error)
-    SetLength(Calls, Buffer.Count);
-    N := 0;
-    Total := 0;
-    Item.Name := '';
-    Item.Count := 0;
-    Item.IsStatic := False;
-    for I := 0 to Buffer.Count - 1 do begin
-      Line := Buffer[I];
-      if StartsStr('  ', Line) and not StartsStr('   ', Line) and EndsStr(':', Line) then begin
-        Item.Name := Trim(Copy(Line, 1, Length(Line) - 1));
-        Item.IsStatic := Pos(':', Item.Name) > 0;
-        if Item.IsStatic then
-          Item.Name := Copy(Item.Name, RPos(':', Item.Name) + 1, MaxInt);
-      end else if StartsStr('Function count:', TrimLeft(Line)) then begin
-        Item.Count := StrToInt64Def(Trim(Copy(TrimLeft(Line), Length('Function count:') + 1, MaxInt)), 0);
-        Inc(Total, Item.Count);
-        if Shown(Item) then begin
-          Calls[N] := Item;
-          Inc(N);
-        end;
-      end else if not StartsStr(' ', Line) and (Line <> 'Counters:') then
-        Trailer.Add(Line);
+    lvFlat.Items.Clear;
+    memFlat.Lines.Clear;
+    if not RunProfileTool('"' + Nm + '" "' + ExtractFileName(ProgramFile) + '"', Dir, Symbols) then Exit;
+    if FileExists(MainForm.ProfileDataFile(ProgramFile)) then
+      Data.LoadFromFile(MainForm.ProfileDataFile(ProgramFile));
+    if not ReadProfile(Data.Text, Symbols, Rows) then begin
+      memFlat.Lines.Text := Lang[80316];
+      Exit;
     end;
 
-    // The most called first
-    for I := 1 to N - 1 do begin
-      Item := Calls[I];
-      J := I;
-      while (J > 0) and (Calls[J - 1].Count < Item.Count) do begin
-        Calls[J] := Calls[J - 1];
-        Dec(J);
+    // The options' hidden functions, whose time still counts for the percentages
+    Sum := 0;
+    N := 0;
+    for I := 0 to High(Rows) do begin
+      Sum := Sum + Rows[I].Own;
+      if (Rows[I].Calls >= spnMinCount.Value) and not (chkSuppressStatic.Checked and Rows[I].IsStatic) then begin
+        Rows[N] := Rows[I];
+        Inc(N);
       end;
-      Calls[J] := Item;
     end;
 
     // C++ names, all in one run
     if N > 0 then begin
       Cmd := 'c++filt';
       for I := 0 to N - 1 do
-        Cmd := Cmd + ' "' + Calls[I].Name + '"';
-      if not RunProfileTool(Cmd, Dir, ToolOutput) then Exit;
-      Demangled.Text := ToolOutput;
+        Cmd := Cmd + ' "' + Rows[I].Name + '"';
+      if not RunProfileTool(Cmd, Dir, Output) then Exit;
+      Demangled.Text := Output;
       if Demangled.Count = N then
         for I := 0 to N - 1 do
-          Calls[I].Name := Demangled[I];
+          Rows[I].Name := Demangled[I];
     end;
 
     lvFlat.Items.BeginUpdate;
-    lvFlat.Items.Clear;
     for I := 0 to N - 1 do begin
       AddedItem := lvFlat.Items.Add;
-      AddedItem.Caption := Calls[I].Name;
+      AddedItem.Caption := Rows[I].Name;
 
       // Store info of function in Data pointer
       if Pos('(', AddedItem.Caption) > 0 then
@@ -358,28 +305,18 @@ begin
         Phrase := AddedItem.Caption;
       AddedItem.Data := MainForm.CppParser.FindStatementOf(Phrase, nil);
 
-      // gprof's columns: % of the calls, then the calls (the times hidden)
-      if Total > 0 then
-        AddedItem.SubItems.Add(Format('%.2f', [Calls[I].Count * 100 / Total]))
+      if Sum > 0 then
+        AddedItem.SubItems.Add(Format('%.1f', [Rows[I].Own * 100 / Sum]))
       else
         AddedItem.SubItems.Add('0');
-      AddedItem.SubItems.Add('');
-      AddedItem.SubItems.Add('');
-      AddedItem.SubItems.Add(IntToStr(Calls[I].Count));
-      AddedItem.SubItems.Add('');
-      AddedItem.SubItems.Add('');
+      AddedItem.SubItems.Add(Format('%.4f', [Rows[I].Own]));
+      AddedItem.SubItems.Add(Format('%.4f', [Rows[I].Total]));
+      AddedItem.SubItems.Add(IntToStr(Rows[I].Calls));
     end;
     lvFlat.Items.EndUpdate;
-
-    memFlat.Lines.BeginUpdate;
-    memFlat.Lines.Clear;
-    memFlat.Lines.Add(Format(Lang[ID_PROF_LLVMNOTE], [Dir + MainForm.ProfileDataFile]));
-    memFlat.Lines.Add('');
-    memFlat.Lines.AddStrings(Trailer);
-    memFlat.Lines.EndUpdate;
+    memFlat.Lines.Text := StringReplace(Lang[80315], '<CR>', LineEnding, [rfReplaceAll]);
   finally
-    Buffer.Free;
-    Trailer.Free;
+    Data.Free;
     Demangled.Free;
   end;
 
@@ -625,11 +562,8 @@ procedure TProfileAnalysisForm.CommandUpdate(Sender: TObject);
 var
   assembly: String;
 begin
-  if UsesLLVM then begin
-    if not chkCustom.Checked then
-      editCustom.Text := LLVMCommand;
+  if HasTimes then
     Exit;
-  end;
   if not chkCustom.Checked then begin
     assembly := devCompilerSets.CompilationSet.gprofName;
     if Assigned(MainForm.Project) then

@@ -132,6 +132,7 @@ type
     // same as raw text (to remember that the user trusted exactly that)
     procedure ListOwnCommands(Lines: TStrings; out Raw: String);
     procedure ResolveCompatibility;
+    function WindowsNeed(out Reason: String): TWindowsNeed;
     procedure LoadOptions;
     procedure SaveOptions;
     function SaveUnits: Boolean;
@@ -305,8 +306,10 @@ begin
 
   // Does the option exist?
   if devCompilerSets[fOptions.CompilerSet].FindOption(OptionString, OptionStruct, OptionIndex) then begin
-    // Can it be found in the project options list?
-    if (OptionIndex >= 0) and (OptionIndex < Length(fOptions.CompilerOptions)) then begin
+    if OptionIndex >= 0 then begin
+      // A project without saved options, or with fewer: the new ones are 0
+      if OptionIndex > High(fOptions.CompilerOptions) then
+        SetLength(fOptions.CompilerOptions, OptionIndex + 1);
       if (fOptions.CompilerOptions[OptionIndex] <> value) then begin
         fOptions.CompilerOptions[OptionIndex] := Value;
         SetModified(true);
@@ -571,6 +574,14 @@ begin
 end;
 
 procedure TProject.LoadOptions;
+
+  // Folders separated by ";". Older versions quoted the ones with spaces, and
+  // reading back took the first and the last quote away
+  function ReadFolders(const Key: String): String;
+  begin
+    Result := StringReplace(finiFile.ReadString('Project', Key, ''), '"', '', [rfReplaceAll]);
+  end;
+
 begin
   with finiFile do begin
     fName := ReadString('Project', 'name', '');
@@ -586,12 +597,12 @@ begin
       fOptions.CompilerCmd := ReadString('Project', 'Compiler', '');
       fOptions.CppCompilerCmd := ReadString('Project', 'CppCompiler', '');
       fOptions.LinkerCmd := ReadString('Project', 'Linker', '');
-      fOptions.ObjFiles.DelimitedText := ReadString('Project', 'ObjFiles', '');
-      fOptions.Libs.DelimitedText := ReadString('Project', 'Libs', '');
-      fOptions.Includes.DelimitedText := ReadString('Project', 'Includes', '');
+      fOptions.ObjFiles.DelimitedText := ReadFolders('ObjFiles');
+      fOptions.Libs.DelimitedText := ReadFolders('Libs');
+      fOptions.Includes.DelimitedText := ReadFolders('Includes');
       fOptions.PrivateResource := ReadString('Project', 'PrivateResource', '');
-      fOptions.ResourceIncludes.DelimitedText := ReadString('Project', 'ResourceIncludes', '');
-      fOptions.MakeIncludes.DelimitedText := ReadString('Project', 'MakeIncludes', '');
+      fOptions.ResourceIncludes.DelimitedText := ReadFolders('ResourceIncludes');
+      fOptions.MakeIncludes.DelimitedText := ReadFolders('MakeIncludes');
       fOptions.UseGpp := ReadBool('Project', 'IsCpp', FALSE);
       fOptions.ExeOutput := ReadString('Project', 'ExeOutput', '');
       fOptions.ObjectOutput := ReadString('Project', 'ObjectOutput', '');
@@ -641,7 +652,7 @@ begin
         fOptions.typ := dptGUI;
 
       fOptions.PrivateResource := ReadString('Project', 'PrivateResource', '');
-      fOptions.ResourceIncludes.DelimitedText := ReadString('Project', 'ResourceIncludes', '');
+      fOptions.ResourceIncludes.DelimitedText := ReadFolders('ResourceIncludes');
       fOptions.ObjFiles.Add(ReadString('Project', 'ObjFiles', ''));
       fOptions.Includes.Add(ReadString('Project', 'IncludeDirs', ''));
       fOptions.CompilerCmd := ReadString('Project', 'CompilerOptions', '');
@@ -1220,26 +1231,34 @@ begin
   result := fUnits.Indexof(ExpandFileto(s, Directory));
 end;
 
+// The strongest need of the sources it compiles, and what causes it
+function TProject.WindowsNeed(out Reason: String): TWindowsNeed;
+var I: Integer; Dirs: TStringList; Found: String; Need: TWindowsNeed;
+begin
+  Result := wnNone; Reason := '';
+  Dirs := TStringList.Create;
+  try
+    for I := 0 to fOptions.Includes.Count-1 do
+      Dirs.Add(ExpandFileto(fOptions.Includes[I], Directory));
+    for I := 0 to fUnits.Count-1 do
+      if fUnits[I].Compile and (Result < wnOnly) then begin
+        Need := WindowsGameCore.WindowsNeed(fUnits[I].FileName, Dirs,
+          ((fOptions.WindowsGame.Toolchain <> '') and (fOptions.WindowsGame.Runner <> '')) or
+          NativeCompatibilityReady(wnConsole, devDirs.Exec), Found);
+        if Need > Result then begin Result := Need; Reason := Found end;
+      end;
+  finally Dirs.Free end;
+end;
+
 procedure TProject.ResolveCompatibility;
-var I: Integer; Dirs: TStringList;
+var Reason: String;
 begin
   case fOptions.WindowsGame.Mode of
     cmNative: fOptions.WindowsGame.Enabled := False;
     cmWindows: fOptions.WindowsGame.Enabled := True;
     cmAutomatic: begin
-      fOptions.WindowsGame.Enabled := False;
-      Dirs := TStringList.Create;
-      try
-        for I := 0 to fOptions.Includes.Count-1 do
-          Dirs.Add(ExpandFileto(fOptions.Includes[I], Directory));
-        for I := 0 to fUnits.Count-1 do
-          if fUnits[I].Compile and FileNeedsWindows(fUnits[I].FileName, Dirs,
-            (fOptions.WindowsGame.Toolchain <> '') and (fOptions.WindowsGame.Runner <> '')) then begin
-            fOptions.WindowsGame.Enabled := True; Break;
-          end;
-        if not DeveloperToolsInstalled and (fOptions.WindowsGame.Toolchain <> '') then
-          fOptions.WindowsGame.Enabled := True;
-      finally Dirs.Free end;
+      fOptions.WindowsGame.Enabled := WindowsRequired(WindowsNeed(Reason), devDirs.Exec) or
+        (not DeveloperToolsInstalled and (fOptions.WindowsGame.Toolchain <> ''));
     end;
   end;
 end;

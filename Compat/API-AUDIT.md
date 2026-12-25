@@ -1,6 +1,6 @@
 # Revisión BGI y conio — 12 de diciembre de 2026
 
-> Actualización del 2026-12-23: el modo Windows ya incluye un `graphics.h` propio con 40 de las 114 funciones. Estado y pendientes en [GRAPHICS-H.md](GRAPHICS-H.md). Lo que sigue describe la revisión del día 12.
+> Actualización del 2026-12-24: Penguin ya incluye un `graphics.h` propio con las 114 funciones, en Windows, macOS y Linux. Estado en [GRAPHICS-H.md](GRAPHICS-H.md). Lo que sigue describe la revisión del día 12. El prototipo que menciona se borró el 24; está en el historial de git hasta la etiqueta v0.6.2, en `Compat/native`.
 
 ## Qué usa realmente Penguin
 
@@ -53,7 +53,9 @@ Se probaron declaraciones de **30 nombres habituales de conio de Borland**. Esto
 | Nativo | 7 de esos nombres; además `_getch` y `_kbhit` | Teclado por PTY, restauración normal, entrada gráfica ASCII y cierre. Las cuatro operaciones de pantalla de terminal usan ANSI; no ofrecen ventanas de texto DOS ni equivalencia de teclas extendidas. |
 | Windows local | 15 de esos nombres: seis extensiones propias y nueve de MinGW | Las seis extensiones pasan 9 comprobaciones C++ y 9 C; conio base pasa 11 y cgets una. `cscanf` abortaba en Wine; desde la 0.6.2 la lee la cabecera propia (9 comprobaciones). |
 
-Quedan ausentes operaciones de ventana y edición del texto, atributos completos, información de consola, modos, recuperación de regiones, contraseña y cursor de Borland. Los nombres exactos y su resultado de compilación están en el JSON. El acceso a vídeo DOS y otras cabeceras del SDK histórico quedan fuera de esta revisión BGI/conio. Los colores se definen una sola vez en `common/include/penguin/colors.h`: conio puede usarse sola y graphics/conio pueden incluirse en cualquier orden.
+> Actualización del 2026-12-24: las 30 funciones están en `conio2.h`, en Windows y en nativo, y pasan el mismo programa de prueba.
+
+Quedaban ausentes operaciones de ventana y edición del texto, atributos completos, información de consola, modos, recuperación de regiones, contraseña y cursor de Borland. Los nombres exactos y su resultado de compilación están en el JSON. El acceso a vídeo DOS y otras cabeceras del SDK histórico quedan fuera de esta revisión BGI/conio. Los colores se definen una sola vez en `common/include/penguin/colors.h`: conio puede usarse sola y graphics/conio pueden incluirse en cualquier orden.
 
 ## Fallos reproducidos y cambios
 

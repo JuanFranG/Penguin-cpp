@@ -49,12 +49,42 @@ type
 
 { ** modify with browse ablity - include options to copy ico to directory}
 
+// Any icon file, also one with PNG in its small images
+procedure LoadIconFile(Icon: TIcon; const FileName: String);
+
 implementation
 
 uses DialogLayout,
   Version, MultiLangSupport, devCFG, Utils;
 
 {$R *.lfm}
+
+// The LCL only looks for a PNG in the 256 pixel image, whose size is written as
+// 0, but icons made today have it in all of them; it takes the size from the PNG
+procedure LoadIconFile(Icon: TIcon; const FileName: String);
+const
+  ENTRY = 16; // bytes for each image, after the 6 of the header
+var
+  Data: TMemoryStream;
+  Bytes: PByte;
+  I, Offset: Int64;
+begin
+  Data := TMemoryStream.Create;
+  try
+    Data.LoadFromFile(FileName);
+    Bytes := Data.Memory;
+    if Data.Size >= 6 then
+      for I := 0 to LEtoN(PWord(Bytes + 4)^) - 1 do begin
+        if 6 + (I + 1) * ENTRY > Data.Size then Break;
+        Offset := LEtoN(PLongWord(Bytes + 6 + I * ENTRY + 12)^);
+        if (Offset + 4 <= Data.Size) and (CompareByte(Bytes[Offset], #137'PNG', 4) = 0) then
+          FillChar(Bytes[6 + I * ENTRY], 2, 0);
+      end;
+    Icon.LoadFromStream(Data);
+  finally
+    Data.Free;
+  end;
+end;
 
 procedure TIconForm.LoadText;
 begin
@@ -130,7 +160,7 @@ begin
   Icon := TIcon.Create;
   try
     try
-      Icon.LoadFromFile(FileName);
+      LoadIconFile(Icon, FileName);
     except
       on E: EInvalidGraphic do Exit;
       on E: EFOpenError do Exit;

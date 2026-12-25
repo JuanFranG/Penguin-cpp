@@ -2,15 +2,21 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Collect pinned upstream source archives for review; never build or execute them.
 
-Creates a source inventory, not an automatic redistribution approval.
-GitHub submodule revisions are read from each exact tree, including nested ones.
+Creates a source inventory, not an automatic redistribution approval. What to
+collect is in runtime-sources.json, beside this script: the first git entry is
+the engine's own tree. GitHub submodule revisions are read from each exact tree,
+including nested ones. Archives already in OUT/archives are used again.
 """
 import argparse,configparser,concurrent.futures,hashlib,json,subprocess,tarfile,time,urllib.request
 from pathlib import Path
 from urllib.parse import urlparse
 
-ROOT_REPO='metalsharp/MetalSharp-Wine'
-ROOT_REV='c06b0d2c4d58d51e4f2f4367089792b9051673ba'
+PINS=json.loads((Path(__file__).resolve().parent/'runtime-sources.json').read_text())
+# What Penguin does not ship: the Intel build, the Linux engine, what serves
+# Apple's D3DMetal, virtual reality, and prebuilt inputs of FEX's own tests
+UNSHIPPED=('MetalSharp-Wine/src/wine-x86_64','MetalSharp-Wine/src/lkd','MetalSharp-Wine/src/neptune',
+           'MetalSharp-Wine/src/d3dmetal-native','MetalSharp-Wine/src/metalvr','External/fex-gcc-target-tests-bins',
+           'External/fex-gvisor-tests-bins','External/fex-posixtest-bins')
 
 def api(path):
     return json.loads(subprocess.check_output(['gh','api',path],text=True))
@@ -69,19 +75,16 @@ def collect_one(item,out):
     nested=[]
     for e in children:
         if e['path'] not in modules:raise ValueError('Submodule URL absent: '+repo+' '+e['path'])
-        if repo==ROOT_REPO and e['path']=='src/wine-x86_64':continue
+        if (location+'/'+e['path']).endswith(UNSHIPPED):continue
         nested.append((github_repo(modules[e['path']],repo),e['sha'],location+'/'+e['path']))
     print('Collected',location,repo,rev[:12],flush=True)
     return {'repository':repo,'revision':rev,'location':location,'url':url,'archive':name,'sha256':checksum,'bytes':path.stat().st_size},nested
 
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--out',type=Path,required=True)
-    p.add_argument('--additional',type=Path,help='Additional reviewed pinned git source entries')
     p.add_argument('--resume',action='store_true',help='Reuse previously collected source records')
     a=p.parse_args();a.out.mkdir(parents=True,exist_ok=True);(a.out/'archives').mkdir(exist_ok=True)
-    pending=[(ROOT_REPO,ROOT_REV,'MetalSharp-Wine')]
-    if a.additional:
-        pending.extend((x['repository'],x['revision'],x['location']) for x in json.loads(a.additional.read_text()))
+    pending=[(x['repository'],x['revision'],x['location']) for x in PINS['git']]
     seen=set();records=[];errors=[]
     previous=a.out/'git-sources.json'
     if a.resume and previous.exists():
@@ -99,6 +102,15 @@ def main():
                 try:
                     record,children=f.result();records.append(record);pending.extend(children)
                 except Exception as e:errors.append({'item':futures[f],'error':str(e)});print('REVIEW BLOCKER',futures[f],str(e),flush=True)
-        (a.out/'git-sources.json').write_text(json.dumps({'root_revision':ROOT_REV,'sources':records,'errors':errors},indent=2)+'\n')
+        (a.out/'git-sources.json').write_text(json.dumps({'root_revision':PINS['git'][0]['revision'],'sources':records,'errors':errors},indent=2)+'\n')
+    dependencies=[]
+    for x in PINS['dependencies']:
+        path=a.out/'archives'/x['filename']
+        if not path.exists() and ' at ' in x['url']:
+            url,_,rev=x['url'].partition(' at ')
+            errors.append({'item':x,'error':'Archive that revision with git archive'});print('REVIEW BLOCKER',url,rev);continue
+        if fetch(x['url'],path)!=x['sha256']:errors.append({'item':x,'error':'Checksum'});print('REVIEW BLOCKER',x['filename']);continue
+        dependencies.append(dict(x,bytes=path.stat().st_size))
+    (a.out/'dependency-sources.json').write_text(json.dumps({'sources':dependencies,'errors':errors},indent=2)+'\n')
     if errors:raise SystemExit(1)
 if __name__=='__main__':main()

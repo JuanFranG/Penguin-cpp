@@ -5,7 +5,11 @@
  * for x64 programs on Apple Silicon, so the program answers LLDB itself: this
  * file, linked only into builds with debug information, speaks the GDB remote
  * protocol on a loopback port. It does nothing unless the IDE sets
- * PENGUIN_DEBUG_PORT.
+ * PENGUIN_DEBUG_PORT:
+ *   "port"      F5: waits for LLDB before main.
+ *   "port:key"  F10 and F11: runs as always, and "Attach to process" can stop it
+ *               later. The IDE sends the key first; LLDB may connect after it.
+ *               Without the key any local program or web page could take control.
  *
  * One extra thread serves the socket. Breakpoints, steps and crashes arrive
  * at a vectored exception handler, which parks the thread while LLDB looks.
@@ -30,6 +34,7 @@ typedef struct {
     CONTEXT own;        /* copy, for threads stopped by SuspendThread */
     int parked;         /* waits inside the exception handler */
     int suspended, stepping;
+    int outside;        /* stopped in a DLL: own is the frame of the program that called it */
 } dbg_thread;
 
 static struct {
@@ -40,7 +45,10 @@ static struct {
     CONTEXT *volatile context;
     volatile int signal, breakpoint;
     int running, no_ack, connected;
-    int first;                  /* the stop before main answers "?", unasked for */
+    int first;                  /* the first stop answers "?", unasked for */
+    char key[33];               /* of a program that runs without waiting; empty with F5 */
+    BYTE *back;                 /* where a DLL returns to the program, for a step out of it */
+    ULONG_PTR image, image_end;
     DWORD current;
     dbg_thread threads[DBG_THREADS];
     int thread_count;
@@ -254,6 +262,7 @@ static void dbg_suspend_others(void)
         dbg.threads[count].handle = next;
         dbg.threads[count].context = NULL;
         dbg.threads[count].stepping = 0;
+        dbg.threads[count].outside = 0;
         dbg.threads[count].parked = id == (DWORD)dbg.owner;
         if (dbg.threads[count].parked) dbg.threads[count].context = dbg.context;
         for (i = 0; i < held_count && held[i] != id; i++) {}
@@ -263,12 +272,39 @@ static void dbg_suspend_others(void)
     if (previous && (!count || dbg.threads[count - 1].handle != previous)) CloseHandle(previous);
     dbg.thread_count = count;
 }
+/* LLDB only knows the program. For a thread waiting inside Windows (the
+ * keyboard, Sleep, a window) give it the call that the program made. */
+static void dbg_leave_dll(dbg_thread *thread)
+{
+    static CONTEXT frame;
+    int i;
+    frame = thread->own;
+    for (i = 0; i < 64 && frame.Rip; i++) {
+        ULONG64 base, established;
+        void *data;
+        RUNTIME_FUNCTION *function;
+        if (frame.Rip >= dbg.image && frame.Rip < dbg.image_end) {
+            thread->own = frame;
+            thread->outside = i > 0;
+            if (i) thread->own.Rip--; /* in the call: where it returns may be the next line */
+            return;
+        }
+        function = RtlLookupFunctionEntry(frame.Rip, &base, NULL);
+        if (function) RtlVirtualUnwind(UNW_FLAG_NHANDLER, base, frame.Rip, function, &frame, &data, &established, NULL);
+        else {
+            SIZE_T done;
+            if (!ReadProcessMemory(GetCurrentProcess(), (void *)(ULONG_PTR)frame.Rsp, &frame.Rip, 8, &done)) return;
+            frame.Rsp += 8;
+        }
+    }
+}
 static CONTEXT *dbg_context(dbg_thread *thread)
 {
     if (!thread) return NULL;
     if (!thread->context) {
         thread->own.ContextFlags = CONTEXT_FULL | CONTEXT_FLOATING_POINT;
         if (!GetThreadContext(thread->handle, &thread->own)) return NULL;
+        dbg_leave_dll(thread);
         thread->context = &thread->own;
     }
     return thread->context;
@@ -338,9 +374,13 @@ static void dbg_resume(DWORD step, int only)
         CONTEXT *context = thread->context;
         if (thread->id == step) {
             context = dbg_context(thread);
-            if (context) context->EFlags |= DBG_TRAP;
+            if (context && thread->outside) { /* its step ends when Windows returns */
+                BYTE *at = (BYTE *)(ULONG_PTR)context->Rip + 1;
+                if (dbg_find_break(at) < 0 && dbg_set_break(at)) dbg.back = at;
+                only = 0; /* it may be waiting for another thread */
+            } else if (context) context->EFlags |= DBG_TRAP;
         }
-        if (context && !thread->parked) {
+        if (context && !thread->parked && !thread->outside) {
             context->ContextFlags = CONTEXT_FULL | CONTEXT_FLOATING_POINT;
             SetThreadContext(thread->handle, context);
         }
@@ -354,6 +394,31 @@ static void dbg_resume(DWORD step, int only)
         }
     for (i = 0; i < dbg.thread_count; i++)
         if (dbg.threads[i].parked && (!only || dbg.threads[i].id == step)) SetEvent(dbg.resume);
+}
+/* After any stop */
+static void dbg_forget_back(void)
+{
+    if (!dbg.back) return;
+    if (dbg.context && dbg.context->Rip == (ULONG_PTR)dbg.back) dbg.breakpoint = 0; /* the end of a step */
+    dbg_clear_break(dbg_find_break(dbg.back));
+    dbg.back = NULL;
+}
+/* Stops the threads where they are. 0: one of them stopped by itself meanwhile */
+static int dbg_pause(void)
+{
+    int i;
+    dbg.running = 0;
+    dbg.signal = 2;
+    dbg.breakpoint = 0;
+    dbg_suspend_others();
+    if (dbg.owner) {
+        for (i = 0; i < dbg.thread_count; i++) if (dbg.threads[i].suspended) ResumeThread(dbg.threads[i].handle);
+        dbg.running = 1;
+        return 0;
+    }
+    dbg_forget_back();
+    if (!dbg_thread_of(dbg.current) && dbg.thread_count) dbg.current = dbg.threads[0].id;
+    return 1;
 }
 static void dbg_detach(void)
 {
@@ -424,8 +489,9 @@ static int dbg_command(void)
         break;
     case 'T': dbg_text(dbg_thread_of((DWORD)dbg_number(&s)) ? "OK" : "E01"); break;
     case 'p': case 'P': case 'g': case 'G': {
-        CONTEXT *context = dbg_context(dbg_packet_thread(s));
-        if (!context) { dbg_text("E01"); break; }
+        dbg_thread *thread = dbg_packet_thread(s);
+        CONTEXT *context = dbg_context(thread);
+        if (!context || (thread->outside && (dbg.in[0] == 'P' || dbg.in[0] == 'G'))) { dbg_text("E01"); break; }
         if (dbg.in[0] == 'g') {
             for (i = 0; i < DBG_REGISTERS; i++) dbg_bytes((BYTE *)context + dbg_registers[i].offset, dbg_registers[i].size);
             break;
@@ -503,53 +569,73 @@ static int dbg_command(void)
     return 1;
 }
 
-static DWORD WINAPI dbg_serve(LPVOID listener)
+/* Waits for LLDB, and for the key before it. 0: the server must end. */
+static int dbg_accept(SOCKET server)
 {
-    SOCKET server = (SOCKET)(ULONG_PTR)listener;
-    dbg.server_id = GetCurrentThreadId();
-    /* The IDE only checks that somebody listens, then LLDB connects. */
-    do {
+    ULONGLONG allowed = 0; /* when the key came */
+    for (;;) {
+        DWORD patience = 2000;
         dbg.client = accept(server, NULL, NULL);
         if (dbg.client == INVALID_SOCKET) return 0;
-        dbg.raw_at = 0;
-        dbg.raw_length = recv(dbg.client, dbg.raw, sizeof(dbg.raw), 0);
-        if (dbg.raw_length <= 0) closesocket(dbg.client);
-    } while (dbg.raw_length <= 0);
-    closesocket(server);
-    { BOOL yes = TRUE; setsockopt(dbg.client, IPPROTO_TCP, TCP_NODELAY, (const char *)&yes, sizeof(yes)); }
+        if (dbg.key[0]) setsockopt(dbg.client, SOL_SOCKET, SO_RCVTIMEO, (const char *)&patience, sizeof(patience));
+        dbg.raw_at = dbg.raw_length = 0;
+        if (dbg.key[0] && (!allowed || GetTickCount64() - allowed > 15000)) {
+            int i = 0;
+            while (i < 32 && dbg_get() == (unsigned char)dbg.key[i]) i++;
+            allowed = i == 32 ? GetTickCount64() : 0;
+            if (allowed) dbg_send("OK", 2);
+        } else {
+            /* With F5 the IDE only checks that somebody listens, then LLDB connects. */
+            dbg.raw_length = recv(dbg.client, dbg.raw, sizeof(dbg.raw), 0);
+            if (dbg.raw_length > 0) {
+                BOOL yes = TRUE;
+                patience = 0;
+                setsockopt(dbg.client, SOL_SOCKET, SO_RCVTIMEO, (const char *)&patience, sizeof(patience));
+                setsockopt(dbg.client, IPPROTO_TCP, TCP_NODELAY, (const char *)&yes, sizeof(yes));
+                return 1;
+            }
+        }
+        closesocket(dbg.client);
+    }
+}
+
+static void dbg_session(void)
+{
+    dbg.no_ack = 0;
+    dbg.first = 1;
     dbg.running = 1;
     dbg.connected = 1;
     for (;;) {
         if (dbg.running) {
-            if (WaitForSingleObject(dbg.stopped, 10) == WAIT_OBJECT_0) {
+            if (WaitForSingleObject(dbg.stopped, dbg.first && dbg.key[0] ? 0 : 10) == WAIT_OBJECT_0) {
                 dbg.running = 0;
                 dbg.current = (DWORD)dbg.owner;
                 dbg_suspend_others();
+                dbg_forget_back();
                 if (dbg.first) dbg.first = 0;
                 else { dbg_stop_reply(); dbg_reply(); }
+            } else if (dbg.first) { /* not stopped yet: answer later */
+                if (dbg.key[0]) dbg.first = !dbg_pause();
             } else if (dbg_pending()) {
-                int c;
-                if (dbg.first) continue; /* not stopped yet: answer later */
-                c = dbg_get();
-                if (c < 0) { dbg_detach(); return 0; }
-                if (c == 3 && !dbg.owner) { /* pause */
-                    dbg.running = 0;
-                    dbg.signal = 2;
-                    dbg.breakpoint = 0;
-                    dbg_suspend_others();
-                    if (dbg.owner) { /* it stopped by itself meanwhile: report that instead */
-                        int i;
-                        for (i = 0; i < dbg.thread_count; i++) if (dbg.threads[i].suspended) ResumeThread(dbg.threads[i].handle);
-                        dbg.running = 1;
-                        continue;
-                    }
-                    if (!dbg_thread_of(dbg.current) && dbg.thread_count) dbg.current = dbg.threads[0].id;
-                    dbg_stop_reply(); dbg_reply();
-                }
+                int c = dbg_get();
+                if (c < 0) { dbg_detach(); return; }
+                if (c == 3 && !dbg.owner && dbg_pause()) { dbg_stop_reply(); dbg_reply(); }
             }
-        } else if (dbg_packet() < 0) { dbg_detach(); return 0; }
-        else if (!dbg_command()) return 0;
+        } else if (dbg_packet() < 0) { dbg_detach(); return; }
+        else if (!dbg_command()) return;
     }
+}
+
+static DWORD WINAPI dbg_serve(LPVOID listener)
+{
+    SOCKET server = (SOCKET)(ULONG_PTR)listener;
+    dbg.server_id = GetCurrentThreadId();
+    while (dbg_accept(server)) {
+        if (!dbg.key[0]) closesocket(server);
+        dbg_session();
+        if (!dbg.key[0]) break; /* the others can be attached to again */
+    }
+    return 0;
 }
 
 /* Runs after the program's own atexit functions and destructors. */
@@ -589,8 +675,9 @@ void __wrap_exit(int code) { dbg_status = code; __real_exit(code); }
 
 static void __attribute__((constructor(102))) dbg_start(void)
 {
-    char text[16];
+    char text[48];
     const char *s = text;
+    int i;
     unsigned port = 0;
     WSADATA data;
     SOCKET server;
@@ -599,15 +686,18 @@ static void __attribute__((constructor(102))) dbg_start(void)
     if (!GetEnvironmentVariableA("PENGUIN_DEBUG_PORT", text, sizeof(text))) return;
     SetEnvironmentVariableA("PENGUIN_DEBUG_PORT", NULL); /* child programs are not debugged */
     while (*s >= '0' && *s <= '9') port = port * 10 + (unsigned)(*s++ - '0');
-    if (!port || port > 65535 || WSAStartup(MAKEWORD(2, 2), &data)) return;
+    if (*s == ':') for (i = 0, s++; i < 32 && *s; i++) dbg.key[i] = *s++;
+    if (!port || port > 65535 || (dbg.key[0] && !dbg.key[31]) || WSAStartup(MAKEWORD(2, 2), &data)) return;
     server = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
     ZeroMemory(&address, sizeof(address));
     address.sin_family = AF_INET;
     address.sin_port = htons((u_short)port);
     address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
     if (server == INVALID_SOCKET || bind(server, (struct sockaddr *)&address, sizeof(address)) || listen(server, 4)) return;
+    SetHandleInformation((HANDLE)server, HANDLE_FLAG_INHERIT, 0); /* child programs would keep the port */
+    dbg.image = (ULONG_PTR)GetModuleHandleA(NULL);
+    dbg.image_end = dbg.image + ((IMAGE_NT_HEADERS *)(dbg.image + ((IMAGE_DOS_HEADER *)dbg.image)->e_lfanew))->OptionalHeader.SizeOfImage;
     *(FARPROC *)&dbg_next_thread = GetProcAddress(GetModuleHandleA("ntdll.dll"), "NtGetNextThread");
-    dbg.first = 1;
     dbg.stopped = CreateEventA(NULL, FALSE, FALSE, NULL);
     dbg.resume = CreateEventA(NULL, FALSE, FALSE, NULL);
     AddVectoredExceptionHandler(1, dbg_exception);
@@ -616,6 +706,7 @@ static void __attribute__((constructor(102))) dbg_start(void)
     thread = CreateThread(NULL, 0, dbg_serve, (LPVOID)(ULONG_PTR)server, 0, NULL);
     if (!thread) return;
     CloseHandle(thread);
+    if (dbg.key[0]) return;
     /* Wait here for LLDB: it sets its breakpoints before main. */
     while (!dbg.connected) Sleep(5);
     __asm__ volatile("int3");

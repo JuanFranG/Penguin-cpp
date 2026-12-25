@@ -87,3 +87,6 @@ Source/Tests/SafetyTest/build/
 
 Source/Tools/ManualCapture/build/
 __pycache__/
+
+# Compiled by Compat/native/build-library.sh
+/Compat/native/lib/

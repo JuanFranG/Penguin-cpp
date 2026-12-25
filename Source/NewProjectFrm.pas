@@ -62,7 +62,7 @@ type
 implementation
 
 uses
-  MultiLangSupport, Utils, DataFrm, FileCtrl, devCFG, Version, Project, ProjectTypes, Math;
+  MultiLangSupport, Utils, DataFrm, FileCtrl, devCFG, Version, Project, ProjectTypes, IconFrm, Math;
 
 {$R *.lfm}
 
@@ -283,7 +283,7 @@ begin
           // Add icon to central dump and tell ListItem to use it
           IconItem := TIcon.Create;
           try
-            IconItem.LoadFromFile(IconFileName); // ValidateFile prepends path
+            LoadIconFile(IconItem, IconFileName); // ValidateFile prepends path
             ListItem.ImageIndex := ImageList.AddIcon(IconItem);
             if ListItem.ImageIndex = -1 then
               ListItem.ImageIndex := 0;

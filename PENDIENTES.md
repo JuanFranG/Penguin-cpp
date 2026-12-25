@@ -2,6 +2,109 @@
 
 Última revisión: 2026-12-24. La última publicada es la 0.6.2 (`graphics.h`, depuración Windows y documentación ilustrada); su evidencia está en [QA 0.6.2](packaging/QA-0.6.2.md). La anterior es la 0.6.1, en [QA 0.6.1](packaging/QA-0.6.1.md). La 0.6.0 sigue documentada abajo; su etiqueta v0.6.0 corresponde al commit 5de57198d9f0db5a88d1b9be9a3d17182ead931a. La anterior 0.5.8 QoL queda conservada en el historial.
 
+## Plan de la 0.6.3 — 2026-12-24 (en curso)
+
+Petición del usuario: `graphics.h`, `conio.h` y `system()` nativos, elegir el destino (macOS, Windows o Linux) al empezar un programa, recursos `.rc`, `conio` de Borland, depurador y perfil. Plan por bloques en [docs/PLAN-0.6.3.md](docs/PLAN-0.6.3.md). Comprobado: ventana SDL3 sobre Metal con el `main` del alumno en otro hilo, y `windres` del compilador incluido. Decidido: Exportar para otro equipo desde File → Export. Incluido el bloque 8 (Adjuntar).
+
+| Bloque | Estado | Evidencia / qué falta |
+|---|---|---|
+| 1. Elegir el destino | Hecho en local, sin commit | Pregunta «¿Para qué equipo es este programa?» al abrir, crear o compilar; selector junto al compilador; destino guardado en el `.dev` o en las preferencias, por archivo. Los proyectos con un modo ya fijado no la reciben. La respuesta general vale solo hasta cerrar Penguin; la de cada programa sí se recuerda. Integración: 498 comprobaciones en Cocoa con el entorno Windows y 389 en Qt5 (Docker) sin él; detector y memoria de destinos, 74, sin fugas. Visto en la app real de macOS en español. Falta la prueba de una persona y las capturas de la documentación. |
+| 2. `system()` y `conio.h` nativos | Hecho en local, sin commit | `Compat/native`: `conio.h`, las 30 funciones de Borland en `conio2.h` y `system()` con pause, cls, color, title y chcp. Se enlaza solo si el programa lo usa, en archivos sueltos y proyectos. 76 comprobaciones en un terminal simulado, iguales en macOS (Clang, también con ASan y UBSan) y en Linux x64 (GCC, Docker). El modo Windows repite sus 61 de conio y system tras compartir `cscanf`. Integración: 505 en Cocoa con el entorno Windows, 398 sin él, y sin fallos en Qt5 (Docker). El DEB se construye, pasa lintian y un programa enlaza con la biblioteca que lleva. Visto en Terminal real: colores, menú, título cambiado y cierre al detener. Falta pulsar teclas reales en Terminal y en un Linux físico, y F11 desde la app a mano. |
+| 3. `graphics.h` nativo | Hecho en local, sin commit | Las 114 funciones en macOS y Linux, sin Wine. El dibujo es común con Windows (`bgi.h`); la ventana usa SDL3 (Metal o X11) y el texto FreeType con Liberation, todo dentro del programa. Los 96 casos de Windows pasan sin cambios en los tres sistemas; con los propios del nativo, 120 en macOS (simulado, ventanas reales en Metal, y con ASan y UBSan) y 120 en Linux x64 simulado (Docker). Con X11 virtual, 118: falta la barra de título porque ese servidor no tiene gestor de ventanas. `leaks`: 0. El depurador para en `main` y en funciones de dibujo. Integración: 513 en Cocoa con el entorno Windows, 406 sin él, y sin fallos en Qt5. App y DEB construidos, y un programa compilado con lo que llevan. Falta: verlo una persona, Linux físico y Wayland, `printimage` y los diálogos de archivo. |
+| 4. IDE, instaladores y exportar | Hecho en local, sin commit | File → Export → «Para otro equipo…» (`ProgramExport`, `ProgramExportFrm`): `.zip` con fuentes, cabeceras, datos elegidos, partes de Penguin, Makefile, guía y, si se puede, el programa. Avisa de `windows.h`, de mayúsculas distintas y de archivos fuera de la carpeta; no deja rutas del equipo. Perfil también al cerrar la ventana con el botón, en los tres sistemas. Los `.zip` compilan en macOS sin descargar nada y en un Ubuntu 24.04 ARM64 limpio (Docker) solo con su guía; el `.exe` del `.zip` funciona en Wine. Integración: 536 en Cocoa con el entorno Windows, 429 sin él y 424 en Qt5 (Docker). Nativo: 200 comprobaciones en macOS y 200 en Linux x64. Falta: un Mac limpio, un Windows real, Fedora y otras distribuciones. |
+| 5. `conio` de Borland en Windows | Hecho en local, sin commit | Las 15 funciones que faltaban en `conio2.h`; ya están las 30. `cputs`, `cprintf` y `putch` respetan `window()`. El mismo programa (`screen.cpp`) y los mismos resultados esperados sirven para Windows y nativo: 21 comprobaciones con LLVM en el Wine de Penguin (macOS), y las mismas con GCC en Linux x64 (Docker) con el Wine 11.0 que instala Penguin. `conio.h` sigue sin definir `gotoxy` ni colores. Integración: 536 en Cocoa con el entorno Windows. Consola nativa: 78. Falta: un Windows real. El primer intento usó el Wine 9.0 de Ubuntu, que Penguin no usa: ahí falla `conio.kbhit_after_key`; con el 11.0 pasa. |
+| 6. Recursos `.rc` | Hecho en local, sin commit | Los proyectos Windows compilan sus `.rc` y `.res`, el icono, la versión y los estilos visuales con `windres`, y solo se rehace lo que cambia. Pestaña nueva «Programa Windows» en las opciones del proyecto. Los errores salen en Compiler con su archivo y línea. Exportar para Windows los incluye; macOS y Linux, no. Ejemplo `Manual/examples/windows-resources`, manejado desde otro programa: menú, diálogo con tildes, icono y salida. Mismas pruebas con LLVM en macOS y con GCC y Wine 11.0 en Linux x64 (Docker, Qt5), donde salieron cuatro fallos ya corregidos. Lo exportado se construye también con GCC. Integración: 571 en Cocoa con el entorno Windows y 427 sin él (dos comprobaban el rechazo antiguo); 418 en Qt5, sin las de `graphics.h`, cuya biblioteca no se construyó esta vez. Flujo de trabajo repetido sin fallos. Falta: verlo una persona, un Windows real y el Explorador. |
+| 7. Perfil con tiempos | Hecho en local, sin commit | Tiempo propio, total y llamadas de cada función en programas Windows (LLVM y ahora también GCC) y nativos de macOS, con la misma tabla. Los mide `Compat/common/profile/profile.h`, que se enlaza solo al perfilar; `ProfileData` los lee. La función lenta conocida sale primera; dos hilos, la recursión, las excepciones y una pausa no falsean la suma; el tiempo de la biblioteca de C++ y de las piezas internas de `graphics.h` va a la función que las usa. Integración: 588 en Cocoa con el entorno Windows (LLVM y su Wine) y 549 en Qt5 con GCC y Wine 11.0 en Linux x64 (Docker), sin las de `graphics.h` nativo ni el depurador, que ahí no hay. Flujo de trabajo repetido sin fallos. Sin errores con ASan, UBSan ni TSan en macOS. Falta: verlo una persona y un Windows real. |
+| 8. Depurar un programa Windows ya abierto | Hecho en local, sin commit | «Adjuntar a proceso» para el programa Windows que Penguin lanzó con Ejecutar, compilado con `-g3` y LLVM. Para donde está, enseña línea y variables, permite avanzar, seguir, soltar y volver a adjuntar. Un hilo que espera dentro de Windows se enseña en la línea que lo llamó, también con Pausa. Clave nueva en cada ejecución: sin ella el programa no hace caso. Probado en macOS y en Linux amd64 con núcleo propio (máquina virtual). Falta: verlo una persona, F10 y F11 en consola real y un Windows real. |
+| 9. Revisión y publicación | Hecho en local, sin commit | Motor MetalSharp Wine 17.0 y macOS 27, fuentes reunidas, documentación, capturas, notas, web y Actions. Pruebas finales en [QA 0.6.3](packaging/QA-0.6.3.md): todas pasan en macOS y Linux. Falta: commit, ejecutar Actions, publicar y lo que solo puede probar una persona. |
+
+**Límites del perfil:** medir alarga el programa; en el peor caso probado (fibonacci recursivo, 78 millones de llamadas) pasó de 0,14 a 2,7 s en macOS. Se pierden los tiempos si el programa se detiene desde el IDE o termina con `_exit` o `ExitProcess`. Los programas nativos de Linux siguen con `gprof`. Los tiempos anteriores al programa compilado ya no se muestran: se vuelve a ejecutar.
+
+**Pruebas de Linux y macOS repetidas enteras el 2026-12-24, a petición del usuario.** En los bloques 6 y 7 faltaban en Linux la biblioteca gráfica y el depurador. Al hacerlas aparecieron fallos que no eran de esos bloques; salvo el último, están en la 0.6.2 publicada:
+
+| Fallo | Causa y arreglo |
+|---|---|
+| El IDE podía cerrarse al compilar si un archivo abierto acababa de cambiar fuera | `devFileMonitor` entregaba el aviso pendiente mientras destruía su hilo, y lo destruía dos veces. Se reproducía siempre con la prueba nueva; ya no. Explica también, probablemente, una espera infinita al compilar vista una vez en Linux. |
+| Con GCC, compilar un programa Windows con `-g3` no enlazaba | `-lws2_32` iba antes del servidor de depuración, y GNU `ld` solo mira hacia atrás. |
+| El completado seguía con las cabeceras de Windows antiguas al cambiar solo la carpeta de datos | Se comparaba el compilador, no la carpeta. |
+| En Linux, el perfil de un programa nativo lento salía vacío | El IDE buscaba `Ts/call`, que `gprof` solo escribe si no hubo tiempo medible. Las pruebas usaban un programa que no tardaba nada. |
+| El IDE podía caerse al salir | `CppPreprocessor` consultaba definiciones ya liberadas. Heredado de Dev-C++. |
+| Un proyecto sin opciones guardadas no podía activar la depuración ni el perfil | `SetCompilerOption` no hacía nada si la lista era corta. Afectaba al ejemplo `Recursos.dev`. |
+| `installuserfont` en la matriz de Linux | No es del código: el Linux de pruebas tenía instalado el paquete 0.5.6, sin las letras Liberation. El usuario pidió probar sobre la versión actual: se construyó el `.deb` con este árbol, se instaló en su lugar y se repitió todo. |
+
+Resultados finales, con el `.deb` de este árbol instalado en Linux (se llama 0.6.2 hasta que se cambie el número al publicar):
+
+| Prueba | macOS | Linux amd64 |
+|---|---|---|
+| Integración del IDE | 650 | LLVM: 576; GCC: 568 (Docker) |
+| Depurar con F5, adjuntar y menú | Incluido arriba | F5, el menú y parar un bucle en su línea: pasan. Avanzar, soltar y volver a adjuntar: sin terminar |
+| Matriz de programas Windows | 21 de 21 casos | LLVM 21 de 21; GCC 21 de 21 |
+| `conio.h`, `system()` y `graphics.h` nativos | 202 de 202 | 202 de 202 |
+| Flujo de trabajo | Sin fallos | Sin terminar; `gdb` nativo, sí |
+
+La matriz con GCC agotó una vez el tiempo en `system_cmd` con tres baterías a la vez; sola, 3 de 3. `PENGUIN_TEST_SLOW=1` amplía los límites en un equipo emulado y `PENGUIN_TEST_NO_DEBUGGER=1` omite el depurador en Docker.
+
+**Cerrado el 2026-12-24 con el `.deb` 0.6.3 y en un Linux con núcleo propio.** Era lo pendiente para el final del bloque 9:
+
+1. La prueba completa de adjuntar (`PENGUIN_ATTACH_ONLY=1`): 224 comprobaciones, 0 fallos.
+2. El flujo de trabajo de principio a fin: 10 etapas, 0 fallos.
+
+**Vigilar:** una pasada de integración con GCC en Docker se quedó parada una vez al ejecutar un programa nativo que ya había terminado. No se ha podido repetir; no se sabe si es de FPC, del emulador o de Penguin.
+
+**Depurar en Docker con Rosetta no es posible:** toda excepción de procesador (`int3`, puntero nulo) corta el programa en ese Wine, también sin código de Penguin. Hay que usar la máquina virtual con núcleo propio.
+
+**Cierre inesperado del IDE en macOS, corregido el 2026-12-24.** Lazarus 3.8 deja para después el ajuste de tamaño de una ventana y no lo cancela si se destruye antes; usaba memoria ya liberada. Fallaba siempre con un cierre inmediato. `MacSupport` lo cancela; la prueba corta del perfil lo vigila. Probablemente también está en la 0.6.2.
+
+**FPC 3.2.2 (Linux):** `for S in ['texto', Funcion + 'x']` lee memoria ya liberada; el 3.2.4 de macOS no. No usarlo con valores calculados.
+
+**Límites de los recursos:** «Incrementar el número de compilación» se guarda en el `.dev`, pero no se aplica (nunca se aplicó en Penguin). Un `.rc` suelto necesita un proyecto. Con GCC, un texto ancho con tildes dentro de `RCDATA` sale mal por un defecto de `windres`; en menús, diálogos y tablas de texto sale bien. Los iconos con PNG pequeños, que Lazarus no sabía leer, ya se ven en las opciones.
+
+**Corregido el 2026-12-24:** el aviso «cambió en el disco» espera a que se cierre la pregunta abierta y sale una sola vez por archivo. Los botones y títulos de los mensajes siguen el idioma del IDE (español e inglés).
+
+**Motor de Windows en macOS: cambiado a MetalSharp Wine 17.0 (2026-12-24).** Wine 12.0-rc1 con FEX, sin Rosetta. macOS 27 pasa a ser el mínimo de la app; los programas que se exportan siguen sirviendo desde macOS 26.
+
+| Punto | Decisión o resultado |
+|---|---|
+| Qué se quita | Lo propietario de Microsoft y Apple y la caché de D3DMetal, Mono, Gecko y WebView2, el motor Linux para juegos con antitrampas y la realidad virtual. Lista en `packaging/prepare-windows-runtime.py` |
+| Qué se mantiene, por decisión del usuario | DXVK, VKD3D-Proton, Zink, KosmicKrisp y OpenCL (MetalCL). Probados uno a uno con un programa que dibuja o calcula y comprueba el resultado; también al elegirlos con `launch.env` ([cómo](Compat/WINDOWS-MODE.md#graphics-and-gpu-routes-macos)) |
+| Límite encontrado | Zink y KosmicKrisp a la vez dibujan en negro. Es del motor y los dos están apagados por defecto |
+| Corregido en Penguin | Fijaba siempre el controlador Vulkan de MoltenVK, y KosmicKrisp no se podía elegir. El motor ya lo hace solo |
+| Fuentes y licencias | 93 entradas y 548 avisos, 835 MB: `Penguin-cpp-0.6.3-COMPAT-SOURCES.tar.gz`. Hay que subirlo a mano a la release en borrador. Revisión en [REDISTRIBUTION.md](Compat/REDISTRIBUTION.md) |
+| Publicación | «Complete macOS release» prepara el motor desde su archivo original con huella fija; ya no usa el del paquete 0.5.0 ni restaura firmas. GitHub no tiene una máquina llamada macos-27: la imagen `xcode-27` es macOS 27.0.1. Sin ejecutar todavía en Actions |
+
+Evaluación previa:
+
+| Punto | 6.5 (hasta 0.6.2) | 17.0 |
+|---|---|---|
+| Matriz completa | Pasa | Pasa: 21 casos, 270 comprobaciones |
+| Integración del IDE con el entorno Windows, con depurar y perfilar | 536 | 536 |
+| Velocidad de cálculo y arranque medio | 30 ms por arranque | Igual; el primer arranque baja de 0,7 a 0,3 s |
+| Tamaño sin las partes que no se reparten | 2,7 GB | 1,5 GB |
+| macOS mínimo según su README | 15 | 27 (desde la 16.0). El usuario acepta pasar de 26 a 27 |
+| Entorno creado con la 6.5 | — | Se actualiza solo la primera vez, unos 19 s |
+
+El controlador de impresión sigue necesitando el arreglo de Penguin.
+
+**Fallos encontrados en el bloque 9 y corregidos:**
+
+| Fallo | Causa y arreglo |
+|---|---|
+| «Nueva plantilla» daba «Bitmap with unknown compression» | Lo vio el usuario mientras se hacían las capturas. Lazarus no lee iconos con PNG en sus tamaños pequeños; el bloque 6 solo lo arregló en las opciones del proyecto. `LoadIconFile` está ahora en `IconFrm` y la usan todas las ventanas. Un icono que falta ya no impide abrir la plantilla. Prueba nueva: falla con el código anterior. |
+| El flujo que publica el `.deb` no instalaba las cabeceras de X11 que ahora necesita `graphics.h` nativo | Añadidas en `release.yml`. Sin ejecutar todavía en Actions. |
+
+**Fallos encontrados por el flujo de trabajo y corregidos el 2026-12-24.** Los cuatro están en la 0.6.2 publicada:
+
+| Fallo | Causa y arreglo |
+|---|---|
+| Un proyecto para Windows no compilaba si su carpeta tenía espacios | El Makefile usaba `$(MAKEFILE_LIST)`, que `make` parte por los espacios. Ahora usa su propio nombre. |
+| Una carpeta de cabeceras o bibliotecas con espacios se perdía al reabrir el proyecto | Las listas se leían separando también por espacios. |
+| `printimage` no imprimía en modo Windows de macOS, y no avisaba | Wine instala su controlador solo para ARM64 y los programas x64 no lo encontraban. Penguin lo copia a su sitio y la función devuelve un error si falla. |
+| Los proyectos con `-lbgi` y otras bibliotecas de WinBGIm no enlazaban | Penguin las omite: no hacen falta. |
+
+**Flujo de trabajo** (`Source/Tests/WorkflowTest/run.sh`): 36 comprobaciones en 10 etapas en macOS, con el entorno Windows y un Ubuntu limpio. El dibujo del proyecto es idéntico, byte a byte, en los tres sistemas. Las ventanas gráficas son simuladas y las órdenes se dan desde la prueba, no con el ratón.
+
+**Borrado el 2026-12-24, con permiso del usuario:** el ensayo antiguo de `graphics.h` (`Compat/native/build.py`, `src/compat.cpp` y sus pruebas). Sigue en el historial de git.
+
 ## Documentación y revisión visual de la 0.6.2 — 2026-12-24
 
 Petición del usuario: arreglar el cuadro negro de Buscar actualizaciones, separar la ayuda sin conexión (solo texto) de la web (con imágenes), crear una sección de documentación tipo tutorial con capturas de macOS y aprovechar el recorrido para encontrar errores.
@@ -20,7 +123,7 @@ Petición del usuario: arreglar el cuadro negro de Buscar actualizaciones, separ
 | Documentación web | Hecho | 12 capítulos en español e inglés en `packaging/guide/`. 26 páginas revisadas en escritorio y a 375 px: sin desbordes ni imágenes rotas. |
 | Capturas | Rehechas | 0.6.2 en macOS, reproducibles con `Source/Tools/ManualCapture`. Rutas de prueba; sin datos personales. |
 
-**Queda pendiente:** el estilo de los botones Debug y Stop Execution del panel de depuración, distinto del de sus vecinos; el selector de iconos heredado, que sigue sin abrir; capturas de la interfaz de Linux.
+**Queda pendiente:** el estilo de los botones Debug y Stop Execution del panel de depuración, distinto del de sus vecinos; capturas de la interfaz de Linux.
 
 ## Preparación de la 0.6.2 — 2026-12-24 (publicada ese mismo día)
 

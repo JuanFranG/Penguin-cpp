@@ -74,6 +74,11 @@ procedure SetPinchHandler(Form: TCustomForm; Handler: TPinchEvent);
 
 implementation
 
+{$IFDEF DARWIN}
+uses
+  CocoaWSScrollers;
+{$ENDIF}
+
 
 procedure FitMacCheckBoxes(Parent: TWinControl);
 {$IFDEF DARWIN}
@@ -258,10 +263,26 @@ begin
   Result := Rect(0, 0, 0, 0);
 end;
 
+// When a scroll bar changes, the LCL leaves for later AdjustSize of its form. If
+// the form was destroyed before, it used the freed memory: closing a window that
+// had just changed could end the IDE. The object that waits has nothing else.
+type
+  TPendingSize = class
+    procedure FormRemoved(Sender: TObject; Form: TCustomForm);
+  end;
+
+procedure TPendingSize.FormRemoved(Sender: TObject; Form: TCustomForm);
+begin
+  Application.RemoveAsyncCalls(ASyncLCLControlAdjustSizer);
+  FreeAndNil(ASyncLCLControlAdjustSizer);
+  ASyncLCLControlAdjustSizer := TASyncLCLControlAdjustSizer.Create;
+end;
+
 procedure InstallMacViewCompatibility;
 var ViewClass, Selector: Pointer;
 begin
   if ViewCompatibilityInstalled then Exit;
+  Screen.AddHandlerRemoveForm(@TPendingSize(nil).FormRemoved); // it uses no Self
   ViewClass := objc_getClass('TCocoaButton');
   if Assigned(ViewClass) then
     class_replaceMethod(ViewClass, sel_registerName('lclGetFrameToLayoutDelta'), @ButtonFrameMargins, '{TRect=iiii}@:');

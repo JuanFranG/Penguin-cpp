@@ -12,7 +12,7 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-header"><a class="brand" href="index.html"><img src="../../assets/penguin.png" alt="" width="44" height="44"><span>Penguin cpp<small>DOCUMENTATION</small></span></a><nav aria-label="Project"><a href="https://juanfrang.github.io/Penguin-cpp/">Project</a><a href="../../index.html">Window reference</a><a href="../../es/windows.html">Windows programs (Spanish)</a><a href="https://github.com/JuanFranG/Penguin-cpp/issues">Ask for help</a><a href="../es/debugging.html" lang="es" hreflang="es">Español</a></nav></header>
 <div class="manual-shell">
-<aside><details class="contents" open><summary>Chapters</summary><nav aria-label="Chapters"><strong>Start here</strong><a href="install.html">1. Install and open for the first time</a><a href="first-program.html">2. Your first program</a><a href="window.html">3. Know the window</a><a href="errors.html">4. Understand and fix errors</a><strong>Every day</strong><a href="editing.html">5. Write faster</a><a href="projects.html">6. Projects with several files</a><a href="debugging.html" aria-current="page">7. Debug step by step</a><strong>Advanced</strong><a href="profiling.html">8. Measure your program</a><a href="windows.html">9. Windows programs</a><a href="customize.html">10. Make it yours</a><a href="advanced.html">11. Advanced options</a><a href="help.html">12. Update and solve problems</a></nav></details></aside>
+<aside><details class="contents" open><summary>Chapters</summary><nav aria-label="Chapters"><strong>Start here</strong><a href="install.html">1. Install and open for the first time</a><a href="first-program.html">2. Your first program</a><a href="target.html">3. Choose which computer it is for</a><a href="window.html">4. Know the window</a><a href="errors.html">5. Understand and fix errors</a><strong>Every day</strong><a href="editing.html">6. Write faster</a><a href="projects.html">7. Projects with several files</a><a href="debugging.html" aria-current="page">8. Debug step by step</a><strong>Advanced</strong><a href="profiling.html">9. Measure your program</a><a href="windows.html">10. Windows programs</a><a href="customize.html">11. Make it yours</a><a href="advanced.html">12. Advanced options</a><a href="help.html">13. Update and solve problems</a></nav></details></aside>
 <main id="main">
 <article><h1>Debug step by step</h1><p class="lead">Stop the program where you want and see the value of each variable.</p>
 <p>When the result is not what you expected, the debugger lets you move line by line.</p>
@@ -28,10 +28,13 @@
 <p>Press <em>Add watch</em> and type a name. Its value appears on the left and changes as you move. In <em>Evaluate</em> you can calculate an expression, such as <code>left + right</code>.</p>
 <figure class="screenshot" style="max-width:1200px"><a href="../../assets/windows/debugger.png" data-viewer title="Enlarge the picture"><img src="../../assets/windows/debugger.png" width="1200" height="792" loading="lazy" decoding="async" alt="Stopped in calculator.cpp: left is 2, right is 3 and total is 5."></a><figcaption>Stopped in <code>calculator.cpp</code>: left is 2, right is 3 and total is 5.</figcaption></figure>
 <p class="note">On macOS the debugger may first stop on entering <code>main</code>. Press <em>Continue</em> to reach your breakpoint.</p>
+<h2>A Windows program that is already open</h2>
+<p>Did you run it with <kbd>F10</kbd> and it is stuck in a loop? There is no need to start again:</p>
+<ol><li>Compile it with the <em>Debug</em> compiler and run it from Penguin.</li><li>When it gets stuck, choose <strong>Execute → Attach to process</strong>.</li><li>Penguin stops it and shows the line where it is. <em>Continue</em> lets it go on.</li></ol>
 <aside class="check"><h2>How to check it</h2><ul><li>Set the breakpoint on line 5 of <code>calculator.cpp</code>, press <kbd>F5</kbd> and watch <code>total</code>. It must be 5.</li><li>Press <kbd>F6</kbd>. The title no longer shows “[Debugging]”.</li></ul></aside>
 </article>
 <nav class="turn" aria-label="Previous / Next"><a rel="prev" href="projects.html"><small>Previous</small>Projects with several files</a><a rel="next" href="profiling.html"><small>Next</small>Measure your program</a></nav>
-<footer><p>Penguin cpp 0.6.2</p></footer>
+<footer><p>Penguin cpp 0.6.3</p></footer>
 </main>
 </div>
 <dialog id="image-viewer" aria-labelledby="viewer-caption"><div class="viewer-bar"><a id="viewer-original" href="#">Open the original picture</a><button type="button" id="viewer-close">Close</button></div><img id="viewer-image" alt=""><p id="viewer-caption"></p></dialog>

@@ -34,7 +34,7 @@ fi
 [ -x penguin-cpp ] || { echo "Build penguin-cpp first" >&2; exit 1; }
 [ "$(lipo -archs penguin-cpp)" = arm64 ] || { echo "penguin-cpp is not an arm64 program" >&2; exit 1; }
 MINOS=$(otool -arch arm64 -l penguin-cpp | awk '/minos / {print $2; exit}')
-[ "$MINOS" = 26.0 ] || { echo "Rebuild Penguin with its macOS 26 deployment target" >&2; exit 1; }
+[ "$MINOS" = 27.0 ] || { echo "Rebuild Penguin with its macOS 27 deployment target" >&2; exit 1; }
 
 OUT=${MACOS_OUTPUT_DIR:-$ROOT/build/macos}
 APP=$OUT/Penguin\ cpp.app
@@ -52,12 +52,21 @@ codesign --verify "$APP/Contents/MacOS/penguin-cpp"
 # Its files, in Contents/Resources (where the program looks
 # for them): only what git tracks, nothing left over from a build
 RES=$APP/Contents/Resources
-for DIR in Lang Templates Icons AStyle/doc ClangFormat/doc Compat/common Compat/windows; do
+for DIR in Lang Templates Icons AStyle/doc ClangFormat/doc Compat/common Compat/windows Compat/native/include Compat/native/src \
+    Compat/native/graphics Compat/native/build-library.sh Compat/native/build-graphics.sh; do
   git ls-files -z -- "$DIR" | while IFS= read -r -d '' FILE; do
     install -d "$RES/$(dirname "$FILE")"
     install -m 644 "$FILE" "$RES/$FILE"
   done
 done
+# conio.h, system() and graphics.h for the programs compiled for this system
+Compat/native/build-library.sh "$RES/Compat/native/lib"
+Compat/native/build-graphics.sh "$RES/Compat/native/lib"
+install -m 644 Compat/native/LICENSE "$RES/Compat/native/LICENSE"
+# "Export for another computer" sends their sources, with the fonts they need
+chmod 755 "$RES/Compat/native/"build-*.sh
+install -d "$RES/Fonts/Liberation"
+install -m 644 Fonts/Liberation/LICENSE Fonts/Liberation/Liberation*-Regular.ttf "$RES/Fonts/Liberation/"
 # The documentation without its pictures, which are on the website
 python3 packaging/build-offline-manual.py "$RES/Manual"
 install -m 644 COPYING.txt LICENSE "$RES/"
@@ -79,7 +88,7 @@ echo "$ASTYLE_SHA256  $ASTYLE_TAR" | shasum -a 256 -c -
 ASTYLE_SRC=$OUT/astyle-$ASTYLE_VERSION
 rm -rf "$ASTYLE_SRC"
 tar -xjf "$ASTYLE_TAR" -C "$OUT"
-clang++ -O2 -std=c++17 -mmacosx-version-min=26.0 -o "$APP/Contents/MacOS/astyle" "$ASTYLE_SRC"/src/*.cpp
+clang++ -O2 -std=c++17 -mmacosx-version-min=27.0 -o "$APP/Contents/MacOS/astyle" "$ASTYLE_SRC"/src/*.cpp
 rm -rf "$ASTYLE_SRC"
 "$APP/Contents/MacOS/astyle" --version
 

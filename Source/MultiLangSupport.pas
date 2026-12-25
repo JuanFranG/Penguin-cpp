@@ -302,6 +302,20 @@ begin
   Result := GetCodePage(ChangeFileExt(ExtractFileName(LangFile), ''));
 end;
 
+// The buttons and titles of MessageDlg, which belong to the LCL
+function DialogText(Name, Value: AnsiString; Hash: Longint; Arg: Pointer): AnsiString;
+const
+  Names: array[0..7] of String = ('rsmbyes', 'rsmbno', 'rsmbok', 'rsmbcancel',
+    'rsmtwarning', 'rsmterror', 'rsmtinformation', 'rsmtconfirmation');
+var
+  I: Integer;
+begin
+  Result := Value;
+  for I := 0 to High(Names) do
+    if SameText(Name, 'lclstrconsts.' + Names[I]) then
+      Result := Lang[80253 + I];
+end;
+
 procedure TdevMultiLangSupport.Open(const Filename: String);
 var
   LangFile: String;
@@ -323,6 +337,7 @@ begin
   if fCurLang = '' then
     fCurLang := ChangeFileExt(ExtractFileName(LangFile), '');
   devData.Language := ExtractFileName(LangFile);
+  SetUnitResourceStrings('LCLStrConsts', DialogText, nil);
 end;
 
 procedure TdevMultiLangSupport.CheckLanguageFiles;

@@ -16,7 +16,7 @@
     "open": "Abre un archivo de código o un proyecto.",
     "purpose": "Escribe código, navega por un proyecto, compílalo y consulta los mensajes del compilador.",
     "controls": [
-      "Selecciona la configuración y las acciones de compilación.",
+      "Selecciona la configuración, el equipo para el que es el programa y las acciones de compilación.",
       "Cambia el panel izquierdo entre archivos, símbolos y variables vigiladas.",
       "Cambia de archivo, pliega bloques y gestiona puntos de interrupción.",
       "Consulta errores, salida de compilación, depuración y resultados de búsqueda."
@@ -34,6 +34,31 @@
     ],
     "result": "Guarda el proyecto en su propia carpeta. Las plantillas no instalan SDK externos."
   },
+  "program-target": {
+    "title": "¿Para qué equipo es este programa?",
+    "open": "Aparece una vez al abrir, crear o compilar un programa",
+    "purpose": "Elige si el programa es para macOS, Windows o Linux.",
+    "controls": [
+      "Crea un programa que corre directo en este equipo.",
+      "Crea un .exe, que Penguin ejecuta con su entorno Windows.",
+      "Penguin lo compila y lo prueba aquí; el código se compila otra vez en ese equipo.",
+      "Evita la pregunta en otros programas nuevos hasta cerrar Penguin."
+    ],
+    "result": "La respuesta se guarda para ese programa. Cámbiala cuando quieras en la barra de herramientas, junto a la lista de compiladores.",
+    "note": "La opción recomendada depende de las cabeceras del código."
+  },
+  "export-program": {
+    "title": "Exportar para otro equipo",
+    "purpose": "Prepara un .zip con todo lo necesario para usar el programa en otro equipo.",
+    "controls": [
+      "Dónde se va a usar el programa.",
+      "Marca los archivos de datos que lee el programa. El código va siempre.",
+      "Añade archivos que Penguin no encontró solo.",
+      "Crea el .zip, con un Makefile, una guía breve y, si se puede, el programa ya creado."
+    ],
+    "result": "La otra persona lo descomprime y sigue README.txt.",
+    "note": "Un programa de Linux se compila en Linux y uno de macOS, en un Mac."
+  },
   "project-options": {
     "title": "Opciones del proyecto",
     "purpose": "Configura el proyecto actual, en lugar de todo el IDE.",
@@ -44,7 +69,7 @@
       "Carpetas de inclusión y bibliotecas, construcción personalizada y ubicaciones de salida."
     ],
     "result": "OK aplica la copia de trabajo. Cancel descarta los cambios de este diálogo.",
-    "note": "Los metadatos heredados de Windows no hacen que una compilación nativa de macOS/Linux admita todos sus recursos."
+    "note": "El icono, la versión y los recursos .rc son solo para proyectos con destino Windows."
   },
   "editor-options": {
     "title": "Opciones del editor",
@@ -148,14 +173,14 @@
   },
   "profiler": {
     "title": "Análisis de ejecución",
-    "purpose": "Consulta las mediciones de un programa nativo instrumentado.",
+    "purpose": "Consulta cuánto tarda cada función y cuántas veces se llama.",
     "controls": [
       "Ordena y compara las funciones registradas por el analizador.",
       "Oculta funciones sin uso o estáticas y cambia el mínimo de llamadas.",
       "Actualiza los resultados con los filtros seleccionados."
     ],
     "result": "Selecciona Profiling, reconstruye y ejecuta el programa primero.",
-    "note": "En macOS la vista LLVM cuenta llamadas; no mide tiempos ni muestra el grafo de gprof. La captura contiene resultados reales del programa de ejemplo."
+    "note": "Los programas Windows y los nativos de macOS muestran tiempos y llamadas; los nativos de Linux usan gprof, que también dibuja el grafo de llamadas. La captura contiene resultados reales del programa de ejemplo."
   },
   "tools": {
     "title": "Configuración de herramientas",
@@ -335,7 +360,7 @@
       "Solicita al depurador configurado que se adjunte."
     ],
     "result": "Usa un proceso propio compilado con información de depuración.",
-    "note": "Los permisos y la firma de macOS pueden impedir la conexión. Esto no permite depurar cualquier programa Windows mediante Wine."
+    "note": "Los permisos y la firma de macOS pueden impedir la conexión. Si está abierto un programa Windows que ejecutaste desde Penguin, esta acción se adjunta a él sin mostrar la lista."
   },
   "first-run": {
     "title": "Configuración inicial",
@@ -369,7 +394,7 @@
       "Personaliza las rutas del compilador, motor y entorno privado solo cuando lo necesites."
     ],
     "result": "Guarda la selección y usa Compile & Run. Reconstruye después de cambiar el perfil de consola.",
-    "note": "El PKG/DMG completo de macOS incluye LLVM-MinGW, Make y Wine ARM64/FEX. La compatibilidad es experimental; graphics.h/WinBGIm y la depuración Windows no están totalmente cubiertos."
+    "note": "El PKG/DMG completo de macOS incluye LLVM-MinGW, Make y Wine ARM64/FEX. La compatibilidad es experimental. graphics.h, la depuración y el perfil funcionan con el compilador incluido."
   },
   "setup-working": {
     "title": "Preparación de la compatibilidad Windows",
@@ -450,6 +475,17 @@
       "Revisa el nombre personalizado del ejecutable si lo necesitas."
     ],
     "result": "Reconstruye después de cambiar las ubicaciones de salida."
+  },
+  "project-windows": {
+    "title": "Opciones del proyecto: programa Windows",
+    "purpose": "Elige el icono y los datos que Windows muestra del .exe.",
+    "controls": [
+      "Elige un archivo .ico, toma uno de la biblioteca o quítalo.",
+      "Da a los botones y menús el aspecto moderno de Windows.",
+      "Los números y textos que Windows muestra en las propiedades del archivo."
+    ],
+    "result": "Se compilan con el proyecto cuando su destino es Windows.",
+    "note": "Los programas de macOS y Linux no los usan."
   },
   "compiler-flags": {
     "title": "Argumentos globales de compilación y enlazado",

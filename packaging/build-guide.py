@@ -27,7 +27,7 @@ UI = {
                lead='A step-by-step tour, from installation to the advanced options. Each chapter ends with a way to check that everything works.',
                note='The pictures show Penguin cpp %s on macOS, with English menus. On Linux the windows are nearly the same; where it says ⌘ here, use Ctrl.'),
 }
-LEVEL_STARTS = [1, 5, 8]  # chapter numbers
+LEVEL_STARTS = [1, 6, 9]  # chapter numbers
 
 
 def inline(text):

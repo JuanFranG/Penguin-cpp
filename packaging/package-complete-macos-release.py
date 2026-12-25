@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
 """Assemble complete macOS assets on a hosted runner from the reviewed dependency profile."""
 import argparse
-import base64
-import gzip
 import hashlib
 import json
 import os
 from pathlib import Path
 import plistlib
 import re
+import runpy
 import shutil
 import subprocess
 
@@ -46,40 +45,35 @@ if not info['draft']:
 # The workflow itself may be newer, but all application inputs must match the release tag.
 run('git', 'fetch', '--depth=1', 'origin', 'tag', tag)
 run('git', 'diff', '--exit-code', tag, '--', 'Source', 'Compat', 'Lang', 'Templates',
-    'packaging/build-macos-pkg.py', 'packaging/install-macos.sh')
+    'packaging/build-macos-pkg.py', 'packaging/prepare-windows-runtime.py', 'packaging/install-macos.sh')
 native_name = f'Penguin-cpp-{version}-arm64.dmg'
 native_asset = next(asset for asset in info['assets'] if asset['name'] == native_name)
 run('gh', 'release', 'download', tag, '--repo', repo, '--pattern', native_name, '--dir', out)
 assert 'sha256:' + sha(out / native_name) == native_asset['digest'], 'Native asset digest mismatch'
 base_name = 'Penguin-cpp-0.5.0-COMPLETE-UNSIGNED.pkg'
-source_name = 'Penguin-cpp-0.5.0-COMPAT-SOURCES.tar.gz'
-run('gh', 'release', 'download', 'v0.5.0', '--repo', repo, '--pattern', base_name, '--pattern', source_name, '--dir', work)
+review = json.loads((root / 'Compat/redistribution-lock.json').read_text())
+engine = runpy.run_path(str(root / 'packaging/prepare-windows-runtime.py'))
+source_name = review['source_archive']
+# The compiler and GNU Make are the ones of the 0.5.0 package
+run('gh', 'release', 'download', 'v0.5.0', '--repo', repo, '--pattern', base_name, '--dir', work)
+run('gh', 'release', 'download', review['source_release'], '--repo', repo, '--pattern', source_name, '--dir', work)
 assert sha(work / base_name) == 'a2f17e5aec2764908824b7162f2b2ecfcaa2242609fee46380b13329c98dd786', 'Base package mismatch'
-assert sha(work / source_name) == 'f493ab0bc203e3b219e03458e4a863906965527f94bbbada54417e59ab0075fe', 'Corresponding sources mismatch'
+assert sha(work / source_name) == review['source_archive_sha256'], 'Corresponding sources mismatch'
 run('pkgutil', '--expand-full', work / base_name, work / 'old')
 old_resources = work / 'old/penguin.pkg/Payload/Penguin cpp.app/Contents/Resources'
-# Recover the exact reviewed pre-packaging bytes; the normal integrity gate stays unchanged.
-patch_name = 'macOS-runtime-signatures-foss-1.json.gz'
-run('gh', 'release', 'download', 'v0.5.5', '--repo', repo, '--pattern', patch_name, '--dir', work)
-assert sha(work / patch_name) == '18e3226e6e9dc365a0bc025bcfda6985c4483351b68831ed68cc2a77408310a6'
-patch = json.loads(gzip.decompress((work / patch_name).read_bytes()))
-assert patch['base_pkg_sha256'] == sha(work / base_name)
-runtime_root = old_resources / 'Compat/windows/runtime'
-runtime_manifest = json.loads((runtime_root / 'penguin-runtime.json').read_text())
-for relative, stamp in patch['files'].items():
-    path = runtime_root / relative
-    assert not path.is_symlink() and runtime_root.resolve() in path.resolve().parents
-    assert sha(path) == stamp['from_sha256']
-    assert runtime_manifest['files'][relative]['sha256'] == stamp['to_sha256']
-    data = bytearray(path.read_bytes()[:stamp['size']])
-    data.extend(b'\0' * (stamp['size'] - len(data)))
-    for offset, encoded in stamp['blocks']:
-        block = base64.b64decode(encoded, validate=True)
-        assert 0 <= offset and offset + len(block) <= len(data)
-        data[offset:offset + len(block)] = block
-    assert hashlib.sha256(data).hexdigest() == stamp['to_sha256']
-    path.write_bytes(data)
-    print('Restored original reviewed signature:', relative, flush=True)
+shutil.rmtree(old_resources / 'Compat/windows/runtime')
+(work / base_name).unlink()
+# The engine, from its original archive: the script checks it against its SHA-256
+upstream = f"metalsharp-wine-{engine['VERSION']}-arm64"
+run('gh', 'release', 'download', 'v' + engine['VERSION'], '--repo', 'metalsharp/MetalSharp-Wine', '--pattern', upstream + '.tar.xz', '--dir', work)
+(work / 'upstream').mkdir()
+run('tar', '-xf', work / (upstream + '.tar.xz'), '-C', work / 'upstream')
+run('tar', '-xf', work / source_name, '-C', work, '--include', '*/NOTICES/*')
+run('python3', root / 'packaging/prepare-windows-runtime.py', '--archive', work / (upstream + '.tar.xz'),
+    '--extracted', work / 'upstream' / upstream, '--output', work / 'runtime',
+    '--notices', work / source_name.removesuffix('.tar.gz') / 'NOTICES')
+shutil.rmtree(work / 'upstream')
+(work / (upstream + '.tar.xz')).unlink()
 
 mount = work / 'native'
 mount.mkdir()
@@ -91,14 +85,14 @@ try:
     package = out / f'Penguin-cpp-{version}-COMPLETE-UNSIGNED.pkg'
     run('python3', root / 'packaging/build-macos-pkg.py', '--app', app,
         '--toolchain', old_resources / 'Compat/windows/toolchain',
-        '--runtime', old_resources / 'Compat/windows/runtime',
+        '--runtime', work / 'runtime',
         '--tools', old_resources / 'Compat/windows/tools', '--publishable',
         '--source-bundle', work / source_name, '--output', package)
 finally:
     run('hdiutil', 'detach', mount)
 # Keep peak disk use below the hosted runner's limit.
 shutil.rmtree(work / 'old')
-(work / base_name).unlink()
+shutil.rmtree(work / 'runtime')
 run('pkgutil', '--expand-full', package, work / 'complete')
 complete = work / 'complete/penguin.pkg/Payload/Penguin cpp.app'
 resources = complete / 'Contents/Resources'
@@ -139,15 +133,15 @@ stage.mkdir()
 run('ditto', complete, stage / complete.name)
 (stage / 'Applications').symlink_to('/Applications')
 (stage / 'LEEME.txt').write_text(
-    f'Penguin cpp {version}, macOS 26+ / Apple Silicon. Complete experimental edition.\n'
+    f'Penguin cpp {version}, macOS 27+ / Apple Silicon. Complete experimental edition.\n'
     'Incluye LLVM-MinGW/UCRT, GNU Make y Wine ARM64/FEX; no requiere Rosetta.\n'
     'Arrastra Penguin cpp a Aplicaciones. Al abrirse prepara el entorno Windows privado.\n'
     'Las Command Line Tools de Apple solo son necesarias para desarrollo nativo de macOS.\n'
     'Sin Developer ID/notarizacion: abrir y autorizar en Ajustes > Privacidad y seguridad.\n'
     'Includes the complete Windows environment; Apple tools are needed for native macOS development.\n')
 (stage / 'SOURCES-AND-LICENSES.md').write_text(
-    'Reviewed profile: penguin-windows-foss-1. Individual component licenses are retained.\n'
-    f'Corresponding dependency sources: {source_name}, unchanged from v0.5.0.\n'
+    f'Reviewed profile: {review["profile"]}. Individual component licenses are retained.\n'
+    f'Corresponding dependency sources: {source_name}, of {review["source_release"]}.\n'
     f'Penguin source and packaging: https://github.com/{repo}/tree/{tag}\n')
 dmg = out / f'Penguin-cpp-{version}-COMPLETE-UNSIGNED.dmg'
 run('hdiutil', 'create', '-volname', f'Penguin cpp {version} Complete', '-srcfolder', stage, '-format', 'UDZO', dmg)
@@ -157,7 +151,7 @@ for name in ['COMPATIBILITY-REVIEW.json', 'REDISTRIBUTION.md']:
     run('gh', 'release', 'download', tag, '--repo', repo, '--pattern', name, '--dir', out)
 files = [out / name for name in [native_name, package.name, dmg.name, source_name, 'COMPATIBILITY-REVIEW.json', 'REDISTRIBUTION.md']]
 (out / 'SHA256SUMS-COMPLETE.txt').write_text(''.join(sha(path) + '  ' + path.name + '\n' for path in files))
-manifest = {'version': version, 'profile': 'penguin-windows-foss-1', 'native_asset_sha256': sha(out / native_name),
+manifest = {'version': version, 'profile': review['profile'], 'native_asset_sha256': sha(out / native_name),
             'self_test': 'passed', 'source_tag': tag,
             'assets': {path.name: {'sha256': sha(path), 'size': path.stat().st_size} for path in files}}
 (out / 'macOS-complete-manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')

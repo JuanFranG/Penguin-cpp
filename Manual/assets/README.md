@@ -1,12 +1,12 @@
 # Screenshot provenance
 
-The window reference and the step-by-step guide document Penguin cpp **0.6.2**, with its interface in **English**, on macOS 26 / Apple Silicon (24 December 2026). These are native window captures, not mockups or AI-generated images, reduced to 256 colours. macOS window frames are included; its global menu bar is outside the captured window.
+The window reference and the step-by-step guide document Penguin cpp **0.6.3**, with its interface in **English**, on macOS 27 / Apple Silicon (24 December 2026). These are native window captures, not mockups or AI-generated images, reduced to 256 colours. macOS window frames are included; its global menu bar is outside the captured window.
 
 They were taken with `Source/Tools/ManualCapture/`, which opens the real application forms with disposable preferences, a disposable home folder and small sample projects. No private projects or recent-file lists are used. `windows/captures.tsv` records view name, form class, caption and PNG dimensions. The name of the printer is blanked in `windows/print.png`.
 
-`guide/` holds the scenes of the guide: real compilations, a real run in Terminal and real Windows programs. The two Terminal pictures are cropped to the program output, so the login line, user, host and temporary paths are not shown.
+`guide/` holds the scenes of the guide: real compilations, a real run in Terminal and real Windows programs. The two Terminal pictures are from 0.6.2, whose output is the same, and are cropped to the program output, so the login line, user, host and temporary paths are not shown.
 
-The preparation/ready screenshots run the included Windows compiler and runtime against a disposable private environment. The profiler screenshot uses actual LLVM-instrumented output. The debugger/CPU views are an actual LLDB session stopped in calculator.cpp: left=2, right=3 and total=5. ClangFormat was unavailable in this environment. The update dialog shows the real published release check at capture time. Linux window decoration and platform-specific controls can differ.
+The preparation/ready screenshots run the included Windows compiler and runtime against a disposable private environment. The profiler screenshot shows the real times of `examples/first-steps/slow.cpp`. The debugger/CPU views are an actual LLDB session stopped in calculator.cpp: left=2, right=3 and total=5. ClangFormat was unavailable in this environment. The update dialog shows the real published release check at capture time. Linux window decoration and platform-specific controls can differ.
 
 The legacy icon-library form could not be constructed (`IconView.Items.ItemData` is not recognised by the Lazarus list view); no image has been invented for it. Open/Save and native printer dialogs are OS-provided.
 

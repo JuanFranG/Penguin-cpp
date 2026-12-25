@@ -1,4 +1,4 @@
-Penguin cpp para macOS 26 o posterior (Apple Silicon)
+Penguin cpp para macOS 27 o posterior (Apple Silicon)
 ======================================
 
 1. Arrastra "Penguin cpp" a la carpeta Aplicaciones.
@@ -17,7 +17,7 @@ Penguin cpp para macOS 26 o posterior (Apple Silicon)
        xcode-select --install
 
 
-Penguin cpp for macOS 26 or later (Apple Silicon)
+Penguin cpp for macOS 27 or later (Apple Silicon)
 =====================================
 
 1. Drag "Penguin cpp" to the Applications folder.

@@ -81,6 +81,7 @@ type
   public
     { Public declarations }
     TempProject: TProject;
+    function HasIcon(Index: Integer): Boolean;
   end;
 
 implementation
@@ -131,7 +132,7 @@ begin
   if IconFile <> '' then begin
     if Icons[lstIcons.ItemIndex] = nil then
       Icons[lstIcons.ItemIndex] := TIcon.Create;
-    Icons[lstIcons.ItemIndex].LoadFromFile(IconFile);
+    LoadIconFile(Icons[lstIcons.ItemIndex], IconFile);
     IconFiles[lstIcons.ItemIndex] := IconFile;
     lstIcons.Repaint;
   end;
@@ -157,7 +158,7 @@ begin
     if IconFile <> '' then begin
       if Icons[lstIcons.ItemIndex] = nil then
         Icons[lstIcons.ItemIndex] := TIcon.Create;
-      Icons[lstIcons.ItemIndex].LoadFromFile(IconFile);
+      LoadIconFile(Icons[lstIcons.ItemIndex], IconFile);
       IconFiles[lstIcons.ItemIndex] := IconFile;
       lstIcons.Repaint;
     end;
@@ -251,20 +252,26 @@ begin
     memLinker.Lines.Add(StringReplace(TempProject.Options.LinkerCmd, '_@@_', #13#10, [rfReplaceAll]));
 end;
 
+function TNewTemplateForm.HasIcon(Index: Integer): Boolean;
+begin
+  Result := Assigned(Icons[Index]) and (Icons[Index].Width > 0);
+end;
+
 procedure TNewTemplateForm.FillIconsList;
+var
+  I: Integer;
 begin
   lstIcons.Items.Clear;
-  if TempProject.Options.Icon <> '' then begin
-    IconFiles[0] := ExpandFileto(TempProject.Options.Icon, TempProject.Directory);
-    Icons[0] := TIcon.Create;
-    Icons[0].LoadFromFile(ExpandFileto(TempProject.Options.Icon, TempProject.Directory));
-    IconFiles[1] := ExpandFileto(TempProject.Options.Icon, TempProject.Directory);
-    Icons[1] := TIcon.Create;
-    Icons[1].LoadFromFile(ExpandFileto(TempProject.Options.Icon, TempProject.Directory));
-  end
-  else begin
-    IconFiles[0] := '';
-    IconFiles[1] := '';
+  for I := 0 to 1 do begin
+    IconFiles[I] := '';
+    if TempProject.Options.Icon = '' then Continue;
+    Icons[I] := TIcon.Create;
+    try
+      LoadIconFile(Icons[I], ExpandFileto(TempProject.Options.Icon, TempProject.Directory));
+      IconFiles[I] := ExpandFileto(TempProject.Options.Icon, TempProject.Directory);
+    except
+      FreeAndNil(Icons[I]); // missing or damaged: the template goes without it
+    end;
   end;
 
   lstIcons.Items.Add(sIcon);

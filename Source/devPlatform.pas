@@ -595,7 +595,7 @@ const
   // script leaves a "done" file when it ends, its window is closed too; and
   // stopping the IDE's wait ends the program. However it ends, the script
   // closes its own window, found by the title it gave it (Terminal keeps
-  // finished windows open by default); Terminal closing its own window needs
+  // finished windows open by default; the program may have changed it); Terminal closing its own window needs
   // no permission. A stopped program shows no exit code and no pause: the
   // code would be the one of the kill. Control-C ends the program only.
   // Arguments: pause (1/0), the exit format, the prompt, the command.
@@ -608,7 +608,7 @@ const
     '  print -r -- ''#!/bin/zsh -f''' + #10 +
     '  print -r -- "dir=${(qq)dir}"' + #10 +
     '  print -r -- ''name=${dir:t}; print -n "\e]0;$name\a"''' + #10 +
-    '  print -r -- ''finish() { touch $dir/done; (trap "" HUP; sleep 0.3; osascript -e "on run {n}" -e "tell application \"Terminal\" to close (every window whose name contains n)" -e "end run" "$name") >/dev/null 2>&1 &! }''' + #10 +
+    '  print -r -- ''finish() { print -n "\e]0;$name\a"; touch $dir/done; (trap "" HUP; sleep 0.3; osascript -e "on run {n}" -e "tell application \"Terminal\" to close (every window whose name contains n)" -e "end run" "$name") >/dev/null 2>&1 &! }''' + #10 +
     '  print -r -- ''trap "exit 129" HUP TERM; trap : INT; trap finish EXIT; print $$ > $dir/pid || exit 129; [[ -d $dir && ! -e $dir/cancel ]] || exit 129''' + #10 +
     '  print -r -- "cd ${(qq)PWD}"' + #10 +
     '  print -r -- ''zmodload zsh/datetime; start=$EPOCHREALTIME''' + #10 +

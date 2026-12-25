@@ -9,6 +9,7 @@ if [ -z "${WS:-}" ]; then
 fi
 mkdir -p "$HERE/build"
 export PENGUIN_GUI_SCREENSHOTS="$HERE/build/screenshots"
+sh Compat/native/build-library.sh > "$HERE/build/native-library.log" 2>&1
 # The main project generates the icon resources used by the real main form.
 ${LAZBUILD:-lazbuild} -B --ws="$WS" Source/penguin-cpp.lpi > "$HERE/build/main-build.log" 2>&1
 ${LAZBUILD:-lazbuild} -B --ws="$WS" "$HERE/integrationtest.lpi" > "$HERE/build/integration-build.log" 2>&1

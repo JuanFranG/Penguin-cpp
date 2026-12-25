@@ -6312,6 +6312,12 @@ object MainForm: TMainForm
       object ExportItem: TMenuItem
         Caption = '&Export'
         ImageIndex = 12
+        object ExportProgramItem: TMenuItem
+          Action = actExportProgram
+        end
+        object N44Export: TMenuItem
+          Caption = '-'
+        end
         object HTMLItem: TMenuItem
           Action = actExportHTML
         end
@@ -7115,6 +7121,12 @@ object MainForm: TMainForm
       Caption = '&Project to HTML'
       OnExecute = actExportProjectExecute
       OnUpdate = actUpdateProject
+    end
+    object actExportProgram: TAction
+      Category = 'File'
+      Caption = 'For another computer...'
+      OnExecute = actExportProgramExecute
+      OnUpdate = actExportProgramUpdate
     end
     object actPrint: TAction
       Tag = 8

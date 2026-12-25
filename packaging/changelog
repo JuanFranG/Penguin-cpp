@@ -1,3 +1,22 @@
+penguin-cpp (0.6.3) unstable; urgency=medium
+
+  * graphics.h, conio.h, conio2.h and system("pause") work in native
+    programs, without Wine.
+  * Ask once which computer each program is for, and export a program for
+    another computer as a .zip.
+  * Windows programs: the 30 Borland conio functions, .rc resources with
+    icon and version, times in the profiler, and attaching the debugger to
+    a program that is already running.
+  * Show the times of slow native programs in the profiler again.
+  * Fix the IDE closing when a file changed outside while compiling, and on
+    exit.
+  * Fix projects in folders with spaces, and folders of headers or
+    libraries with spaces.
+  * Read icons with PNG images in the project options and new templates.
+  * Link programs built with GCC MinGW-w64 and debugging information.
+
+ -- Juan Francisco Gonzalez Pacheco <jfgonzalez@unimagdalena.edu.co>  Thu, 24 Dec 2026 19:00:00 -0500
+
 penguin-cpp (0.6.2) unstable; urgency=medium
 
   * Add graphics.h in Windows mode: the 114 BGI and WinBGIm functions.

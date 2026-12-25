@@ -189,6 +189,8 @@ type
     procedure UserCommand(const Command: String; Handler: TDebugDoneHandler = nil); override;
 
     procedure CancelHandlers(Owner: TObject); override;
+    // A Windows program that is running: it stops where it is
+    procedure AttachRemote(Port: Integer; Handler: TDebugDoneHandler);
     // Run then connects to 127.0.0.1:RemotePort instead of launching the program
     property RemotePort: Integer read fRemotePort write fRemotePort;
   end;
@@ -713,6 +715,18 @@ begin
   TThread.RemoveQueuedEvents(Drain); // nothing of this lldb-dap may arrive later
 end;
 
+procedure TDapEngine.AttachRemote(Port: Integer; Handler: TDebugDoneHandler);
+begin
+  fRemotePort := Port;
+  fAttached := True;
+  fAttaching := True;
+  fAttachHandler := Handler;
+  fStopAtMain := False;
+  fLaunched := True;
+  Send('attach', TJSONObject.Create(['program', fProgram, 'gdb-remote-port', Port, 'gdb-remote-hostname', '127.0.0.1',
+    'stopOnEntry', True]), hkLaunch, NoHandler, 'attach');
+end;
+
 procedure TDapEngine.Quit;
 var
   Waited: QWord;
@@ -1226,8 +1240,9 @@ begin
       Stop^.SignalMeaning := Text;
     end else
       Stop^.Reason := dsOther;
-    // A pause and the initial attach stop are expected SIGSTOP events.
-    if (fPausing or fAttaching) and ((Stop^.Reason = dsSignal) and (Stop^.SignalName = 'SIGSTOP') or (Stop^.Reason = dsOther)) then
+    // A pause and the initial attach stop are expected SIGSTOP events (SIGINT in Windows programs).
+    if (fPausing or fAttaching) and ((Stop^.Reason = dsSignal) and ((Stop^.SignalName = 'SIGSTOP') or (Stop^.SignalName = 'SIGINT')) or
+      (Stop^.Reason = dsOther)) then
       Stop^.Reason := dsInterrupted;
     fPausing := False;
     fAttaching := False;
@@ -1237,7 +1252,8 @@ begin
         for J := 0 to fBreakpoints.Count - 1 do
           if (Hits[I].JSONType = jtNumber) and (PDapBreakpoint(fBreakpoints[J])^.DapId = Hits[I].AsInt64) then
             Stop^.BreakpointId := PDapBreakpoint(fBreakpoints[J])^.Id;
-    Send('stackTrace', TJSONObject.Create(['threadId', fThreadId, 'startFrame', 0, 'levels', 1]), hkStopFrame,
+    Send('stackTrace', TJSONObject.Create(['threadId', fThreadId, 'startFrame', 0,
+      'levels', 1 + 31 * Ord(Stop^.Reason = dsInterrupted)]), hkStopFrame,
       NoHandler, '', Stop);
   end else if Name = 'process' then
     DoRunning // launched or attached: no "continued" comes for that
@@ -1252,6 +1268,7 @@ var
   Stop: ^TDebugStopInfo;
   Stack: TJSONArray;
   Info: TDebugStopInfo;
+  I: Integer;
 begin
   Stop := H.Data;
   try
@@ -1261,6 +1278,14 @@ begin
     if Ok and Assigned(Stack) and (Stack.Count > 0) and (Stack[0].JSONType = jtObject) then begin
       Info.Frame := FrameOf(TJSONObject(Stack[0]), 0);
       fFrameId := GetInt(TJSONObject(Stack[0]), 'id', 0);
+      // Paused inside a library (waiting for the keyboard): the line that called it
+      if (Info.Reason = dsInterrupted) and (Info.Frame.Line = 0) then
+        for I := 1 to Stack.Count - 1 do
+          if (Stack[I].JSONType = jtObject) and (FrameOf(TJSONObject(Stack[I]), I).Line > 0) then begin
+            Info.Frame := FrameOf(TJSONObject(Stack[I]), I);
+            fFrameId := GetInt(TJSONObject(Stack[I]), 'id', 0);
+            Break;
+          end;
       fLastPC := Info.Frame.Addr;
     end;
     // The stop at the start of main: a breakpoint of the engine, gone now

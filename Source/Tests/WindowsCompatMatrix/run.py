@@ -15,11 +15,13 @@ that needs further libraries is reported separately and retried with them.
 Never point --prefix at a user's Wine environment.
 """
 import argparse, errno, fcntl, json, os, platform, pty, re, select, shutil, signal
-import struct, subprocess, termios, time
+import struct, subprocess, sys, termios, time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
+sys.path.insert(0, str(ROOT / 'Compat/native/tests'))
+from screen_expected import EXPECTED
 
 # expect: 'run' must compile and pass; 'compile_fail' documents a known gap.
 CASES = {
@@ -50,6 +52,8 @@ CASES = {
     'header_case':   dict(),
     'borland_conio': dict(),
     'borland_conio_c': dict(),
+    # The program and the results are those of the native conio2.h.
+    'borland_screen': dict(file='Compat/native/tests/screen.cpp', size=(12, 40), inputs={'password': 'secreto\r'}, screen=True),
 }
 
 # Same shell wrapper as WrapWindowsConsoleCommand (keep both in sync).
@@ -71,24 +75,39 @@ def compile_case(name, cc, cxx, startup, out_dir, extra_libs):
     exe = out_dir / (name + '.exe')
     source = HERE / 'cases' / (name + '.cpp')
     compiler = cxx
+    if CASES[name].get('file'):
+        source = ROOT / CASES[name]['file']
     if not source.is_file():
         source = source.with_suffix('.c')
         compiler = cc
     # As in the IDE: only Linux needs the capitalized header spellings.
     spellings = ['-I' + str(ROOT / 'Compat/windows/include-case')] if platform.system() == 'Linux' else []
     more = [str(HERE / 'cases' / other) for other in CASES[name].get('sources', [])]
-    cmd = [compiler, str(source), *more, *spellings, '-I' + str(ROOT / 'Compat/windows/include'), '-I' + str(ROOT / 'Compat/common/include'),
+    cmd = [compiler, str(source), *more, *spellings, '-I' + str(ROOT / 'Compat/windows/include'), '-I' + str(ROOT / 'Compat/common/include'), '-I' + str(HERE / 'cases'),
            '-static', str(startup), '-lgdi32', '-lwinmm', '-lws2_32', *extra_libs, '-o', str(exe)]
     r = subprocess.run(cmd, capture_output=True, text=True)
     return exe, r.returncode, (r.stdout + r.stderr).strip()
 
 
-def run_case(exe, runner, prefix, inputs, prompts, timeout):
+def screen_checks(folder):
+    """What screen.cpp saved at each snapshot, against the results of the native one"""
+    checks = []
+    for name, (expected, colors) in EXPECTED.items():
+        file = folder / f'screen-{name}.txt'
+        cells = [list(map(int, line.split())) for line in file.read_text().splitlines()] if file.is_file() else []
+        rows = [''.join(map(chr, line[::2])).rstrip() for line in cells]
+        checks.append(dict(id='screen.' + name, result='PASS' if rows == expected + [''] * (12 - len(expected)) else 'FAIL', detail=repr(rows)))
+        for x, y, attribute in colors:
+            checks.append(dict(id=f'screen.{name}.color', result='PASS' if cells and cells[y - 1][2 * x - 1] == attribute else 'FAIL', detail=f'{x},{y}'))
+    return checks
+
+
+def run_case(exe, runner, prefix, inputs, prompts, timeout, size=(40, 120)):
     env = dict(os.environ, TERM='xterm-256color')
     wine = ['/usr/bin/env', 'WINEPREFIX=' + prefix, 'WINEDEBUG=-all', 'WINEDLLOVERRIDES=mscoree,mshtml=', 'PENGUIN_MANAGED_RUN=1', runner, str(exe)]
     command = ['/bin/sh', '-c', IDE_CONSOLE_WRAPPER, 'penguin-windows-console', *wine]
     master, slave = pty.openpty()
-    fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack('HHHH', 40, 120, 0, 0))
+    fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack('HHHH', *size, 0, 0))
 
     def own_terminal():
         os.setsid()
@@ -125,11 +144,12 @@ def run_case(exe, runner, prefix, inputs, prompts, timeout):
                         time.sleep(.3)
                         os.write(master, keys.encode('utf-8'))
                         answered.add(text)
-                        pending = (keys, len(data), time.monotonic(), 1)
+                        pending = (keys, len(shown), time.monotonic(), 1)
             # A prompt that shows no reaction gets the key again, as a user would press it.
-            if pending and len(data) == pending[1] and time.monotonic() - pending[2] > 1.5 and pending[3] < 5:
+            # No reaction is no new text: the terminal may still turn its cursor on and off.
+            if pending and time.monotonic() - pending[2] > 1.5 and len(visible_text(data)) == pending[1]:
                 os.write(master, pending[0].encode('utf-8'))
-                pending = (pending[0], len(data), time.monotonic(), pending[3] + 1)
+                pending = (pending[0], pending[1], time.monotonic(), pending[3] + 1)
                 prompt_retries += 1
             if process.poll() is not None and not select.select([master], [], [], .05)[0]:
                 break
@@ -198,11 +218,13 @@ def main():
             continue
         if expect == 'compile_fail':
             row['status'] = 'unexpectedly_compiled'
-        rc, data, timed_out, retries = run_case(exe, args.runner, prefix, meta.get('inputs', {}), meta.get('prompts', {}), args.timeout)
+        rc, data, timed_out, retries = run_case(exe, args.runner, prefix, meta.get('inputs', {}), meta.get('prompts', {}), args.timeout, meta.get('size', (40, 120)))
         (out_dir / (name + '.log')).write_bytes(data)
         text = visible_text(data)
         for m in re.finditer(r'CHECK (\S+) (PASS|FAIL) ?(.*)', text):
             row['checks'].append(dict(id=m[1], result=m[2], detail=m[3].strip()))
+        if meta.get('screen'):
+            row['checks'] += screen_checks(exe.parent)
         row['info'] = re.findall(r'INFO (.*)', text)
         row['exit_code'], row['timed_out'], row['prompt_key_resent'] = rc, timed_out, retries
         row['finished'] = 'CASE_DONE' in text

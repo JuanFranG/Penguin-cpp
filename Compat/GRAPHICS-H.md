@@ -1,6 +1,6 @@
-# `graphics.h` en el modo Windows
+# `graphics.h`
 
-Estado: incluido en la 0.6.2 (2026-12-23). Implementación propia con licencia MIT en [windows/include/graphics.h](windows/include/graphics.h); no contiene código de WinBGIm ni de Borland. Se usa con `#include <graphics.h>`, sin `-lbgi`: el modo Automático ya lo envía a Windows.
+Estado: en modo Windows desde la 0.6.2; también nativo en macOS y Linux desde la 0.6.3 (en preparación). Implementación propia con licencia MIT. El dibujo es común a todos, en [bgi.h](common/include/penguin/bgi.h); la ventana, las letras, las imágenes y los diálogos son de cada sistema: [Windows](windows/include/graphics.h) y [macOS y Linux](native/graphics/bgi.c). El código no contiene partes de WinBGIm ni de Borland. Se usa con `#include <graphics.h>`, sin `-lbgi`. Penguin recomienda el sistema en el que estás; si el programa usa también `windows.h`, Windows.
 
 ## Cobertura
 
@@ -8,7 +8,7 @@ Están las 114 funciones de la [referencia](API-AUDIT.md). Primero se hicieron l
 
 Tres existen solo para avisar: `registerbgidriver`, `registerbgifont` e `installuserdriver` devuelven un código de error, porque los controladores de pantalla y los archivos de letras de DOS enlazados en el programa no pueden funcionar aquí. El compilador lo avisa en la línea que las use. Hay que borrar esas llamadas: `initgraph` y `settextstyle` funcionan sin ellas.
 
-Los casos `graphics`, `graphics_more` y `graphics_c` de la [matriz](../Source/Tests/WindowsCompatMatrix/README.md) hacen 96 comprobaciones. No está comprobado `printimage`, que necesita una impresora, ni los cuadros de diálogo para elegir archivo de `readimagefile` y `writeimagefile` sin nombre.
+Los casos `graphics`, `graphics_more` y `graphics_c` de la [matriz](../Source/Tests/WindowsCompatMatrix/README.md) hacen 96 comprobaciones, las mismas en Windows, macOS y Linux. `printimage` se comprobó guardando la página en un archivo, sin enviarla a una impresora: respeta el tamaño y los márgenes en nativo y en Windows. No están comprobados los cuadros de diálogo: el de imprimir y los de elegir archivo de `readimagefile` y `writeimagefile` sin nombre.
 
 También se puede incluir como `<winbgim.h>`.
 
@@ -22,10 +22,18 @@ También se puede incluir como `<winbgim.h>`.
 - Cerrar la ventana termina el programa, salvo con el último argumento de `initwindow` en `false`. No se ejecutan los destructores globales.
 - Al agrandar la ventana, el dibujo conserva su tamaño y el resto queda en negro.
 - La función de `registermousehandler` se ejecuta en el hilo de la ventana, a la vez que el programa.
-- `writeimagefile` guarda siempre BMP. `readimagefile` lee BMP, GIF, JPEG y PNG; solo se ha probado BMP.
+- `writeimagefile` guarda siempre BMP. `readimagefile` lee BMP, GIF, JPEG y PNG; en Windows solo se ha probado BMP; en nativo, los cuatro.
 - `setrgbpalette` toma valores de 0 a 255.
 - `imagesize` y `getimage` usan cuatro bytes por píxel: hay que reservar lo que diga `imagesize`.
 - Desde C, `initwindow` recibe tres argumentos, `getmouseclick` recibe punteros y no existen `bgiout` ni los argumentos por defecto.
 - No existe la biblioteca `-lbgi`: hay que quitar esa opción de los proyectos antiguos.
 
-El `graphics.h` del modo nativo es un prototipo aparte y no se ha ampliado.
+## Diferencias entre Windows y nativo
+
+- El dibujo es idéntico. En el texto cambian algunos píxeles sueltos.
+- En nativo la ventana se abre centrada si no se le da posición, porque la esquina queda bajo la barra de menús.
+- `printimage` nativo crea una página A4 en PDF, con el tamaño y los márgenes pedidos, y la abre en el visor del sistema, desde donde se imprime.
+- Los nombres de Windows no existen, salvo los mensajes del ratón, como `WM_LBUTTONDOWN`.
+- En macOS el `main` del programa corre en un segundo hilo, porque el sistema reserva el primero para las ventanas.
+- En Linux usa X11. Los escritorios Wayland lo ofrecen con XWayland; sin él, `initgraph` devuelve un error.
+- Quita de los proyectos antiguos `-lbgi`, `-lgdi32`, `-lcomdlg32`, `-luuid`, `-loleaut32` y `-lole32`: aquí no existen y no hacen falta.

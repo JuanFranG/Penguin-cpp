@@ -91,10 +91,10 @@ end;
 
 procedure TdevFileMonitor.Deactivate;
 begin
-  if Assigned(fMonitor) then begin // we can spawn a new fMonitor instance directly after calling this
-    fMonitor.Free;
-    fMonitor := nil;
-  end;
+  // We can spawn a new fMonitor instance directly after calling this. It is nil
+  // before the thread ends: waiting for it delivers the changes still queued,
+  // and their handler comes back here
+  FreeAndNil(fMonitor);
 end;
 
 procedure TdevFileMonitor.BeginUpdate;

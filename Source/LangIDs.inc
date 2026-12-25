@@ -88,7 +88,6 @@ const
   ID_DEBUG_RUNTOEVALUATE                = 1069;
   ID_MSG_ERRORLOG                       = 1070;
   ID_ITEM_CODECOMPLETION                = 1071;
-  ID_PROF_LLVMNOTE                      = 1072;
   ID_DEBUG_EXITCODE                     = 1073;
   ID_MSG_NODEVTOOLS                     = 1074;
 

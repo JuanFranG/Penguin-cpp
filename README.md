@@ -11,10 +11,10 @@ Conserva su entorno ligero para aprender C y C++, con una interfaz nativa.
 El IDE no necesita Wine; el modo opcional de compatibilidad lo utiliza para
 ejecutar programas compilados para Windows.
 
-> **Versión actual: [0.6.2](RELEASE_NOTES_0.6.2.md).** Añade `graphics.h` en el modo Windows, permite depurar y perfilar programas Windows, completa `conio.h` (incluido `cscanf`) y `system("pause")`, y afina el modo Automático.
+> **Versión actual: [0.6.3](RELEASE_NOTES_0.6.3.md).** `graphics.h`, `conio.h` y `system("pause")` funcionan como programas propios de macOS y Linux, sin Wine. Cada programa tiene su destino (macOS, Windows o Linux) y se puede exportar para otro equipo. En Windows: recursos `.rc`, tiempos en el perfil y depurar un programa ya abierto.
 
 > El IDE funciona en Linux Mint (paquete `.deb` y
-> repositorio APT, amd64) y en macOS 26 o posterior con Apple Silicon
+> repositorio APT, amd64) y en macOS 27 o posterior con Apple Silicon
 > (en pruebas). Hay `.pkg` y `.dmg` completos con el entorno Windows, además
 > del DMG nativo. Ver [ROADMAP.md](ROADMAP.md).
 
@@ -40,7 +40,7 @@ Penguin cpp tiene **propósitos educativos y de divulgación**:
   Linux como software libre, y documenta cómo se hizo: cada fase del port
   está explicada en [ROADMAP.md](ROADMAP.md) y en el historial de commits.
 - **Distribución:** paquete `.deb` y repositorio APT para Debian, Ubuntu,
-  Linux Mint y derivadas; `.app`/`.dmg` para macOS 26+ con Apple Silicon.
+  Linux Mint y derivadas; `.app`/`.dmg` para macOS 27+ con Apple Silicon.
   `.pkg` y `.dmg` completos experimentales, con fuentes y avisos de sus dependencias.
 
 ---
@@ -131,9 +131,9 @@ La configuración de cada usuario queda en `~/.config/penguin-cpp` y sus
 plantillas en `~/.local/share/penguin-cpp`; se pueden borrar a mano. Si el IDE
 tiene un error, lo anota en `penguin-cpp-errores.txt`, en el Escritorio.
 
-### macOS 26 o posterior (Apple Silicon)
+### macOS 27 o posterior (Apple Silicon)
 
-Para incluir las herramientas Windows, descarga el [PKG completo 0.6.2](https://github.com/JuanFranG/Penguin-cpp/releases/download/v0.6.2/Penguin-cpp-0.6.2-COMPLETE-UNSIGNED.pkg). Incluye LLVM-MinGW, GNU Make y Wine ARM64/FEX dentro de la app. También está disponible el [DMG completo](https://github.com/JuanFranG/Penguin-cpp/releases/download/v0.6.2/Penguin-cpp-0.6.2-COMPLETE-UNSIGNED.dmg). Son experimentales y no tienen firma Developer ID ni notarización.
+Para incluir las herramientas Windows, descarga el [PKG completo 0.6.3](https://github.com/JuanFranG/Penguin-cpp/releases/download/v0.6.3/Penguin-cpp-0.6.3-COMPLETE-UNSIGNED.pkg). Incluye LLVM-MinGW, GNU Make y Wine ARM64/FEX dentro de la app. También está disponible el [DMG completo](https://github.com/JuanFranG/Penguin-cpp/releases/download/v0.6.3/Penguin-cpp-0.6.3-COMPLETE-UNSIGNED.dmg). Son experimentales y no tienen firma Developer ID ni notarización.
 
 Para una instalación nueva **solo del IDE nativo**, esta línea descarga la última versión, la pone en Aplicaciones y,
 si faltan, pide las Command Line Tools de Apple (clang, make y lldb):
@@ -142,7 +142,7 @@ si faltan, pide las Command Line Tools de Apple (clang, make y lldb):
 curl -fsSL https://juanfrang.github.io/Penguin-cpp/install-macos.sh | bash
 ```
 
-También se puede descargar el DMG nativo `Penguin-cpp-0.6.2-arm64.dmg` de
+También se puede descargar el DMG nativo `Penguin-cpp-0.6.3-arm64.dmg` de
 [Releases](https://github.com/JuanFranG/Penguin-cpp/releases/latest) y
 arrastrar *Penguin cpp* a Aplicaciones; como la app no está firmada por un
 desarrollador de Apple, la primera vez hay que abrirla, cerrar el aviso y
@@ -158,14 +158,14 @@ El `.pkg` completo instala LLVM-MinGW, GNU Make y el motor
 ARM64/FEX dentro de la app. Al abrirla, también desde Terminal, Penguin prepara
 un entorno privado, compila y ejecuta una prueba y muestra «Entorno listo».
 No pide rutas; las instalaciones personalizadas quedan en Opciones avanzadas.
-No depende de Rosetta. Las [fuentes correspondientes](https://github.com/JuanFranG/Penguin-cpp/releases/download/v0.5.0/Penguin-cpp-0.5.0-COMPAT-SOURCES.tar.gz), recetas y avisos acompañan al perfil revisado; se excluyen componentes propietarios opcionales y el host anticheat sin licencia identificada. Ver [revisión y exclusiones](Compat/REDISTRIBUTION.md).
+No depende de Rosetta. Las [fuentes correspondientes](https://github.com/JuanFranG/Penguin-cpp/releases/download/v0.6.3/Penguin-cpp-0.6.3-COMPAT-SOURCES.tar.gz), recetas y avisos acompañan al perfil revisado; se excluyen los componentes propietarios, el motor para juegos con protección antitrampas y la realidad virtual. Ver [revisión y exclusiones](Compat/REDISTRIBUTION.md).
 Ver [validación y límites](packaging/QA-pkg-macos.md).
 
 | Archivo | Herramientas Windows incluidas | Disponibilidad |
 |---|---|---|
-| `Penguin-cpp-0.6.2-arm64.dmg` | No; IDE nativo | GitHub Releases |
-| `Penguin-cpp-0.6.2-COMPLETE-UNSIGNED.pkg` | Sí: LLVM-MinGW, GNU Make y Wine ARM64/FEX | GitHub Releases (experimental) |
-| `Penguin-cpp-0.6.2-COMPLETE-UNSIGNED.dmg` | Sí: el mismo entorno del PKG completo | GitHub Releases (experimental) |
+| `Penguin-cpp-0.6.3-arm64.dmg` | No; IDE nativo | GitHub Releases |
+| `Penguin-cpp-0.6.3-COMPLETE-UNSIGNED.pkg` | Sí: LLVM-MinGW, GNU Make y Wine ARM64/FEX | GitHub Releases (experimental) |
+| `Penguin-cpp-0.6.3-COMPLETE-UNSIGNED.dmg` | Sí: el mismo entorno del PKG completo | GitHub Releases (experimental) |
 
 
 Con el `.pkg` completo descargado, la instalación desde Terminal es:
@@ -237,8 +237,9 @@ incluye capturas, historia, créditos y versiones; su tema sigue al sistema/nave
 La compatibilidad Windows es experimental. `windows.h`, `conio.h`, `math.h`
 y `stdlib.h` se usan mediante el compilador Windows; eso no convierte todas
 las APIs o bibliotecas Windows en bibliotecas nativas de macOS/Linux.
-`graphics.h` funciona en modo Windows; [las diferencias con WinBGIm](Compat/GRAPHICS-H.md)
-están documentadas. El prototipo nativo SDL/Metal es limitado y separado. Los programas
+`graphics.h`, `conio.h` y `system("pause")` funcionan también [sin Windows](Compat/native/README.md),
+como programas propios de macOS y Linux; [las diferencias con WinBGIm](Compat/GRAPHICS-H.md)
+están documentadas. Los programas
 Windows se pueden depurar y perfilar con el compilador incluido. Más detalles en [el estado del modo Windows](Compat/WINDOWS-MODE.md).
 
 ## Compilar desde el código

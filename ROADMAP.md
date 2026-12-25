@@ -9,14 +9,14 @@ funciona en Windows.
 Este documento explica de dónde viene, qué se ha hecho hasta ahora y qué
 falta.
 
-*Última actualización: 23 de diciembre de 2026. Versión en preparación: 0.6.2; publicación vigente: 0.6.1.*
+*Última actualización: 24 de diciembre de 2026. Versión en preparación: 0.6.3; publicación vigente: 0.6.2.*
 
 ---
 
-## Estado actual: versión 0.6.2
+## Estado actual: versión 0.6.3
 
 El IDE nativo se distribuye en Linux amd64 mediante `.deb`/APT y en macOS
-**26 o posterior, Apple Silicon**, mediante `.dmg`. El `.pkg` con todo el
+**27 o posterior, Apple Silicon** (26 hasta la 0.6.2), mediante `.dmg`. El `.pkg` con todo el
 entorno Windows y el DMG completo están publicados como perfil experimental,
 con sus fuentes, recetas y avisos. Los apartados de fases conservan
 el historial del port: los pendientes vigentes se resumen aquí.
@@ -27,6 +27,10 @@ el historial del port: los pendientes vigentes se resumen aquí.
 | 0.4.0 | Clipping de vistas LCL para corregir repintado Cocoa; barras adaptables observadas a 1440/1000 puntos; modos Automático/Nativo/Windows, objetos `.win.o`, LLVM-MinGW y Wine. | El análisis automático es heurístico; no garantiza compatibilidad con todas las APIs Windows. |
 | 0.5.0 | Diálogo compacto con estado del entorno; rutas avanzadas opcionales; `.pkg` completo por defecto; comprobación al arrancar desde Terminal; rechazo de un DMG nativo sobre una instalación completa. | PKG/DMG completos y fuentes publicados; canal completo probado con simulaciones. Instalación real, notarización y actualización futura pendientes. |
 | 0.5.5 | Guardado/ejecución recuperables, perfiles de consola, LLVM-MinGW/UCRT y Wine 11 privado en Linux, Acerca de compacto y adaptable, bienvenida Qt5 ordenada, CI y actualización APT desde 0.3.0; instalación PKG real. | Compatibilidad Windows experimental, WinBGIm y depuración Windows pendientes; Mac limpio y notarización pendientes. |
+
+### Versión 0.6.3
+
+`graphics.h`, `conio.h`, `conio2.h` y `system()` nativos en macOS y Linux; destino por programa y exportación para otro equipo; en Windows, las 30 funciones de Borland, recursos `.rc`, perfil con tiempos y adjuntar el depurador a un programa abierto. En macOS, motor MetalSharp Wine 17.0 y macOS 27 como mínimo. Véanse las [notas de 0.6.3](RELEASE_NOTES_0.6.3.md).
 
 ### Versión 0.6.2
 

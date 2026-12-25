@@ -181,15 +181,15 @@ otras distribuciones requieren validación independiente.
 1. Versión, `changelog`, notas, QA, documentos, capturas y web. `check-release.py`, `check-manual.py` y `check-site.py` en verde.
 2. Commit en `main` y esperar los tres flujos. No uses `[skip ci]` en el commit que se etiqueta.
 3. Etiqueta `v<versión>`: *Release* compila el `.deb`, actualiza el repositorio APT y crea el borrador. La web se publica en ese mismo paso.
-4. Subir al borrador `Penguin-cpp-<versión>-arm64.dmg`, las fuentes, los ejemplos y los avisos, y el archivo de fuentes que nombra `Compat/redistribution-lock.json`. Si el motor no cambia, es el mismo de la versión anterior, con su nombre.
+4. Subir al borrador `Penguin-cpp-<versión>-arm64.dmg` (del flujo Cocoa de la etiqueta), las fuentes, los ejemplos y los avisos. Si el motor cambia, también su archivo de fuentes nuevo; si no, el paso 5 toma el que nombra `Compat/redistribution-lock.json` de la release donde está.
 5. Lanzar *Complete macOS release* desde `main`: añade el `.pkg` y el DMG completo.
 6. `SHA256SUMS.txt`, comprobar y publicar el borrador.
 
 ## PKG y DMG completos desde Actions
 
 `Complete macOS release` se ejecuta manualmente sobre un borrador existente.
-Antes hay que subir a ese borrador el archivo de fuentes del entorno Windows que nombra
-`Compat/redistribution-lock.json`. Descarga el DMG nativo de la versión, el motor desde su release original,
+El archivo de fuentes del entorno Windows que nombra `Compat/redistribution-lock.json`
+tiene que estar en la release que dice su campo `source_release`; si es nuevo, en este borrador. Descarga el DMG nativo de la versión, el motor desde su release original,
 y LLVM-MinGW y Make del PKG 0.5.0, todo verificado por SHA-256; el IDE y sus recursos salen
 de la versión nueva. El constructor existente valida el perfil, ensambla el PKG,
 y el flujo extrae esa misma app para el DMG. Verifica firmas, fuentes de consola

@@ -1,6 +1,6 @@
 # Validación de Penguin cpp 0.6.4
 
-Comprobaciones locales del 24 y 25 de diciembre de 2026. macOS: un Mac con Apple Silicon y macOS 27.3. Linux: Ubuntu 24.04 en Docker, ARM64 sin emular y amd64 emulado con Rosetta. Ninguno es un Linux físico, y no se ha usado un Windows real.
+Publicada el 25 de diciembre de 2026, marcada como latest. La etiqueta v0.6.4 corresponde a `8e8f5f0`. Comprobaciones locales del 24 y 25 de diciembre. macOS: un Mac con Apple Silicon y macOS 27.3. Linux: Ubuntu 24.04 en Docker, ARM64 sin emular y amd64 emulado con Rosetta. Ninguno es un Linux físico, y no se ha usado un Windows real.
 
 ## macOS
 
@@ -35,7 +35,15 @@ Incidencias:
 
 ## Publicación
 
-Se completa al publicar.
+| Comprobación | Resultado |
+|---|---|
+| Linux/Qt5, Cocoa y consola Windows sobre `main` | Correctos. Los dos primeros envíos fallaron en Linux: un campo que ya no se usaba, y una prueba que daba por instalado `xterm`. |
+| DEB y APT | [Correcto](https://github.com/JuanFranG/Penguin-cpp/actions/runs/51742420097). |
+| Cocoa y DMG nativo sobre la etiqueta | [Correcto](https://github.com/JuanFranG/Penguin-cpp/actions/runs/51742420044). |
+| PKG y DMG completos | [Correcto](https://github.com/JuanFranG/Penguin-cpp/actions/runs/51744190513), con su prueba de arranque. |
+| `.deb` publicado | Descargado; actualiza la 0.6.3 en Ubuntu 24.04 (Docker) y trae las plantillas y los dibujos nuevos. |
+| `.pkg` publicado | Descargado y extraído en local, no instalado: huella y firma ad hoc válidas, versión y plantillas correctas. |
+| Integridad | `SHA256SUMS.txt` con las sumas de GitHub de los 16 adjuntos. |
 
 ## Pendiente
 

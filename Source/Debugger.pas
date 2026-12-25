@@ -362,9 +362,11 @@ function ProgramAcceptsKey(Port: Integer; const Key: String): Boolean;
 const
   // Without them, writing to a program that has just closed would end the IDE
   Quiet = {$IFDEF DARWIN}0{$ELSE}$4000{$ENDIF}; // MSG_NOSIGNAL
+{$IFDEF DARWIN}
   SO_NOSIGPIPE = $1022;
+  NoSignal: LongInt = 1;
+{$ENDIF}
 var
-  Yes: LongInt;
   S: LongInt;
   Address: TInetSockAddr;
   Patience: TTimeVal;
@@ -378,8 +380,7 @@ begin
   Patience.tv_usec := 0;
   fpSetSockOpt(S, SOL_SOCKET, SO_RCVTIMEO, @Patience, SizeOf(Patience));
 {$IFDEF DARWIN}
-  Yes := 1;
-  fpSetSockOpt(S, SOL_SOCKET, SO_NOSIGPIPE, @Yes, SizeOf(Yes));
+  fpSetSockOpt(S, SOL_SOCKET, SO_NOSIGPIPE, @NoSignal, SizeOf(NoSignal));
 {$ENDIF}
   FillChar(Address, SizeOf(Address), 0);
   Address.sin_family := AF_INET;

@@ -20,7 +20,7 @@ jobs:
       - uses: actions/cache@v5
         with:
           path: ${{ runner.temp }}/penguin-toolchain
-          key: cocoa-fpc324rc2-laz38-${{ runner.arch }}-${{ hashFiles('packaging/bootstrap-macos-ci.sh') }}
+          key: cocoa-macos27-fpc324rc2-laz38-${{ runner.arch }}-${{ hashFiles('packaging/bootstrap-macos-ci.sh') }}
       - name: Prepare pinned Cocoa toolchain
         run: |
           bash packaging/bootstrap-macos-ci.sh "$RUNNER_TEMP/penguin-toolchain"

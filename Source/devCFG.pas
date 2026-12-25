@@ -593,7 +593,6 @@ type
     fSplash: String; // user selected splash screen
     fdblFiles: boolean; // double click opens files out of project manager
     fLangChange: boolean; // flag for language change
-    fthemeChange: boolean; // did the theme change?
     fInterfaceFont: String; // UI font
     fStyle: Integer; // the icons: 0 in color, 1 flat
     fInterfaceFontSize: integer; // UI font size

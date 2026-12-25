@@ -59,6 +59,7 @@ Comprobado en local antes de publicar; las cifras exactas y su alcance están en
 - Los programas nativos de Linux siguen midiéndose con `gprof`.
 - Adjuntar solo sirve para programas Windows lanzados por Penguin, compilados con el compilador incluido y con información de depuración.
 - En macOS, los programas que compilan sombreadores HLSL al ejecutarse deben traer su compilador: es de Microsoft y no se incluye.
+- En macOS no se ejecutan programas Windows de 32 bits: el motor necesita para ello un permiso que Apple solo da a desarrolladores con cuenta de pago. Tampoco lo hacían las versiones anteriores. Los programas que crea Penguin son de 64 bits.
 - `printimage` se ha comprobado como PDF, no en papel.
 - macOS requiere **27+ y Apple Silicon**. PKG/DMG completos experimentales sin Developer ID ni notarización.
 

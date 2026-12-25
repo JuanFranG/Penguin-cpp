@@ -1,6 +1,6 @@
 # Validación de Penguin cpp 0.6.3
 
-Comprobaciones locales del 24 de diciembre de 2026, sin publicar. macOS: un Mac con Apple Silicon y macOS 27.3. Linux: Ubuntu 24.04 amd64 en Docker con Rosetta y en una máquina virtual QEMU con núcleo Linux propio. Ninguno de los dos Linux es hardware físico, y no se ha usado un Windows real.
+Publicada el 24 de diciembre de 2026, marcada como latest. La etiqueta v0.6.3 corresponde a `215fff8`. Comprobaciones locales del mismo día. macOS: un Mac con Apple Silicon y macOS 27.3. Linux: Ubuntu 24.04 amd64 en Docker con Rosetta y en una máquina virtual QEMU con núcleo Linux propio. Ninguno de los dos Linux es hardware físico, y no se ha usado un Windows real.
 
 ## macOS
 
@@ -38,7 +38,21 @@ Incidencias de las pruebas, no de Penguin salvo que se diga:
 - Dos pruebas de `gdb` pausaban a los 300 ms, y en la máquina emulada el programa aún se estaba cargando. `PENGUIN_TEST_SLOW=1` amplía ahora esa espera.
 - **Sin explicar:** una pasada con GCC se quedó parada al ejecutar un programa nativo, con tres baterías y la creación de un disco a la vez en Docker con Rosetta. El programa ya había terminado. No se repitió en la batería completa ni en 11 200 ejecuciones a plena carga.
 
+## Publicación
+
+| Comprobación | Resultado |
+|---|---|
+| Linux/Qt5 sobre la etiqueta | [Correcto](https://github.com/JuanFranG/Penguin-cpp/actions/runs/51703987768). El [primer envío](https://github.com/JuanFranG/Penguin-cpp/actions/runs/51699063934) falló por una variable que Linux no usaba. |
+| Cocoa sobre la etiqueta, en macOS 27.0.1 | [Correcto](https://github.com/JuanFranG/Penguin-cpp/actions/runs/51703987805). Dos intentos anteriores fallaron al preparar el compilador: el guardado apuntaba al Xcode de la imagen anterior, y Homebrew ya entrega FPC 3.2.4 para arrancar. |
+| Consola Windows sobre la etiqueta | [Correcto](https://github.com/JuanFranG/Penguin-cpp/actions/runs/51703987722), con LLVM y con GCC MinGW-w64. |
+| DEB y APT | [Correcto](https://github.com/JuanFranG/Penguin-cpp/actions/runs/51703987798). Un Ubuntu limpio ve y descarga la 0.6.3 desde el repositorio público. |
+| PKG y DMG completos | [Correcto](https://github.com/JuanFranG/Penguin-cpp/actions/runs/51705995055), con el motor preparado desde su archivo original. |
+| PKG publicado, descargado y extraído en local | Huellas y firma ad hoc válidas; 21 de 21 casos con su compilador y su motor. No instalado. |
+| Integridad | `SHA256SUMS.txt` con las sumas de GitHub de los 16 adjuntos; las cinco comprobadas en local coinciden. |
+| Web | Portada, documentación, imágenes y ejemplos responden 200. |
+
+En la prueba del PKG apareció un límite que no estaba escrito: los programas Windows de 32 bits no se ejecutan en macOS. Tampoco con el motor 6.5. Añadido a las notas publicadas.
+
 ## Pendiente
 
-- Ejecutar los pasos nuevos en Actions, con la imagen de macOS 27, y publicar.
 - Un Windows real, un Linux físico, un Mac limpio y las teclas y ventanas en manos de una persona.

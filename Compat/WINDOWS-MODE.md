@@ -70,6 +70,10 @@ Zink together with KosmicKrisp draws black in the engine 17.0: use one of them.
 A shader compiler for HLSL (`d3dcompiler_47.dll`, `dxcompiler.dll`) is not included:
 they are Microsoft's. Virtual reality is not included either.
 
+32-bit Windows programs do not run on macOS: the engine needs memory below 4 GB,
+which macOS only gives to apps signed with Apple's cross-architecture entitlement
+(a paid developer account). Penguin builds 64-bit programs.
+
 ## User flow
 
 The macOS 27+ Apple Silicon package can include Penguin, LLVM-MinGW 20261104,

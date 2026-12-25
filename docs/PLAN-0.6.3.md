@@ -1,6 +1,6 @@
 # Plan de la 0.6.3
 
-Estado: **en curso desde el 2026-12-24; hechos en local los bloques 1 a 9, sin publicar.** Los avances se registran en [PENDIENTES.md](../PENDIENTES.md).
+Estado: **publicada el 2026-12-24.** Los avances se registran en [PENDIENTES.md](../PENDIENTES.md).
 
 ## Objetivo
 

@@ -9,7 +9,7 @@ funciona en Windows.
 Este documento explica de dónde viene, qué se ha hecho hasta ahora y qué
 falta.
 
-*Última actualización: 24 de diciembre de 2026. Versión en preparación: 0.6.3; publicación vigente: 0.6.2.*
+*Última actualización: 24 de diciembre de 2026. Publicación vigente: 0.6.3.*
 
 ---
 

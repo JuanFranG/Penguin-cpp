@@ -1,0 +1,24 @@
+/* What the editor does with files. The text is saved as UTF-8,
+   like on macOS and Linux, so accents are the same everywhere */
+#ifndef FILES_H
+#define FILES_H
+
+#ifndef _WIN32_WINNT
+#define _WIN32_WINNT 0x0600
+#endif
+#include <windows.h>
+
+/* fileName has room for MAX_PATH letters, and is empty in a new document */
+BOOL openDocument(HWND window, HWND editor, char *fileName);
+BOOL saveDocument(HWND window, HWND editor, char *fileName, BOOL askName);
+
+/* Offers to save the changes. FALSE: the user prefers to go back */
+BOOL mayClose(HWND window, HWND editor, char *fileName);
+
+/* "notes.txt" for "C:\\Class\\notes.txt" */
+const char *shortName(const char *fileName);
+
+/* An empty text box for writing, with its letter */
+HWND createEditor(HWND window, int id, HFONT font);
+
+#endif

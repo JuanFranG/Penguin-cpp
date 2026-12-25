@@ -1,31 +1,19 @@
 # Windows compatibility integration
 
-Experimental compatibility profile, updated for 0.5.5 on 26 November 2026.
-The macOS runtime/dependency versions retain the reviewed 0.5.0 source archive;
-Penguin's current source is provided by the 0.5.5 tag. See the
-[redistribution report](REDISTRIBUTION.md) and [delivery evidence](../QA_STAGE_6.md).
+Experimental mode, as of Penguin cpp 0.6.4 (December 2026). It compiles real
+Windows programs with LLVM-MinGW/UCRT and runs them with a private Wine: MetalSharp
+Wine 17.0 (ARM64/FEX) on macOS, WineHQ 11 on Linux amd64. Programs that only need
+`graphics.h`, `conio.h`, `system("pause")` or `itoa` do not need this mode: see the
+[native libraries](native/README.md). Components and their licences are in the
+[redistribution report](REDISTRIBUTION.md).
 
-## Local 0.6.0 compatibility work
+## How it is tested
 
-The active scope and results are tracked in [PENDIENTES.md](../PENDIENTES.md#avance-w1--2026-12-12).
-The W1 regression compiles and executes a real Windows program through the IDE's
-compiler classes and generated Makefile, and also as a standalone source. It uses
-`GetCurrentProcessId`, `CreateEventA`, `SetEvent`, `WaitForSingleObject`,
-`CloseHandle`, `_kbhit`, `sqrt`, `fabs`, `malloc`, `free`, `std::vector` and
-`std::accumulate`. It verifies a marker written by the resulting executable.
-This verifies these calls, not the entire APIs exposed by their headers.
-
-Automatic-mode cases include a quoted local header and an angle-bracket header
-in a project include directory containing spaces. Comments between `#`, `include`
-and the header must behave as preprocessing whitespace. Portable `bits`, `math`
-and `stdlib` headers alone keep standalone compilation native. An explicit Native
-selection overrides detection. Shared headers must come from the selected
-configuration's `DataDirectory`, including a relocated resource tree.
-
-Run `Source/Tests/WindowsGameTest/build.sh --run` for the scanner/configuration
-regressions. For real IDE compiler/runtime integration, run
-`Source/Tests/SafetyTest/integration.sh` with `WS=cocoa` or `WS=qt5` and these
-variables pointing at an existing, reviewed environment:
+`Source/Tests/WindowsGameTest/build.sh --run` checks how the target is detected and
+configured. The [case matrix](../Source/Tests/WindowsCompatMatrix/README.md) compiles
+and runs one program per feature. The whole IDE is tested by
+`Source/Tests/SafetyTest/integration.sh`, with `WS=cocoa` or `WS=qt5` and an existing,
+reviewed environment:
 
 ```sh
 export PENGUIN_TEST_WINDOWS_TOOLCHAIN=/path/to/toolchain
@@ -35,20 +23,18 @@ export PENGUIN_TEST_WINDOWS_PREFIX=/path/to/fresh/disposable-prefix
 sh Source/Tests/SafetyTest/integration.sh
 ```
 
-Local verification on 12 December 2026: **422 integration checks passed on Cocoa
-and 422 on Qt5**, including actual Windows compilation and execution. macOS used
-the included ARM64 compiler and ARM64/FEX Wine runtime; Linux used the private
-LLVM-MinGW/UCRT and Wine 11 environment in an amd64 Docker container on Apple
-Silicon. This is not a physical Linux host validation. Scanner/configuration
-checks also passed (34 macOS, 33 Linux; one check is macOS-specific).
+Use a disposable prefix, never a user's own Wine environment. Without
+`PENGUIN_TEST_WINDOWS_TOOLCHAIN` the Windows part is skipped, and the run says so: a
+passing native run does not validate Windows. Results of each release are in
+`packaging/QA-<version>.md`. Docker is not a physical Linux computer, and Wine is not
+Windows.
 
-Use a disposable prefix, never a user's existing Wine environment. The script
-isolates the IDE preferences and tests recovery of its temporary managed prefix.
-Without `PENGUIN_TEST_WINDOWS_TOOLCHAIN`, Windows integration is explicitly skipped;
-a passing native-only suite does not validate Windows. These integration tests
-call the compiler and runtime directly; the full F11 terminal interaction remains
-a separate check. Console display/input, graphics and Windows IDE services are
-tracked separately as W2, W3 and W4.
+## Templates
+
+File > New > Project has four Windows programs with a modern look: a window with a
+text box and a button, an animation, a text editor, and an editor with several
+documents in tabs. They are for Windows from the start, build as C or C++, and use
+visual styles, sharp text on high-resolution screens and UTF-8 files.
 
 ## Graphics and GPU routes (macOS)
 
@@ -105,14 +91,13 @@ configured; a string that also mentions `clear` is treated as portable.
 
 Compile and Compile & Run save/build the Windows executable using bundled Make.
 Console output uses Penguin's terminal launcher; GUI projects run directly.
-Version 0.5.5 adds Unicode/UTF-8 (default), OEM 437, ANSI 1252
-and program-controlled console profiles. Recompile after changing the profile;
+There are four console profiles: Unicode/UTF-8 (default), OEM 437, ANSI 1252
+and program-controlled. Recompile after changing the profile;
 DOS box bytes such as 218/196/191 need OEM 437. The MIT-licensed
 `windows/console-startup.c` aligns CRT LC_CTYPE and console code pages without
 changing numeric formatting. Explicit program settings take precedence. The
 launcher restores Unix keyboard mode and terminal style on exit. Program-controlled
-mode links no startup object. The 0.5.5 packages include the startup source;
-see [stage 3/4 validation and limits](../QA_STAGES_3_4.md).
+mode links no startup object. See [stage 3/4 validation and limits](../QA_STAGES_3_4.md).
 
 `pause` (December 2026): Wine's `conhost --unix` does not process terminal keys
 while a program only waits on the console input handle, and that is what
@@ -214,8 +199,8 @@ Native macOS compilation and debugging still require Apple's developer tools.
 - 9,824 form resource checks across 37 resource forms pass. This is structural
   validation, not a visual review of every translation and resolution.
 - Toolbar painting on current AppKit is corrected by clipping LCL custom views.
-  Compiler/class/member selectors adapt to the window width; observed at 1440
-  and 1000 logical points without overlap.
+  Compiler/class/member selectors adapt to the window width; checked at 1900,
+  1280 and 900 points.
 
 ## Runtime curation and limitations
 
@@ -261,14 +246,14 @@ even when `WriteConsoleA/W` work. Console code pages alone cannot fix that CRT.
 Use the included UCRT compiler or an appropriately configured toolchain.
 OEM 437/ANSI 1252 profiles are validated separately. See the phase 6 evidence.
 
-## Local review after 0.6.0: process ownership and common libraries
+## Process ownership and common libraries
 
 The Windows profile now includes GDI, WinMM and Winsock import libraries, including standalone sources. Target launch commands opt rebuilt console programs into an anonymous kill-on-close Windows job through `PENGUIN_MANAGED_RUN=1`. Abrupt termination retires Windows children even when Wine detached them from the Unix process tree; normal CRT exit disarms this job to preserve intentional background processes. Existing job membership is preserved. This never requires killing the whole prefix server.
 
-The process regression checks an unrelated program in the same prefix, a cmd child and Windows grandchild, forced parent/group termination and normal return. GUI/program-controlled profiles and old/precompiled root binaries without the console object are outside this guard; their children can still inherit membership from a managed root. Explicit ExitProcess/abort paths bypass CRT cleanup. See `Source/Tests/WindowsCompatMatrix/README.md` and PENDIENTES.md for current results. These source changes are local, not part of the published 0.6.0 installers.
+The process regression checks an unrelated program in the same prefix, a cmd child and Windows grandchild, forced parent/group termination and normal return. GUI/program-controlled profiles and old/precompiled root binaries without the console object are outside this guard; their children can still inherit membership from a managed root. Explicit ExitProcess/abort paths bypass CRT cleanup. See `Source/Tests/WindowsCompatMatrix/README.md` and PENDIENTES.md for current results.
 
-### Local Windows conio extension
+### conio2.h for Windows
 
-The Windows target includes an MIT-licensed, opt-in `<conio2.h>` (the name Dev-C++'s historical conio2 package used), with the Borland functions: cursor, colors and attributes, `window`, `clreol`, `insline`, `delline`, `gettext`, `puttext`, `movetext`, `gettextinfo`, `textmode`, `_setcursortype`, `getpass`, and the 16 `COLORS` names. `<conio.h>` stays MinGW's own, plus the `cputs`/`cgets`/`cprintf` link aliases and a `cscanf` reader, so classroom programs that define their own `gotoxy`/`clrscr` or use names such as `RED` keep compiling; an earlier local version that put these functions in `<conio.h>` broke them. Automatic mode treats `conio2.h` as a Windows header. Coordinates are 1-based, relative to `window()` and to the visible console viewport; `cputs`, `cprintf` and `putch` stay inside that window, `cout` and `printf` do not. Clearing preserves scrollback; invalid coordinates and colors are ignored. There is no direct access to the video memory; `BLINK` gives a bright background, and `textmode` does not change the size of the console. `gettext` and `puttext` use one byte per character (Latin-1). The [native](native/README.md) `conio2.h` passes the same test program, and `graphics.h` is a [separate header](GRAPHICS-H.md). The directory is selected only for the Windows compiler profile, for both C and C++. These are local changes awaiting a rebuilt release.
+The Windows target includes an MIT-licensed, opt-in `<conio2.h>` (the name Dev-C++'s historical conio2 package used), with the Borland functions: cursor, colors and attributes, `window`, `clreol`, `insline`, `delline`, `gettext`, `puttext`, `movetext`, `gettextinfo`, `textmode`, `_setcursortype`, `getpass`, and the 16 `COLORS` names. `<conio.h>` stays MinGW's own, plus the `cputs`/`cgets`/`cprintf` link aliases and a `cscanf` reader, so classroom programs that define their own `gotoxy`/`clrscr` or use names such as `RED` keep compiling; an earlier local version that put these functions in `<conio.h>` broke them. Automatic mode treats `conio2.h` as a Windows header. Coordinates are 1-based, relative to `window()` and to the visible console viewport; `cputs`, `cprintf` and `putch` stay inside that window, `cout` and `printf` do not. Clearing preserves scrollback; invalid coordinates and colors are ignored. There is no direct access to the video memory; `BLINK` gives a bright background, and `textmode` does not change the size of the console. `gettext` and `puttext` use one byte per character (Latin-1). The [native](native/README.md) `conio2.h` passes the same test program, and `graphics.h` is a [separate header](GRAPHICS-H.md). The directory is selected only for the Windows compiler profile, for both C and C++.
 
 The BGI/conio review is recorded in [API-AUDIT.md](API-AUDIT.md), with the per-function [inventory](API-COVERAGE.json). The thin `conio.h` wrapper forwards the old `cputs` and `cgets` names to their CRT implementations. The shipped Wine engines abort in `__conio_common_vcscanf`, so `cscanf` is read by this header itself (`_getche` for the characters, `sscanf` for the conversion). `_cscanf_l` and the `_s` variants still reach Wine. Native SDL graphics testing does not supply `graphics.h` to the Windows compiler.

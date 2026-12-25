@@ -34,6 +34,7 @@ type
     function Signature: String;
     function TabAt(X, Y: Integer; out OnClose: Boolean): Integer;
     procedure Select(Index: Integer);
+    procedure FollowPages(Sender: TObject);
     procedure IdleCheck(Sender: TObject; var Done: Boolean);
   protected
     procedure Paint; override;
@@ -41,6 +42,7 @@ type
   public
     constructor Create(AOwner: TComponent; APages: TPageControl; AOnClose: TPageTabCloseEvent); reintroduce;
     destructor Destroy; override;
+    property Pages: TPageControl read fPages;
   end;
 
 // On macOS, hides Pages' centered tabs and puts a left-aligned strip above
@@ -83,11 +85,15 @@ begin
   Parent := fPages.Parent;
   Height := H;
   Application.AddOnIdleHandler(@IdleCheck);
+  // At once too: there is no idle while the window is being resized or the IDE works
+  fPages.AddHandlerOnChangeBounds(@FollowPages);
 end;
 
 destructor TPageTabStrip.Destroy;
 begin
   Application.RemoveOnIdleHandler(@IdleCheck);
+  if Assigned(fPages) then
+    fPages.RemoveHandlerOnChangeBounds(@FollowPages);
   inherited Destroy;
 end;
 
@@ -104,6 +110,12 @@ end;
 // Pages come and go, captions change ("[*]"), the control moves, resizes,
 // goes to a floating window or hides: follow it, and draw again when anything
 // shown changed
+procedure TPageTabStrip.FollowPages(Sender: TObject);
+begin
+  if (Parent = fPages.Parent) and ((Left <> fPages.Left) or (Top <> fPages.Top - Height) or (Width <> fPages.Width)) then
+    SetBounds(fPages.Left, fPages.Top - Height, fPages.Width, Height);
+end;
+
 procedure TPageTabStrip.IdleCheck(Sender: TObject; var Done: Boolean);
 var
   S: String;
@@ -111,8 +123,7 @@ var
 begin
   if Parent <> fPages.Parent then
     Parent := fPages.Parent;
-  if (Left <> fPages.Left) or (Top <> fPages.Top - Height) or (Width <> fPages.Width) then
-    SetBounds(fPages.Left, fPages.Top - Height, fPages.Width, Height);
+  FollowPages(nil);
   Wanted := fPages.Visible and (fPages.Width > 0) and (fPages.PageCount > 0);
   if Visible <> Wanted then
     Visible := Wanted;

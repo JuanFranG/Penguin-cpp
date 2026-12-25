@@ -35,19 +35,11 @@ type
 
   TdmMain = class(TDataModule)
     Cpp: TSynCppFoldSyn; // Lazarus' TSynCppSyn plus code folding
-    ProjectImage_Gnome: TImageList;
-    MenuImages_Gnome: TImageList;
-    MenuImages_NewLook: TImageList;
-    ProjectImage_NewLook: TImageList;
     GutterImages: TImageList;
-    MenuImages_Blue: TImageList;
-    ProjectImage_Blue: TImageList;
-    ClassImages: TImageList;
     // Filled at runtime from PNG strips embedded as resources (see LoadIconStrip)
     SVGImageListMenuStyle: TImageList;
     SVGImageListProjectStyle: TImageList;
     SVGImageListClassStyle: TImageList;
-    SVGImageListMessageStyle: TImageList;
     SVGIconImageWelcomeScreen: TImageList;
     procedure DataModuleCreate(Sender: TObject);
     procedure DataModuleDestroy(Sender: TObject);
@@ -91,6 +83,7 @@ type
     property MRU: TList read fMRU;
   public
     procedure LoadDataMod;
+    procedure LoadIconSet(Flat: Boolean);
     function GetNewProjectNumber: integer;
     function GetNewFileNumber: integer;
     procedure InitHighlighterFirstTime(index: integer);
@@ -120,12 +113,14 @@ var
   Png: TPortableNetworkGraphic;
   Size: integer;
 begin
-  Size := List.Width;
   Stream := TResourceStream.Create(HInstance, ResourceName, RT_RCDATA);
   Png := TPortableNetworkGraphic.Create;
   try
     Png.LoadFromStream(Stream);
+    Size := Png.Height div 2;
     List.Clear;
+    List.Width := Size;
+    List.Height := Size;
     List.Scaled := True;
     List.RegisterResolutions([Size, 2 * Size]);
     List.AddSliced(Png, Png.Width div (2 * Size), 1);
@@ -135,16 +130,24 @@ begin
   end;
 end;
 
+// Two complete sets, with the same drawings in the same places: every window
+// takes its icons from these lists, so that they are never mixed
+procedure TdmMain.LoadIconSet(Flat: Boolean);
+const
+  Prefix: array[Boolean] of String = ('ICONS_COLOR_', 'ICONS_');
+begin
+  LoadIconStrip(SVGImageListMenuStyle, Prefix[Flat] + 'MENU');
+  LoadIconStrip(SVGImageListProjectStyle, Prefix[Flat] + 'PROJECT');
+  LoadIconStrip(SVGImageListClassStyle, Prefix[Flat] + 'CLASS');
+  LoadIconStrip(SVGIconImageWelcomeScreen, Prefix[Flat] + 'WELCOME');
+end;
+
 procedure TdmMain.DataModuleCreate(Sender: TObject);
 begin
   fMRU := TList.Create;
   fCodeList := TCodeInsList.Create;
 
-  LoadIconStrip(SVGImageListMenuStyle, 'ICONS_MENU');
-  LoadIconStrip(SVGImageListProjectStyle, 'ICONS_PROJECT');
-  LoadIconStrip(SVGImageListClassStyle, 'ICONS_CLASS');
-  LoadIconStrip(SVGImageListMessageStyle, 'ICONS_MESSAGE');
-  LoadIconStrip(SVGIconImageWelcomeScreen, 'ICONS_WELCOME');
+  LoadIconSet(False);
 end;
 
 procedure TdmMain.DataModuleDestroy(Sender: TObject);

@@ -111,6 +111,7 @@ begin
   btnOk.Caption := Lang[ID_BTN_OK];
   btnCancel.Caption := Lang[ID_BTN_CANCEL];
   btnHelp.Caption := Lang[ID_BTN_HELP];
+  btnExecute.Caption := Lang[80326];
   grpOptions.Caption := Lang[ID_FORMATTER_OPTIONS];
 
   lblBasedOnStyle.Caption := Lang[ID_FORMATTER_BASEDONSTYLE];
@@ -120,6 +121,8 @@ begin
   chkTabWidth.Caption := Lang[ID_FORMATTER_TABWIDTH];
   chkColumnLimit.Caption := Lang[ID_FORMATTER_COLUMNLIMIT];
 
+  cmbBracketAlignmentStyle.Items[0] := Lang[80331];
+  coBasedOnStyle.Items[0] := Lang[80331];
   lblCommand.Caption := Lang[ID_FORMATTER_COMMAND];
   lblPreview.Caption := Lang[ID_FORMATTER_PREVIEW];
   if fValid then
@@ -381,13 +384,17 @@ begin
   lblPreview.Top := grpOptions.Top + grpOptions.Height + Gap;
   synExample.SetBounds(8, lblPreview.Top + lblPreview.Height + Gap, ClientWidth - 16, 200);
   Y := synExample.Top + synExample.Height + Gap;
-  btnExecute.SetBounds(Margin, Y, ButtonWidth, Row);
+  btnExecute.SetBounds(ClientWidth - 8 - 4 * ButtonWidth - 3 * Gap, Y, ButtonWidth, Row);
   btnOk.SetBounds(btnExecute.Left + ButtonWidth + Gap, Y, ButtonWidth, Row);
   btnCancel.SetBounds(btnOk.Left + ButtonWidth + Gap, Y, ButtonWidth, Row);
   btnHelp.SetBounds(btnCancel.Left + ButtonWidth + Gap, Y, ButtonWidth, Row);
   lblPoweredBy.AutoSize := False; lblPoweredBy.WordWrap := True;
   lblPoweredBy.SetBounds(Margin, Y + Row + Gap, ClientWidth - 2 * Margin, 2 * TextHeight);
-  ClientHeight := lblPoweredBy.Top + lblPoweredBy.Height + Margin;
+  if fValid then
+    ClientHeight := lblPoweredBy.Top + lblPoweredBy.Height
+  else
+    ClientHeight := Y + Row + Gap; // the preview already says that it is missing
+  lblPoweredBy.Visible := fValid;
   finally EnableAlign end;
   FitDialogToWorkArea(Self, Monitor.WorkAreaRect);
 end;

@@ -48,6 +48,7 @@ assert ':focus-visible' in css
 assert 'localStorage' not in (root/'site/site.js').read_text()
 assert 'data-theme' not in (root/'apt-repo-index.html').read_text()
 assert 'cp -R "$HERE/site/." ./' in (root/'update-apt-repo.sh').read_text()
+assert f'Current version: {version}.' in (root/'site/llms.txt').read_text() and f'"softwareVersion":"{version}"' in (root/'apt-repo-index.html').read_text(), 'The version for assistants is stale'
 print('OK: page anchors, images, tab panels, themes and deployment resources')
 
 # The manual is also bundled locally and copied into the APT website.

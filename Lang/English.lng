@@ -447,7 +447,7 @@ Ver=1
 27063=Filenames
 27064=Example filename: %s
 27065=Are you sure you want to clear the cache?
-27066=Please refresh the cache after updating Dev-C++
+27066=Please refresh the cache after updating Penguin cpp
 27067=Delete closing character when deleting opening character
 27068=Complete single quotes ''''
 27069=Complete double quotes '""'
@@ -505,7 +505,7 @@ Ver=1
 
 
 35001=Returns default directory
-35002=Returns dev-c++ working directory
+35002=Returns Penguin cpp working directory
 35003=Returns the compiled filename
 35004=Returns the path to either the current project or source file
 35005=Returns the filename of either the current project or source file
@@ -514,7 +514,7 @@ Ver=1
 35008=Returns the path of current source file
 35009=Returns a space separated list of source files from the current project
 35010=Returns the word at the cursor in the active editor
-35011=Returns Dev-C++ version
+35011=Returns Penguin cpp version
 
 
 36001=About Penguin cpp :)
@@ -748,7 +748,7 @@ Ver=1
 49019=The printer settings tool (system-config-printer) is not installed. You can add printers from the system settings.
 
 
-50001=Check for Update of Dev-C++
+50001=Check for Update of Penguin cpp
 50002=Task:
 50003=Results:
 50004=Release Version:
@@ -782,7 +782,7 @@ Ver=1
 53004=Configuration to import
 53005=Dev-C++ project filename
 53006=The MS Visual C++ project file has been imported and converted to a Dev-C++ project succesfully! Do you want to open it now?
-53007=Cannot locate target configuration "%s" (this is probably a bug in Dev-C++)...
+53007=Cannot locate target configuration "%s" (this is probably a bug in Penguin cpp)...
 
 
 54001=from Code::Blocks project
@@ -791,7 +791,7 @@ Ver=1
 54004=Configuration to import
 54005=Dev-C++ project filename
 54006=The Code::Blocks project file has been imported and converted to a Dev-C++ project succesfully! Do you want to open it now?
-54007=Cannot locate target configuration "%s" (this is probably a bug in Dev-C++)...
+54007=Cannot locate target configuration "%s" (this is probably a bug in Penguin cpp)...
 
 
 55001=Project Options
@@ -1183,7 +1183,7 @@ Ver=1
 72028=Sync product with file version
 72029=Default to C++ when creating new files
 72030=Reset to compiler set values?
-72031=Dev-C++ was unable to read executable version information options.<CR><CR>A common cause for this error is Data Execution Prevention (DEP).<CR><CR>Please add devcpp.exe to the whitelist of DEP at Control Panel >> System >> Advanced System Settings >> Advanced >> Performance >> DEP and try again.
+72031=Penguin cpp was unable to read executable version information options.<CR><CR>A common cause for this error is Data Execution Prevention (DEP).<CR><CR>Please add devcpp.exe to the whitelist of DEP at Control Panel >> System >> Advanced System Settings >> Advanced >> Performance >> DEP and try again.
 72032=Files:
 
 73001=Strip executable (-s)
@@ -1450,6 +1450,25 @@ Ver=1
 80314=Calls
 80315=Own time: what the function took itself. Total: that and the functions it called.<CR><CR>- Only the work of the processor counts, not the wait for the keyboard, a pause or another thread.<CR>- With several threads, their times are added.<CR>- The time of the C++ library goes to the function that uses it.<CR><CR>Measuring makes the program slower, above all when it calls short functions many times. Compare the functions with each other, not with a normal run.
 80316=These times are not of this program, or are incomplete. Delete the profiling information, in the Execute menu, and profile again.
+80320=C++ standard of this program. The list has the ones this compiler accepts.
+80321=&Class mode
+80322=Big letters for a projector: editor, messages and console
+80323=Compiler. Release: for normal use. Debug: to run it step by step. Profiling: to measure which functions take longer.
+80324=Classes of this file. (globals) is everything outside a class.
+80325=Functions of the class on the left, or of the file. Choose one to go to it.
+80326=E&xecute
+80327=Move up
+80328=Move down
+80329=Browse...
+80330=%d minutes
+80331=(do not modify)
+80332=Name
+80333=Folder
+80334=Icons:
+80335=Color
+80336=Flat
+80337=Go to a function...
+80338=(no functions here)
 80236=%s only exists in Windows programs. Choose Windows as the target of the project, or untick "Include in compilation" for that file.
 80237=The icon, version and visual styles of this project are only used when its target is Windows.
 80018=What is new in this release

@@ -21,6 +21,11 @@ Penguin incluye su propia versión de `graphics.h`. Dibuja en una ventana, y lee
 
 @shot guide/graphics | [rebote.cpp](../../examples/windows-graphics/rebote.cpp): una pelota que rebota en una ventana gráfica.
 
+## Ventanas propias
+**File → New → Project** trae cuatro programas de Windows que ya funcionan, para partir de ellos: una ventana con una caja de texto y un botón (*Basic → Windows Application*), y en *Win32* una animación, un editor de texto y un editor con pestañas.
+
+@shot guide/windows-templates | Tres de las plantillas, ejecutadas desde Penguin en macOS.
+
 ## Menús, diálogos e icono
 Un proyecto con destino *Windows* también compila archivos de recursos (`.rc`). Añádelos con **Project → Add To Project**. El icono, la versión y el aspecto del `.exe` se eligen en *Project Options → Windows program*. Los errores de un `.rc` salen en la pestaña *Compiler* con su línea.
 
@@ -58,6 +63,11 @@ For `clrscr`, `gotoxy`, `textcolor`, `window` and the other Borland functions, i
 Penguin includes its own version of `graphics.h`. It draws in a window, and reads the keyboard and the mouse.
 
 @shot guide/graphics | [rebote.cpp](../../examples/windows-graphics/rebote.cpp): a ball that bounces in a graphics window.
+
+## Your own windows
+**File → New → Project** has four Windows programs that already work, to start from: a window with a text box and a button (*Basic → Windows Application*), and in *Win32* an animation, a text editor and an editor with tabs.
+
+@shot guide/windows-templates | Three of the templates, run from Penguin on macOS.
 
 ## Menus, dialogs and icon
 A project whose target is *Windows* also compiles resource files (`.rc`). Add them with **Project → Add To Project**. The icon, the version and the look of the `.exe` are chosen in *Project Options → Windows program*. The errors of an `.rc` appear in the *Compiler* tab with their line.

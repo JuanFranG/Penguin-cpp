@@ -1,0 +1,26 @@
+#include <windows.h>
+#include "commands.h"
+
+MAINMENU MENU
+{
+	POPUP "&File"
+	{
+		MENUITEM "&New\tCtrl+N", CMD_NEW
+		MENUITEM "&Open...\tCtrl+O", CMD_OPEN
+		MENUITEM "&Save\tCtrl+S", CMD_SAVE
+		MENUITEM "Save &as...", CMD_SAVE_AS
+		MENUITEM SEPARATOR
+		MENUITEM "E&xit", CMD_EXIT
+	}
+	POPUP "&Help"
+	{
+		MENUITEM "&About", CMD_ABOUT
+	}
+}
+
+SHORTCUTS ACCELERATORS
+{
+	"N", CMD_NEW, VIRTKEY, CONTROL
+	"O", CMD_OPEN, VIRTKEY, CONTROL
+	"S", CMD_SAVE, VIRTKEY, CONTROL
+}

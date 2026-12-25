@@ -56,7 +56,7 @@ object ParamsForm: TParamsForm
     end
   end
   object OkBtn: TBitBtn
-    Left = 136
+    Left = 131
     Top = 138
     Width = 75
     Height = 25

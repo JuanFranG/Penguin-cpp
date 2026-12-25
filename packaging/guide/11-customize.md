@@ -20,7 +20,9 @@ En *Fonts* eliges la letra y su tamaño. Usa una de ancho fijo, como Menlo, para
 @shot guide/editor-autosave | El guardado automático y sus opciones.
 
 ## Idioma y letra de los menús
-En **Tools → Environment Options**, *General* tiene el idioma y *Appearance* la letra de los menús y ventanas.
+En **Tools → Environment Options**, *General* tiene el idioma y *Appearance* la letra de los menús y ventanas y los iconos: de color o planos.
+
+@shot guide/environment-appearance | La letra de la interfaz y el conjunto de iconos.
 
 ## Atajos de teclado
 En **Tools → Configure Shortcuts**, selecciona una acción y pulsa la combinación nueva. {{Esc}} la borra.
@@ -51,7 +53,9 @@ In *Fonts* you choose the font and its size. Use a fixed-width one, such as Menl
 @shot guide/editor-autosave | Autosave and its options.
 
 ## Language and font of the menus
-In **Tools → Environment Options**, *General* has the language and *Appearance* the font of the menus and windows.
+In **Tools → Environment Options**, *General* has the language and *Appearance* the font of the menus and windows and the icons: in color or flat.
+
+@shot guide/environment-appearance | The interface font and the set of icons.
 
 ## Keyboard shortcuts
 In **Tools → Configure Shortcuts**, select an action and press the new combination. {{Esc}} clears it.

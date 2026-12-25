@@ -4,9 +4,9 @@
 
     This file is part of Penguin cpp, a port of Embarcadero Dev-C++.
 
-    The welcome screen's buttons, drawn here on macOS. Cocoa draws a button
-    with an icon its own way: the icon against the top edge (out of the
-    bezel), and no heed of Margin or Spacing. A tile shows the button it
+    The welcome screen's buttons, drawn here so that they look the same on
+    macOS and Linux. Cocoa puts the icon against the top edge (out of the
+    bezel), and Qt cuts a caption that does not fit. A tile shows the button it
     stands for (Source, hidden): its caption, its icon and its click, read
     each time, so translations and actions stay the button's own. Large
     tiles put the icon above the caption, small ones beside it; a caption
@@ -43,18 +43,14 @@ type
     procedure Follow;
   end;
 
-// On macOS, a tile over Source, which is hidden; elsewhere nil
+// A tile over Source, which is hidden
 function ReplaceWelcomeButton(Source: TBitBtn; Large: Boolean; ImageIndex: Integer): TWelcomeTile;
 
 implementation
 
 function ReplaceWelcomeButton(Source: TBitBtn; Large: Boolean; ImageIndex: Integer): TWelcomeTile;
 begin
-{$IFDEF DARWIN}
   Result := TWelcomeTile.Create(Source, Large, ImageIndex);
-{$ELSE}
-  Result := nil;
-{$ENDIF}
 end;
 
 constructor TWelcomeTile.Create(ASource: TBitBtn; ALarge: Boolean; AImageIndex: Integer);

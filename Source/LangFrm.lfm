@@ -162,14 +162,6 @@ object LangForm: TLangForm
       Height = 212
       Caption = 'Select your theme:'
       TabOrder = 0
-      object lblTheme: TLabel
-        Visible = False
-        Left = 8
-        Top = 88
-        Width = 39
-        Height = 15
-        Caption = 'Theme:'
-      end
       object lblColor: TLabel
         Left = 8
         Top = 56
@@ -183,33 +175,6 @@ object LangForm: TLangForm
         Width = 27
         Height = 15
         Caption = 'Font:'
-      end
-      object VirtualImageTheme: TImage
-        Visible = False
-        Left = 3
-        Top = 119
-        Width = 383
-        Height = 103
-      end
-      object cmbTheme: TComboBox
-        Visible = False
-        Left = 56
-        Top = 86
-        Width = 201
-        Height = 23
-        Style = csDropDownList
-        TabOrder = 0
-        OnChange = cmbThemeChange
-        Items.Strings = (
-          'Windows Classic'
-          'Windows 10'
-          'Slate Gray'
-          'Blue Whale'
-          'Black Pearl'
-          'Glossy'
-          'Calypso'
-          'Flat UI Light'
-          'Material Pattens Blue')
       end
       object cmbColors: TComboBox
         Left = 56

@@ -1,0 +1,125 @@
+#include "files.h"
+#include <stdlib.h>
+#include <string.h>
+
+static BOOL askFileName(HWND window, char *fileName, BOOL saving) {
+	OPENFILENAME dialog;
+	ZeroMemory(&dialog, sizeof(dialog));
+	dialog.lStructSize = sizeof(dialog);
+	dialog.hwndOwner = window;
+	dialog.lpstrFilter = "Text files (*.txt)\0*.txt\0All files (*.*)\0*.*\0";
+	dialog.lpstrFile = fileName;
+	dialog.nMaxFile = MAX_PATH;
+	dialog.lpstrDefExt = "txt";
+	if (saving) {
+		dialog.Flags = OFN_PATHMUSTEXIST | OFN_OVERWRITEPROMPT | OFN_HIDEREADONLY;
+		return GetSaveFileName(&dialog);
+	}
+	dialog.Flags = OFN_FILEMUSTEXIST | OFN_HIDEREADONLY;
+	return GetOpenFileName(&dialog);
+}
+
+static BOOL loadFile(HWND editor, const char *fileName) {
+	BOOL done = FALSE;
+	DWORD size, bytesRead = 0;
+	char *bytes;
+	WCHAR *text;
+	int length;
+	HANDLE file = CreateFile(fileName, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+	if (file == INVALID_HANDLE_VALUE)
+		return FALSE;
+	size = GetFileSize(file, NULL);
+	if (size < 100000000) { /* also leaves out INVALID_FILE_SIZE */
+		bytes = (char *)malloc(size + 1);
+		text = (WCHAR *)calloc(size + 1, sizeof(WCHAR));
+		if (bytes && text && ReadFile(file, bytes, size, &bytesRead, NULL) && bytesRead == size) {
+			length = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, bytes, size, text, size);
+			if (length == 0 && size > 0) /* an old file, with the letters of this Windows */
+				MultiByteToWideChar(CP_ACP, 0, bytes, size, text, size);
+			done = SetWindowTextW(editor, text);
+		}
+		free(bytes);
+		free(text);
+	}
+	CloseHandle(file);
+	return done;
+}
+
+static BOOL saveFile(HWND editor, const char *fileName) {
+	BOOL done = FALSE;
+	DWORD written = 0;
+	HANDLE file;
+	int length = GetWindowTextLengthW(editor);
+	WCHAR *text = (WCHAR *)calloc(length + 1, sizeof(WCHAR));
+	char *bytes = (char *)malloc(length * 3 + 1); /* a letter takes 3 bytes at most */
+	if (text && bytes) {
+		GetWindowTextW(editor, text, length + 1);
+		length = WideCharToMultiByte(CP_UTF8, 0, text, length, bytes, length * 3, NULL, NULL);
+		file = CreateFile(fileName, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+		if (file != INVALID_HANDLE_VALUE) {
+			done = WriteFile(file, bytes, length, &written, NULL) && written == (DWORD)length;
+			CloseHandle(file);
+		}
+	}
+	free(text);
+	free(bytes);
+	return done;
+}
+
+BOOL openDocument(HWND window, HWND editor, char *fileName) {
+	char newName[MAX_PATH] = "";
+	if (!askFileName(window, newName, FALSE))
+		return FALSE;
+	if (!loadFile(editor, newName)) {
+		MessageBox(window, "The file could not be opened", "Error", MB_ICONERROR);
+		return FALSE;
+	}
+	strcpy(fileName, newName);
+	SendMessage(editor, EM_SETMODIFY, FALSE, 0);
+	return TRUE;
+}
+
+BOOL saveDocument(HWND window, HWND editor, char *fileName, BOOL askName) {
+	char newName[MAX_PATH];
+	strcpy(newName, fileName);
+	if ((askName || newName[0] == 0) && !askFileName(window, newName, TRUE))
+		return FALSE;
+	if (!saveFile(editor, newName)) {
+		MessageBox(window, "The file could not be saved", "Error", MB_ICONERROR);
+		return FALSE;
+	}
+	strcpy(fileName, newName);
+	SendMessage(editor, EM_SETMODIFY, FALSE, 0);
+	return TRUE;
+}
+
+BOOL mayClose(HWND window, HWND editor, char *fileName) {
+	char question[MAX_PATH + 40];
+	int answer;
+	if (!SendMessage(editor, EM_GETMODIFY, 0, 0))
+		return TRUE;
+	strcpy(question, "Save the changes to ");
+	strcat(question, shortName(fileName));
+	strcat(question, "?");
+	answer = MessageBox(window, question, "Unsaved changes", MB_YESNOCANCEL | MB_ICONQUESTION);
+	if (answer == IDYES)
+		return saveDocument(window, editor, fileName, FALSE);
+	return answer == IDNO;
+}
+
+const char *shortName(const char *fileName) {
+	const char *slash = strrchr(fileName, '\\');
+	if (fileName[0] == 0)
+		return "Untitled";
+	return slash ? slash + 1 : fileName;
+}
+
+HWND createEditor(HWND window, int id, HFONT font) {
+	HWND editor = CreateWindow("EDIT", "", WS_CHILD | WS_VISIBLE | WS_VSCROLL | WS_HSCROLL |
+		ES_MULTILINE | ES_WANTRETURN | ES_AUTOHSCROLL | ES_AUTOVSCROLL | ES_NOHIDESEL,
+		0, 0, 0, 0, window, (HMENU)(INT_PTR)id, GetModuleHandle(NULL), NULL);
+	SendMessage(editor, WM_SETFONT, (WPARAM)font, FALSE);
+	SendMessage(editor, EM_SETLIMITTEXT, 0, 0); /* no limit of 32 KB */
+	SendMessage(editor, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN, MAKELPARAM(12, 12));
+	return editor;
+}

@@ -37,6 +37,10 @@ procedure ExpandMacDialog(Form: TCustomForm; WidthPercent, HeightPercent: Intege
 // On macOS, owner-drawn font pickers become plain native dropdowns.
 procedure UseNativeComboBox(Combo: TComboBox);
 
+// The LCL never gives a list view its font on macOS: this does, with rows of the
+// height it needs. 0 returns to the normal one. Nothing to do in other systems
+procedure SetListLetters(List: TWinControl; Size: Integer);
+
 // Light or dark windows, menus and dialogs (macOS)
 procedure SetDarkAppearance(Dark: Boolean);
 
@@ -263,6 +267,11 @@ begin
   Result := Rect(0, 0, 0, 0);
 end;
 
+function ListFrameMargins(Obj, Cmd: Pointer): TRect; cdecl;
+begin
+  Result := Rect(0, 2, 0, -4); // up and down as before: their height does not change
+end;
+
 // When a scroll bar changes, the LCL leaves for later AdjustSize of its form. If
 // the form was destroyed before, it used the freed memory: closing a window that
 // had just changed could end the IDE. The object that waits has nothing else.
@@ -286,6 +295,13 @@ begin
   ViewClass := objc_getClass('TCocoaButton');
   if Assigned(ViewClass) then
     class_replaceMethod(ViewClass, sel_registerName('lclGetFrameToLayoutDelta'), @ButtonFrameMargins, '{TRect=iiii}@:');
+  // Its drop-down lists too: they were 3 points wider on each side than the fields
+  ViewClass := objc_getClass('TCocoaReadOnlyComboBox');
+  if Assigned(ViewClass) then
+    class_replaceMethod(ViewClass, sel_registerName('lclGetFrameToLayoutDelta'), @ListFrameMargins, '{TRect=iiii}@:');
+  ViewClass := objc_getClass('TCocoaComboBox');
+  if Assigned(ViewClass) then
+    class_replaceMethod(ViewClass, sel_registerName('lclGetFrameToLayoutDelta'), @ListFrameMargins, '{TRect=iiii}@:');
   ViewClass := objc_getClass('TCocoaCustomControl');
   if not Assigned(ViewClass) then Exit;
   Selector := sel_registerName('viewDidMoveToWindow');
@@ -321,6 +337,94 @@ begin
   PinchForm := Form;
   PinchHandler := Handler;
   class_addMethod(object_getClass(Window), sel_registerName('magnifyWithEvent:'), @WindowMagnify, 'v@:@');
+end;
+
+var
+  BigLists: array of record View: Pointer; Size: Integer; Row, Letters: Double end; // Size 0: normal again
+  OriginalRowHeight, OriginalRowCell: Pointer;
+
+function BigListIndex(View: Pointer): Integer;
+begin
+  for Result := 0 to High(BigLists) do
+    if BigLists[Result].View = View then
+      Exit;
+  Result := -1;
+end;
+
+function ListRowHeight(Obj, Cmd, Table: Pointer; Row: PtrInt): Double; cdecl;
+type
+  TOriginal = function(Obj, Cmd, Table: Pointer; Row: PtrInt): Double; cdecl;
+var
+  I: Integer;
+begin
+  I := BigListIndex(Obj);
+  if (I >= 0) and (BigLists[I].Size > 0) then
+    Result := BigLists[I].Size * 3 / 2
+  else
+    Result := TOriginal(OriginalRowHeight)(Obj, Cmd, Table, Row);
+end;
+
+function ListRowCell(Obj, Cmd, Table, Column: Pointer; Row: PtrInt): Pointer; cdecl;
+type
+  TOriginal = function(Obj, Cmd, Table, Column: Pointer; Row: PtrInt): Pointer; cdecl;
+  TFontOfSize = function(Obj, Sel: Pointer; Size: Double): Pointer; cdecl;
+var
+  I: Integer;
+  Size: Double;
+  Cell: Pointer;
+begin
+  Result := TOriginal(OriginalRowCell)(Obj, Cmd, Table, Column, Row);
+  I := BigListIndex(Obj);
+  Cell := Result;
+  if not Assigned(Cell) and Assigned(Column) then
+    Cell := TMsgSend0(@objc_msgSend)(Column, sel_registerName('dataCell')); // the one it will use
+  if (I < 0) or not Assigned(Cell) then
+    Exit;
+  if BigLists[I].Letters = 0 then
+    BigLists[I].Letters := TMsgSendDouble0(@objc_msgSend)(TMsgSend0(@objc_msgSend)(Cell, sel_registerName('font')),
+      sel_registerName('pointSize'));
+  Size := BigLists[I].Size;
+  if Size = 0 then
+    Size := BigLists[I].Letters;
+  TMsgSend1(@objc_msgSend)(Cell, sel_registerName('setFont:'),
+    TFontOfSize(@objc_msgSend)(objc_getClass('NSFont'), sel_registerName('systemFontOfSize:'), Size));
+end;
+
+procedure SetListLetters(List: TWinControl; Size: Integer);
+type
+  TSetDouble = procedure(Obj, Sel: Pointer; Value: Double); cdecl;
+var
+  View, ViewClass, Selector: Pointer;
+  I: Integer;
+  Row: Double;
+begin
+  List.HandleNeeded;
+  View := TMsgSend0(@objc_msgSend)(Pointer(List.Handle), sel_registerName('lclContentView'));
+  ViewClass := objc_getClass('TCellCocoaTableListView');
+  if not Assigned(View) or not Assigned(ViewClass) or (object_getClass(View) <> ViewClass) then
+    Exit;
+  if not Assigned(OriginalRowCell) then begin
+    Selector := sel_registerName('tableView:heightOfRow:');
+    OriginalRowHeight := class_getMethodImplementation(ViewClass, Selector);
+    class_replaceMethod(ViewClass, Selector, @ListRowHeight, 'd@:@q');
+    Selector := sel_registerName('tableView:dataCellForTableColumn:row:');
+    OriginalRowCell := class_getMethodImplementation(ViewClass, Selector);
+    class_replaceMethod(ViewClass, Selector, @ListRowCell, '@@:@@q');
+  end;
+  I := BigListIndex(View);
+  if I < 0 then begin
+    I := Length(BigLists);
+    SetLength(BigLists, I + 1);
+    BigLists[I].View := View;
+    BigLists[I].Letters := 0;
+    BigLists[I].Row := TMsgSendDouble0(@objc_msgSend)(View, sel_registerName('rowHeight'));
+  end;
+  BigLists[I].Size := Size;
+  Row := BigLists[I].Row;
+  if Size > 0 then
+    Row := Size * 3 / 2;
+  TSetDouble(@objc_msgSend)(View, sel_registerName('setRowHeight:'), Row);
+  TMsgSendVoid0(@objc_msgSend)(View, sel_registerName('reloadData'));
 end;
 
 procedure UseNativeComboBox(Combo: TComboBox);
@@ -449,6 +553,10 @@ end;
 {$ELSE}
 
 procedure UseNativeComboBox(Combo: TComboBox);
+begin
+end;
+
+procedure SetListLetters(List: TWinControl; Size: Integer);
 begin
 end;
 

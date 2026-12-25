@@ -857,7 +857,7 @@ begin
     Exit;
   Options.Title := ExtractFileName(fFileName);
   Options.FontName := fText.Font.Name;
-  Options.FontSize := Max(6, devEditor.Font.Size); // the editor's Font.Size may be 0, "default"
+  Options.FontSize := devEditor.PaperSize;
   Options.TabWidth := devEditor.TabSize;
   ExportRTF(CollectSource(SourceOfEditor(fText), True, True, False, Options.TextRGB, Options.BackRGB),
     Options, SaveFileName);
@@ -873,7 +873,7 @@ begin
     Exit;
   Options.Title := ExtractFileName(fFileName);
   Options.FontName := fText.Font.Name;
-  Options.FontSize := Max(6, devEditor.Font.Size); // the editor's Font.Size may be 0, "default"
+  Options.FontSize := devEditor.PaperSize;
   Options.TabWidth := devEditor.TabSize;
   ExportTeX(CollectSource(SourceOfEditor(fText), True, True, False, Options.TextRGB, Options.BackRGB),
     Options, SaveFileName);

@@ -1,0 +1,112 @@
+#ifndef _WIN32_WINNT
+#define _WIN32_WINNT 0x0600
+#endif
+#include <windows.h>
+
+/* The number of each control: Windows sends it back when the user clicks */
+#define ID_NAME  101
+#define ID_GREET 102
+
+HFONT textFont, titleFont;
+HWND nameBox, answer;
+int dpi = 96; /* points per inch: 96 is 100 %, 192 is 200 % */
+
+/* Sizes are written for a 100 % screen and grow on sharper ones */
+int scale(int size) {
+	return MulDiv(size, dpi, 96);
+}
+
+HFONT createFont(int points, int weight) {
+	return CreateFont(-MulDiv(points, dpi, 72), 0, 0, 0, weight, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
+		OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, "Segoe UI");
+}
+
+/* Labels, text boxes and buttons are small windows inside ours */
+HWND addControl(HWND window, const char *type, const char *text, DWORD style,
+		int x, int y, int width, int height, int id, HFONT font) {
+	HWND control = CreateWindow(type, text, WS_CHILD | WS_VISIBLE | style,
+		scale(x), scale(y), scale(width), scale(height), window, (HMENU)(INT_PTR)id, GetModuleHandle(NULL), NULL);
+	SendMessage(control, WM_SETFONT, (WPARAM)font, TRUE);
+	return control;
+}
+
+void createControls(HWND window) {
+	textFont = createFont(11, FW_NORMAL);
+	titleFont = createFont(20, FW_SEMIBOLD);
+	addControl(window, "STATIC", "My first window", 0, 32, 24, 420, 44, 0, titleFont);
+	addControl(window, "STATIC", "What is your name?", 0, 32, 84, 420, 24, 0, textFont);
+	nameBox = addControl(window, "EDIT", "", WS_BORDER | WS_TABSTOP | ES_AUTOHSCROLL, 32, 113, 280, 26, ID_NAME, textFont);
+	addControl(window, "BUTTON", "Say hello", WS_TABSTOP | BS_DEFPUSHBUTTON, 324, 111, 120, 32, ID_GREET, textFont);
+	answer = addControl(window, "STATIC", "", 0, 32, 164, 420, 60, 0, textFont);
+	SetFocus(nameBox);
+}
+
+void greet(void) {
+	char name[100], text[130];
+	GetWindowText(nameBox, name, 100);
+	if (name[0] == 0)
+		lstrcpy(text, "Write your name first");
+	else
+		wsprintf(text, "Hello, %s!", name);
+	SetWindowText(answer, text);
+}
+
+/* Everything that happens to the window arrives here as a message */
+LRESULT CALLBACK windowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
+	switch (message) {
+		case WM_CREATE:
+			createControls(window);
+			return 0;
+		case WM_COMMAND: /* a click, or Enter for the default button */
+			if (LOWORD(wParam) == ID_GREET || LOWORD(wParam) == IDOK)
+				greet();
+			return 0;
+		case WM_CTLCOLORSTATIC: /* labels on the white of the window */
+			SetBkMode((HDC)wParam, TRANSPARENT);
+			return (LRESULT)GetSysColorBrush(COLOR_WINDOW);
+		case WM_DESTROY:
+			DeleteObject(textFont);
+			DeleteObject(titleFont);
+			PostQuitMessage(0); /* ends the loop of WinMain */
+			return 0;
+	}
+	return DefWindowProc(window, message, wParam, lParam);
+}
+
+/* Programs with windows start here instead of in main */
+int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR arguments, int showMode) {
+	WNDCLASS windowClass;
+	HWND window;
+	HDC screen;
+	MSG message;
+
+	SetProcessDPIAware(); /* sharp text: Windows does not stretch the window */
+	screen = GetDC(NULL);
+	dpi = GetDeviceCaps(screen, LOGPIXELSY);
+	ReleaseDC(NULL, screen);
+
+	ZeroMemory(&windowClass, sizeof(windowClass));
+	windowClass.lpfnWndProc = windowProc;
+	windowClass.hInstance = instance;
+	windowClass.hIcon = LoadIcon(NULL, IDI_APPLICATION);
+	windowClass.hCursor = LoadCursor(NULL, IDC_ARROW);
+	windowClass.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
+	windowClass.lpszClassName = "MainWindow";
+	RegisterClass(&windowClass);
+
+	window = CreateWindow("MainWindow", "Windows Application", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
+		CW_USEDEFAULT, CW_USEDEFAULT, scale(500), scale(300), NULL, NULL, instance, NULL);
+	if (window == NULL) {
+		MessageBox(NULL, "The window could not be created", "Error", MB_ICONERROR);
+		return 1;
+	}
+	ShowWindow(window, showMode);
+
+	/* Waits for messages and hands them out until the window closes */
+	while (GetMessage(&message, NULL, 0, 0) > 0)
+		if (!IsDialogMessage(window, &message)) { /* Tab and Enter between controls */
+			TranslateMessage(&message);
+			DispatchMessage(&message);
+		}
+	return (int)message.wParam;
+}

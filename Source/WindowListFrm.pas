@@ -59,6 +59,8 @@ begin
   Font.Size := devData.InterfaceFontSize;
 
   Caption := Lang[ID_WL];
+  UnitList.Columns[0].Caption := Lang[80332];
+  UnitList.Columns[1].Caption := Lang[80333];
   OkBtn.Caption := Lang[ID_BTN_OK];
   CancelBtn.Caption := Lang[ID_BTN_CANCEL];
   ScaleDialogForFont(Self);

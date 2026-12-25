@@ -18,7 +18,7 @@ object IconForm: TIconForm
   OnDestroy = FormDestroy
   PixelsPerInch = 96
   object btnOk: TBitBtn
-    Left = 232
+    Left = 228
     Top = 328
     Width = 153
     Height = 24
@@ -36,7 +36,7 @@ object IconForm: TIconForm
     OnClick = btnOkClick
   end
   object btnCancel: TBitBtn
-    Left = 392
+    Left = 389
     Top = 328
     Width = 87
     Height = 24

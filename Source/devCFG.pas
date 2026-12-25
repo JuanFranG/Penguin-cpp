@@ -33,6 +33,19 @@ const
 
 function StandardEncodingFromName(const Name: String): TEncoding;
 
+const
+  STD_OPTION = '-std=';
+  // What Penguin uses when nobody chose one: the same in macOS, Linux and
+  // Windows, because each compiler has its own default (C++14 in Apple's)
+  DEFAULT_CPP_STANDARD = 'gnu++17';
+  // Those of the selector, with the names that compilers of some years ago know too
+  CppStandards: array[0..4] of record Name, Value: String end = (
+    (Name: 'C++11'; Value: 'gnu++11'), (Name: 'C++14'; Value: 'gnu++14'), (Name: 'C++17'; Value: 'gnu++17'),
+    (Name: 'C++20'; Value: 'gnu++2a'), (Name: 'C++23'; Value: 'gnu++2b'));
+
+// Asked to the compiler itself, once each
+function AcceptsCppStandard(const CppCompiler, Standard: String): Boolean;
+
 type
   // the comments are an example of the record
   PCompilerOption = ^TCompilerOption;
@@ -112,6 +125,11 @@ type
     function FindOption(const Option: String; var opt: PCompilerOption; var Index: integer): boolean;
     procedure SetOption(const Option: String; Value: Integer); overload;
     procedure SetOption(Option: PCompilerOption; Value: Integer); overload;
+
+    // The value of -std= of a choice ('gnu++17'), and back. '' and 0: none
+    function StandardValue(Choice: Integer): String;
+    function StandardChoice(const Value: String): Integer;
+    function CppCompilerPath: String; // with its folder
 
     // Obtain response from compiler
     function GetCompilerOutput(const BinDir, BinFile, Input: String): String;
@@ -448,6 +466,9 @@ type
     fDeleteSymbolPairs: boolean;
     fNewDocEncoding: string;
   public
+    ClassMode: Boolean; // bigger letters while a class lasts, with the sizes to return to
+    NormalSize, NormalGutterSize: Integer;
+    function PaperSize: Integer; // for what is printed or exported
     constructor Create;
     destructor Destroy; override;
     procedure SettoDefaults;
@@ -552,7 +573,6 @@ type
   TdevData = class(TConfigData)
   private
     fLang: String; // Language file
-    fTheme: String; // Theme file
     fFindCols: String; // Find Column widths (comma sep)
     fCompCols: String; // Compiler Column Widths (comma sep)
     fMsgTabs: TTabPosition; // Editor Tabs
@@ -575,12 +595,11 @@ type
     fLangChange: boolean; // flag for language change
     fthemeChange: boolean; // did the theme change?
     fInterfaceFont: String; // UI font
+    fStyle: Integer; // the icons: 0 in color, 1 flat
     fInterfaceFontSize: integer; // UI font size
     fConsolePause: boolean; // pause console program after return
     fTerminalProgram: String; // terminal for console programs; '' picks one
     fShortenCompPaths: boolean; // shorten compiler paths in compiler log
-    fStyle: integer; // Delphi Style
-    fStyleChange: boolean;
 
     // TWindowPlacement parts
     fWindowState: TWindowState;
@@ -664,17 +683,13 @@ type
     destructor Destroy; override;
     procedure SettoDefaults; override;
     property LangChange: boolean read fLangChange write fLangChange;
-    property ThemeChange: boolean read fThemeChange write fThemeChange;
     property IsPortable: Boolean read FIsPortable write FIsPortable;
-    property StyleChange: boolean read fStyleChange write fStyleChange;
   published
     property Language: String read fLang write fLang;
-    property Theme: String read fTheme write fTheme;
     property First: boolean read fFirst write fFirst;
     property Splash: String read fSplash write fSplash;
     property MRUMax: integer read fMRUMax write fMRUMax;
     property ShortenCompPaths: boolean read fShortenCompPaths write fShortenCompPaths;
-    property Style: integer read FStyle write FStyle;
 
     //Execution
     property MinOnRun: boolean read fMinOnRun write fMinOnRun;
@@ -687,6 +702,7 @@ type
     property MsgTabs: TTabPosition read fMsgTabs write fMsgTabs;
     property InterfaceFont: String read fInterfaceFont write fInterfaceFont;
     property InterfaceFontSize: integer read fInterfaceFontSize write fInterfaceFontSize;
+    property Style: Integer read fStyle write fStyle;
     property ShowBars: boolean read fShowbars write fShowbars;
     property MultiLineTab: boolean read fMultiLineTab write fMultiLineTab;
 
@@ -943,8 +959,6 @@ begin
   fConsolePause := TRUE;
   fTerminalProgram := '';
   fShortenCompPaths := False;
-  fStyle := 0; // the colorful icon set; style 1 is the flat one. Themes come in phase 4b
-  fTheme := 'NewLook';
 
   // TODO: retrieve directly from visual editor
   fToolbarMain := TRUE;
@@ -975,6 +989,7 @@ begin
   // Heebo ships in Fonts/; without it use the desktop's font
   if Screen.Fonts.IndexOf('Heebo') <> -1 then begin
     fInterfaceFontSize := 10;
+  fStyle := 0;
     fInterfaceFont := 'Heebo';
   end else begin
     // On macOS too: the LCL draws a font's size at 96 dots an inch and Cocoa
@@ -1499,8 +1514,9 @@ begin
   sl.Add('GNU C++14=gnu++14');
   sl.Add('GNU C++17=gnu++17');
   sl.Add('GNU C++2a=gnu++2a');
+  sl.Add('GNU C++23=gnu++2b'); // last: projects save the position in this list
 
-  AddOption(ID_COPT_STD, ID_COPT_GRP_CODEGEN, True, True, False, 0, '-std=', sl);
+  AddOption(ID_COPT_STD, ID_COPT_GRP_CODEGEN, True, True, False, 0, STD_OPTION, sl);
 
   // Warnings
   AddOption(ID_COPT_WARNING, ID_COPT_GRP_WARN, True, True, False, 0, '-w', nil);
@@ -1608,6 +1624,56 @@ end;
 procedure TdevCompilerSet.SetOption(Option: PCompilerOption; Value: Integer);
 begin
   Option^.Value := Value;
+end;
+
+function TdevCompilerSet.StandardValue(Choice: Integer): String;
+var
+  Option: PCompilerOption;
+  Index: Integer;
+begin
+  Result := '';
+  if (Choice > 0) and FindOption(STD_OPTION, Option, Index) and (Choice < Option^.Choices.Count) then
+    Result := Option^.Choices.ValueFromIndex[Choice];
+end;
+
+function TdevCompilerSet.StandardChoice(const Value: String): Integer;
+var
+  Option: PCompilerOption;
+  Index: Integer;
+begin
+  if (Value <> '') and FindOption(STD_OPTION, Option, Index) then
+    for Result := 1 to Option^.Choices.Count - 1 do
+      if Option^.Choices.ValueFromIndex[Result] = Value then
+        Exit;
+  Result := 0;
+end;
+
+function TdevCompilerSet.CppCompilerPath: String;
+begin
+  Result := fgppName; // the user may have written it with its folder
+  if (ExtractFilePath(Result) = '') and (fBinDir.Count > 0) then
+    Result := IncludeTrailingPathDelimiter(fBinDir[0]) + Result;
+end;
+
+var
+  KnownStandards: TStringList; // "compiler|its date|standard" and 1 or 0
+
+function AcceptsCppStandard(const CppCompiler, Standard: String): Boolean;
+var
+  Key, Known: String;
+begin
+  // Without Apple's tools, /usr/bin/g++ is a stand-in that opens a window
+  if not FileExists(CppCompiler) or ((ExtractFileDir(CppCompiler) = '/usr/bin') and
+    not devPlatform.DeveloperToolsInstalled) then
+    Exit(False);
+  Key := CppCompiler + '|' + IntToStr(FileAge(CppCompiler)) + '|' + Standard;
+  Known := KnownStandards.Values[Key];
+  if Known = '' then begin
+    Known := IntToStr(Ord(Pos('#define __cplusplus ', RunAndGetOutput('"' + CppCompiler + '" -dM -E -x c++ ' +
+      STD_OPTION + Standard + ' /dev/null', ExtractFileDir(CppCompiler), nil, nil, False, True)) > 0));
+    KnownStandards.Values[Key] := Known;
+  end;
+  Result := Known = '1';
 end;
 
 function TdevCompilerSet.GetCompilerOutput(const BinDir, BinFile, Input: String): String;
@@ -2373,9 +2439,28 @@ begin
   end;
 end;
 
+// The big letter of the class mode is not a setting
 procedure TdevEditor.SaveSettings;
+var
+  Size, Gutter: Integer;
 begin
+  Size := fFont.Size;
+  Gutter := fGutterFont.Size;
+  if ClassMode then begin
+    fFont.Size := NormalSize;
+    fGutterFont.Size := NormalGutterSize;
+  end;
   devData.WriteObject('Editor', Self);
+  fFont.Size := Size;
+  fGutterFont.Size := Gutter;
+end;
+
+function TdevEditor.PaperSize: Integer;
+begin
+  Result := fFont.Size;
+  if ClassMode then
+    Result := NormalSize;
+  Result := Max(6, Result); // it may be 0, "default"
 end;
 
 procedure TdevEditor.SettoDefaults;
@@ -3025,6 +3110,12 @@ begin
 
   inherited;
 end;
+
+initialization
+  KnownStandards := TStringList.Create;
+
+finalization
+  KnownStandards.Free;
 
 end.
 

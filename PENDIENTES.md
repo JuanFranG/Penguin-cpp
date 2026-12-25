@@ -1,6 +1,28 @@
 # Seguimiento de Penguin cpp
 
-Última revisión: 2026-12-24. La última publicada es la 0.6.3 (`graphics.h` nativo, destino por programa y motor nuevo en macOS); su evidencia está en [QA 0.6.3](packaging/QA-0.6.3.md). La anterior es la 0.6.2, en [QA 0.6.2](packaging/QA-0.6.2.md). Antes, la 0.6.1, en [QA 0.6.1](packaging/QA-0.6.1.md). La 0.6.0 sigue documentada abajo; su etiqueta v0.6.0 corresponde al commit 5de57198d9f0db5a88d1b9be9a3d17182ead931a. La anterior 0.5.8 QoL queda conservada en el historial.
+Última revisión: 2026-12-24. En preparación: 0.6.4. La última publicada es la 0.6.3 (`graphics.h` nativo, destino por programa y motor nuevo en macOS); su evidencia está en [QA 0.6.3](packaging/QA-0.6.3.md). La anterior es la 0.6.2, en [QA 0.6.2](packaging/QA-0.6.2.md). Antes, la 0.6.1, en [QA 0.6.1](packaging/QA-0.6.1.md). La 0.6.0 sigue documentada abajo; su etiqueta v0.6.0 corresponde al commit 5de57198d9f0db5a88d1b9be9a3d17182ead931a. La anterior 0.5.8 QoL queda conservada en el historial.
+
+## Plan de la 0.6.4 — 2026-12-24 (en preparación, sin publicar)
+
+Petición del usuario: bloques 1, 2, 4 y 5 del [plan de la 0.7.0](docs/PLAN-0.7.0.md) como 0.6.4, sobre la 0.6.3 publicada. El resto lo decidirá con programas hechos en clase. Durante el trabajo pidió además: separar bien las listas de la barra, viñetas que digan para qué sirve cada una, la misma revisión en todas las ventanas e iconos sin mezclar, con los de color por defecto.
+
+| Bloque | Estado | Evidencia / qué falta |
+|---|---|---|
+| 1. Selector de C++ | Hecho, sin publicar | Lista en la barra con C++11 a C++23; cada compilador responde qué acepta (`AcceptsCppStandard`). C++17 por defecto en los tres. En un proyecto se guarda en el `.dev`, en la posición que ya usaba Embarcadero; C++23 va al final. Un `-std=` escrito a mano gana y se muestra. Los `.c` ya no reciben la opción de C++. Falta: el autocompletado sigue leyendo como C++11. |
+| 2. Funciones de siempre nativas | Hecho, sin publicar | `Compat/common/include/penguin/classic.h`, solo si el programa las llama y no las define. En C y C++, proyectos y exportación. ASan/UBSan en C90, C17, C++98 y C++17. **Corrección al plan:** `bits/stdc++.h` ya funcionaba dentro de Penguin en macOS y en el destino Windows; se midió con el compilador suelto. Se completó con las cabeceras que faltaban. |
+| 4. Plantillas de Windows | Hecho, sin publicar | `WinApp`, `WinAnim`, `FileEditor` y `MDIEditor`, en C y en C++, con LLVM en macOS y GCC en Linux. Las cuatro abren su ventana en el Wine de Penguin. La de `WinApp` salía vacía en Linux por las mayúsculas de un nombre: corregido. Nacen con destino Windows. Rediseñadas el 2026-12-25: estilos visuales, Segoe UI, alta resolución, UTF-8 y pestañas en lugar de ventanas interiores. |
+| 5. Modo clase | Hecho, sin publicar | Editor a 22, mensajes a 16 y consola a 22; vuelve al tamaño exacto y no se guarda. En macOS hubo que dar la letra a las tablas (`SetListLetters`): el LCL no lo hace. Terminal cambia solo esa ventana, no el perfil. Falta: verlo una persona en las terminales de Linux. |
+| Barras y ventanas | Hecho, sin publicar | `GuiAudit` mide también controles que se tocan, bordes casi alineados y botones sin viñeta: 744 vistas en macOS (español e inglés, claro y oscuro, letra 10 y 14) y 752 en Linux, sin incidencias. Las listas de macOS se dibujaban 3 puntos más anchas que los campos. |
+| Iconos | Hecho, sin publicar | Dos conjuntos completos, de color (por defecto) y planos, desde las mismas listas: ninguna ventana puede mezclarlos. Se eligen en Appearance. Dibujados para el de color: carpeta, globo, pelota y las dos A. Se retiran `ImageTheme.pas` y las colecciones Gnome y Blue, que nadie podía elegir. |
+| Linux como macOS | Hecho, sin publicar | Hoja de estilo de Qt5 y paleta neutra en `PenguinTheme`; las marcas están en `Icons/controls`. Si faltan, quedan las de Qt. Comprobado con capturas en X11 virtual (Docker). Falta: verlo en el Linux Mint real. |
+| Tamaños de ventana | Hecho, sin publicar | El usuario vio, con la ventana grande, las tiras de pestañas de macOS cortadas a la mitad: solo se recolocaban cuando el IDE estaba libre. Ahora siguen a sus páginas (`TPageTabStrip.FollowPages`). La bienvenida de macOS (`WelcomeTiles`, con desplazamiento) sirve también en Linux. Prueba a 1900, 1280 y 900 puntos en los dos sistemas. |
+| Instalación nueva | Corregido | El usuario vio «Cannot find the C++ compiler "/usr/bin/g++"». Un método nuevo, `CppCompiler`, tapaba a un parámetro con el mismo nombre dentro de un `with`. Renombrado a `CppCompilerPath`, con prueba. |
+| Documentos | Hecho, sin publicar | README, AGENTS, ARCHITECTURE, SECURITY, ROADMAP, Compat y empaquetado al día. `llms.txt` en la web para asistentes de IA; `check-site.py` vigila su versión. |
+| Lista de funciones | Hecho, sin publicar | Fallo heredado de Dev-C++: solo miraba archivos de proyectos, y con uno suelto quedaba vacía. Ahora tiene las clases y funciones del archivo en vista, cambia con la pestaña y dice qué es. |
+| Textos en español | Hecho, sin publicar | Más de 80 en inglés o equivocados, en las tres variantes. Los nombres y descripciones de las plantillas siguen en inglés. |
+| Publicación | Pendiente | Capturas de la guía y la web, QA-0.6.4, instaladores. Espera la decisión del usuario. |
+
+**Pruebas del 2026-12-25, con el código final:** macOS con programas Windows, 916; Linux ARM64 en Docker sin emular, 673 (sin programas Windows); Linux x64 emulado con LLVM, 833. Con GCC, 611 sin `ClassroomTests`: el emulador se atascó tres veces en el `fork` de esa parte, que sí pasó con LLVM y sin emular. Nativos, 202 de 202. Formularios, 9248 sin problemas. En una pasada con la máquina cargada falló el tiempo de «dormir» del perfil (0,1000 s, el límite es 0,1); a solas pasó.
 
 ## Plan de la 0.6.3 — 2026-12-24 (publicada)
 
@@ -49,7 +71,7 @@ La matriz con GCC agotó una vez el tiempo en `system_cmd` con tres baterías a 
 1. La prueba completa de adjuntar (`PENGUIN_ATTACH_ONLY=1`): 224 comprobaciones, 0 fallos.
 2. El flujo de trabajo de principio a fin: 10 etapas, 0 fallos.
 
-**Vigilar:** una pasada de integración con GCC en Docker se quedó parada una vez al ejecutar un programa nativo que ya había terminado. No se ha podido repetir; no se sabe si es de FPC, del emulador o de Penguin.
+**Explicado en la 0.6.4:** una pasada de integración con GCC en Docker se quedó parada una vez al ejecutar un programa nativo. Con la prueba corta se repite 3 de cada 9 veces en el Linux x64 emulado (Rosetta) y ninguna en 41 en Linux ARM64 sin emular: es del emulador, no de Penguin. Las pruebas nativas de Linux pasan a hacerse sin emulación.
 
 **Depurar en Docker con Rosetta no es posible:** toda excepción de procesador (`int3`, puntero nulo) corta el programa en ese Wine, también sin código de Penguin. Hay que usar la máquina virtual con núcleo propio.
 
@@ -336,7 +358,7 @@ Corrección del 2026-12-12 tras la captura del usuario: se eliminan los saltos m
 
 ## Ficha de transferencia a Claude
 
-El 2026-12-12 se generó localmente [la ficha técnica para Claude](FICHA_TECNICA_PENGUIN_CPP_PARA_CLAUDE_0.6.0.md): arquitectura, evolución, decisiones, evidencias, distribución, ejemplos y pendientes. Es una instantánea para adjuntar al otro asistente; no se ha enviado ni se ha modificado su memoria. La ficha no cambia el código ni los instaladores publicados.
+El 2026-12-12 se generó localmente la ficha técnica para Claude: arquitectura, evolución, decisiones, evidencias, distribución, ejemplos y pendientes. Es una instantánea para adjuntar al otro asistente; no se ha enviado ni se ha modificado su memoria. La ficha no cambia el código ni los instaladores publicados.
 
 ## Trabajo abierto
 

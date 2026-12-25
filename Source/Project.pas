@@ -132,7 +132,7 @@ type
     // same as raw text (to remember that the user trusted exactly that)
     procedure ListOwnCommands(Lines: TStrings; out Raw: String);
     procedure ResolveCompatibility;
-    function WindowsNeed(out Reason: String): TWindowsNeed;
+    function WindowsNeed(out Reason: String; Classic: TStrings = nil): TWindowsNeed;
     procedure LoadOptions;
     procedure SaveOptions;
     function SaveUnits: Boolean;
@@ -1232,7 +1232,7 @@ begin
 end;
 
 // The strongest need of the sources it compiles, and what causes it
-function TProject.WindowsNeed(out Reason: String): TWindowsNeed;
+function TProject.WindowsNeed(out Reason: String; Classic: TStrings): TWindowsNeed;
 var I: Integer; Dirs: TStringList; Found: String; Need: TWindowsNeed;
 begin
   Result := wnNone; Reason := '';
@@ -1244,7 +1244,7 @@ begin
       if fUnits[I].Compile and (Result < wnOnly) then begin
         Need := WindowsGameCore.WindowsNeed(fUnits[I].FileName, Dirs,
           ((fOptions.WindowsGame.Toolchain <> '') and (fOptions.WindowsGame.Runner <> '')) or
-          NativeCompatibilityReady(wnConsole, devDirs.Exec), Found);
+          NativeCompatibilityReady(wnConsole, devDirs.Exec), Found, Classic);
         if Need > Result then begin Result := Need; Reason := Found end;
       end;
   finally Dirs.Free end;
@@ -1558,6 +1558,12 @@ begin
         fOptions.Icon := '';
     end;
 
+    for s in aTemplate.Files.Split([';']) do begin
+      s2 := ExtractFilePath(aTemplate.FileName) + ExtractFileName(s);
+      if (s <> '') and FileExists(s2) and not FileExists(Directory + ExtractFileName(s)) then
+        CopyFile(s2, Directory + ExtractFileName(s));
+    end;
+
     // Add list of files
     if aTemplate.Version > 0 then begin
       for I := 0 to pred(aTemplate.UnitCount) do begin
@@ -1581,6 +1587,9 @@ begin
           s2 := ValidateFile(s, ExtractFilePath(aTemplate.FileName)); // next to the template
           if s2 <> '' then begin
             Editor.Text.Lines.LoadFromFile(s2);
+            // Known before its files are saved: nothing to ask
+            if WindowsGameCore.WindowsNeed(s2, nil, False, s) = wnOnly then
+              fOptions.WindowsGame.Mode := cmWindows;
           end else if s <> '' then begin
             s := StringReplace(s, '#13#10', #13#10, [rfReplaceAll]);
             Editor.InsertString(s, FALSE);

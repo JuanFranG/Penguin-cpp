@@ -1,0 +1,9 @@
+/* The commands of the menu and the keyboard, for main and resource.rc */
+#define CMD_NEW      101
+#define CMD_OPEN     102
+#define CMD_SAVE     103
+#define CMD_SAVE_AS  104
+#define CMD_EXIT     105
+#define CMD_ABOUT    106
+
+#define ID_EDITOR    200

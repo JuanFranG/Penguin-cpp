@@ -176,6 +176,15 @@ por APT; código, recursos y datos de desenrollado se conservan. No instala
 alternativas globales. Las dependencias corresponden a Ubuntu 24.04/Mint 22;
 otras distribuciones requieren validación independiente.
 
+## Orden de una publicación
+
+1. Versión, `changelog`, notas, QA, documentos, capturas y web. `check-release.py`, `check-manual.py` y `check-site.py` en verde.
+2. Commit en `main` y esperar los tres flujos. No uses `[skip ci]` en el commit que se etiqueta.
+3. Etiqueta `v<versión>`: *Release* compila el `.deb`, actualiza el repositorio APT y crea el borrador. La web se publica en ese mismo paso.
+4. Subir al borrador `Penguin-cpp-<versión>-arm64.dmg`, las fuentes, los ejemplos y los avisos, y el archivo de fuentes que nombra `Compat/redistribution-lock.json`. Si el motor no cambia, es el mismo de la versión anterior, con su nombre.
+5. Lanzar *Complete macOS release* desde `main`: añade el `.pkg` y el DMG completo.
+6. `SHA256SUMS.txt`, comprobar y publicar el borrador.
+
 ## PKG y DMG completos desde Actions
 
 `Complete macOS release` se ejecuta manualmente sobre un borrador existente.

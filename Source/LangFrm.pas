@@ -33,12 +33,10 @@ type
     grpLanguages: TGroupBox;
     lblLangInfo: TLabel;
     grpThemes: TGroupBox;
-    cmbTheme: TComboBox;
     FinishPanel: TPanel;
     Finish2: TLabel;
     Finish3: TLabel;
     cmbColors: TComboBox;
-    lblTheme: TLabel;
     lblColor: TLabel;
     Finish1: TLabel;
     synExample: TSynEdit;
@@ -46,13 +44,11 @@ type
     lblEditInfo: TLabel;
     lblFont: TLabel;
     cmbFont: TComboBox;
-    VirtualImageTheme: TImage;
     procedure OkBtnClick(Sender: TObject);
     procedure ColorChange(Sender: TObject);
     procedure FormShow(Sender: TObject);
     procedure FormClose(Sender: TObject; var Action: TCloseAction);
     procedure FontChange(Sender: TObject);
-    procedure cmbThemeChange(Sender: TObject);
     procedure cmbFontDrawItem(Control: TWinControl; Index: Integer; Rect: TRect; State: TOwnerDrawState);
     procedure HandleLangPanel;
     procedure HandleEditPanel;
@@ -63,7 +59,7 @@ type
 implementation
 
 uses DialogLayout,
-  MultiLangSupport, DataFrm, devCFG, Utils, MacSupport, main, Version, ImageTheme, SynEditTypes, SynEditCompat;
+  MultiLangSupport, DataFrm, devCFG, Utils, MacSupport, main, Version, SynEditTypes, SynEditCompat;
 
 {$R *.lfm}
 
@@ -72,7 +68,6 @@ begin
   grpThemes.Caption := Lang[ID_LANGFORM_SELECTTHEME];
   lblFont.Caption := Lang[ID_LANGFORM_FONT];
   lblColor.Caption := Lang[ID_LANGFORM_COLOR];
-  lblTheme.Caption := Lang[ID_LANGFORM_ICONS];
   lblEditInfo.Caption := Lang[ID_LANGFORM_THEMCHANGEHINT];
   Finish1.Caption := Lang[ID_LANGFORM_FINISH1];
   Finish2.Caption := Lang[ID_LANGFORM_FINISH2];
@@ -127,11 +122,6 @@ begin
   OkBtn.ModalResult := mrOK;
   EditPanel.Visible := false;
   FinishPanel.Visible := true;
-  //devData.ThemeChange := true;
-  //devData.Theme := cmbIcons.Items[cmbIcons.ItemIndex];
-  devData.Theme := 'NewLook';
-  devData.Style := cmbTheme.ItemIndex;
-  devData.StyleChange := True;
 end;
 
 procedure TLangForm.OkBtnClick(Sender: TObject);
@@ -154,9 +144,6 @@ begin
 
   // Set demo caret
   synExample.CaretXY := BufferCoord(11, 5);
-
-  // Interface themes
-  cmbTheme.ItemIndex := devData.Style;
 
   // Editor colors
   cmbColors.ItemIndex := 1; // Classic Plus
@@ -222,16 +209,6 @@ end;
 procedure TLangForm.FormClose(Sender: TObject; var Action: TCloseAction);
 begin
   Action := caFree;
-end;
-
-procedure TLangForm.cmbThemeChange(Sender: TObject);
-begin
-  {if cmbIcons.ItemIndex = 1 then
-    tbExample.Images := dmMain.MenuImages_Gnome
-  else if cmbIcons.ItemIndex = 2 then
-    tbExample.Images := dmMain.MenuImages_Blue
-  else
-    tbExample.Images := dmMain.MenuImages_NewLook;}
 end;
 
 procedure TLangForm.cmbFontDrawItem(Control: TWinControl; Index: Integer; Rect: TRect; State: TOwnerDrawState);

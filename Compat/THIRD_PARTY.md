@@ -1,6 +1,6 @@
 # Componentes de terceros y distribución
 
-Revisión documental del 13 de noviembre de 2026. Esta lista no autoriza por
+Revisión documental del 13 de noviembre de 2026, con el estado de la 0.6.4. Esta lista no autoriza por
 sí misma la redistribución de un paquete ni sustituye la revisión del acuerdo
 de la versión concreta. Dar crédito no reemplaza los permisos de licencia.
 
@@ -24,8 +24,8 @@ comprueban por SHA-256 en [build-graphics.sh](native/build-graphics.sh):
 | SDL3 | zlib | Conservar avisos; identificar cambios; no atribuirse la autoría original. Tiene renderer Metal. |
 | Wine | LGPL-2.1-or-later | Conservar licencia y avisos y satisfacer las obligaciones aplicables sobre fuentes y cambios al redistribuir el motor. No basta enlazar al sitio del autor. |
 | FEX | MIT | Conservar aviso de copyright y licencia. Una adaptación o dependencia puede tener condiciones adicionales. |
-| DXMT actual | LGPL-2.1-or-later | Revisar la versión exacta y sus fuentes; las versiones antiguas no tienen necesariamente la misma licencia. Solo se evaluó como candidato, no se integró. |
-| MetalSharp Wine: material propio | AGPL-3.0 según el repositorio | No asumir que la licencia de sus scripts cubre todos los componentes del paquete; su distribución mezcla licencias abiertas y redistribuibles propietarios. El perfil curado `penguin-windows-foss-1` se publica con fuentes, recetas y avisos; ver [revisión específica](REDISTRIBUTION.md). |
+| DXMT actual | LGPL-2.1-or-later | Revisar la versión exacta y sus fuentes; las versiones antiguas no tienen necesariamente la misma licencia. Se evaluó como candidato; el motor 17.0 lleva Mullion, derivado suyo, revisado en [REDISTRIBUTION.md](REDISTRIBUTION.md). |
+| MetalSharp Wine: material propio | AGPL-3.0 según el repositorio | No asumir que la licencia de sus scripts cubre todos los componentes del paquete; su distribución mezcla licencias abiertas y redistribuibles propietarios. El perfil curado `penguin-windows-foss-2` se publica con fuentes, recetas y avisos; ver [revisión específica](REDISTRIBUTION.md). |
 
 ## Componentes propietarios: resultado de la revisión
 
@@ -78,7 +78,9 @@ cuando la licencia exacta lo autorice.
 - Microsoft: https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files
 - Metal Shader Converter: https://developer.apple.com/metal/shader-converter/
 
-## LLVM-MinGW test toolchain
+## LLVM-MinGW (nota de noviembre de 2026)
+
+Este apartado describe las primeras pruebas. Desde la 0.5.0 el compilador va en los paquetes.
 
 The compilation tests use upstream LLVM-MinGW 20261104, macOS universal/UCRT,
 from https://github.com/mstorsjo/llvm-mingw/releases/tag/20261104 .

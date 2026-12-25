@@ -1,6 +1,6 @@
 # `graphics.h`
 
-Estado: en modo Windows desde la 0.6.2; también nativo en macOS y Linux desde la 0.6.3 (en preparación). Implementación propia con licencia MIT. El dibujo es común a todos, en [bgi.h](common/include/penguin/bgi.h); la ventana, las letras, las imágenes y los diálogos son de cada sistema: [Windows](windows/include/graphics.h) y [macOS y Linux](native/graphics/bgi.c). El código no contiene partes de WinBGIm ni de Borland. Se usa con `#include <graphics.h>`, sin `-lbgi`. Penguin recomienda el sistema en el que estás; si el programa usa también `windows.h`, Windows.
+Estado: en modo Windows desde la 0.6.2; también nativo en macOS y Linux desde la 0.6.3. Implementación propia con licencia MIT. El dibujo es común a todos, en [bgi.h](common/include/penguin/bgi.h); la ventana, las letras, las imágenes y los diálogos son de cada sistema: [Windows](windows/include/graphics.h) y [macOS y Linux](native/graphics/bgi.c). El código no contiene partes de WinBGIm ni de Borland. Se usa con `#include <graphics.h>`, sin `-lbgi`. Penguin recomienda el sistema en el que estás; si el programa usa también `windows.h`, Windows.
 
 ## Cobertura
 

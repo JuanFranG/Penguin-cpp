@@ -28,7 +28,7 @@ for language, page, prefix in [('en', manual/'index.html', ''), ('es', manual/'e
         width, height = struct.unpack('>II', data[16:24])
         controls = ''.join('<dt translate="no">'+e(k)+'</dt><dd>'+e(v)+'</dd>' for k,v in item['controls'])
         src = prefix+'assets/windows/'+item['image']
-        alt = item['title'] + (' en Penguin cpp 0.6.3 para macOS, con la interfaz en inglés.' if language == 'es' else ' in Penguin cpp 0.6.3 on macOS, with the English interface.')
+        alt = item['title'] + (' en Penguin cpp 0.6.4 para macOS, con la interfaz en inglés.' if language == 'es' else ' in Penguin cpp 0.6.4 on macOS, with the English interface.')
         caption = 'Abrir captura a tamaño completo' if language == 'es' else 'Open full-size screenshot'
         interface = 'Interfaz en inglés' if language == 'es' else 'English UI'
         open_label = 'Abrir:' if language == 'es' else 'Open:'

@@ -1499,7 +1499,7 @@ begin
   if MinutesDelay.Position = 1 then
     SaveInterval.Caption := Lang[ID_EOPT_AUTOSAVEINTERNAL] + ' ' + IntToStr(MinutesDelay.Position) + ' minute'
   else
-    SaveInterval.Caption := Lang[ID_EOPT_AUTOSAVEINTERNAL] + ' ' + IntToStr(MinutesDelay.Position) + ' minutes';
+    SaveInterval.Caption := Lang[ID_EOPT_AUTOSAVEINTERNAL] + ' ' + Format(Lang[80330], [MinutesDelay.Position]);
 end;
 
 procedure TEditorOptForm.cbSymbolCompleteClick(Sender: TObject);

@@ -764,9 +764,9 @@ object EditorOptForm: TEditorOptForm
             OnClick = btnAddClick
           end
           object btnRemove: TButton
-            Left = 382
+            Left = 384
             Top = 77
-            Width = 80
+            Width = 78
             Height = 24
             Caption = 'Remove'
             TabOrder = 1

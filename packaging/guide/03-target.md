@@ -24,6 +24,11 @@ El destino está en la barra de herramientas, junto a la lista de compiladores. 
 
 @shot guide/graphics-native | [rebote.cpp](../../examples/windows-graphics/rebote.cpp) como programa de macOS: no necesita el entorno Windows.
 
+## Elige el estándar de C++
+La última lista de la barra tiene C++11, 14, 17, 20 y 23. Solo salen los que acepta tu compilador: Clang en macOS, GCC en Linux y el incluido para Windows. Si no eliges, es C++17 en los tres, así que un ejercicio compila igual en cualquiera. En un proyecto, la elección se guarda con él.
+
+`itoa`, `strrev`, `strupr`, `strlwr` y `stricmp`, que solo trae Windows, también funcionan en macOS y Linux.
+
 ## Entrega tu programa a otra persona
 1. Elige **File → Export → For another computer**.
 2. Marca dónde se va a usar.
@@ -52,6 +57,11 @@ The first time you open or compile a program, Penguin asks which computer it is 
 If you are not sure, press {{Enter}}: the recommended option works.
 
 > *Use it for my new programs until I close Penguin* skips the question for the other new programs of today. When you open Penguin again, it asks again.
+
+## Choose the C++ standard
+The last list of the toolbar has C++11, 14, 17, 20 and 23. It only shows the ones your compiler accepts: Clang on macOS, GCC on Linux and the included one for Windows. If you do not choose, it is C++17 in all three, so an exercise builds the same in any of them. In a project, the choice is saved with it.
+
+`itoa`, `strrev`, `strupr`, `strlwr` and `stricmp`, which only Windows brings, also work on macOS and Linux.
 
 ## Change your mind
 The target is in the toolbar, beside the compiler list. Change it there and press {{F11}}. *Automatic* lets Penguin decide from the headers that you use.

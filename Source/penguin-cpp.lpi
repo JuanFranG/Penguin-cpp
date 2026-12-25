@@ -13,12 +13,15 @@
       <Icon Value="0"/>
       <Scaled Value="True"/>
       <ResourceType Value="res"/>
-      <Resources Count="5">
+      <Resources Count="8">
         <Resource_0 FileName="$(ProjPath)Images/IconLists/SVGImageListMenuStyle.png" Type="RCDATA" ResourceName="ICONS_MENU"/>
         <Resource_1 FileName="$(ProjPath)Images/IconLists/SVGImageListProjectStyle.png" Type="RCDATA" ResourceName="ICONS_PROJECT"/>
         <Resource_2 FileName="$(ProjPath)Images/IconLists/SVGImageListClassStyle.png" Type="RCDATA" ResourceName="ICONS_CLASS"/>
-        <Resource_3 FileName="$(ProjPath)Images/IconLists/SVGImageListMessageStyle.png" Type="RCDATA" ResourceName="ICONS_MESSAGE"/>
-        <Resource_4 FileName="$(ProjPath)Images/IconLists/SVGIconImageWelcomeScreen.png" Type="RCDATA" ResourceName="ICONS_WELCOME"/>
+        <Resource_3 FileName="$(ProjPath)Images/IconLists/SVGIconImageWelcomeScreen.png" Type="RCDATA" ResourceName="ICONS_WELCOME"/>
+        <Resource_4 FileName="$(ProjPath)Images/IconLists/ColorMenu.png" Type="RCDATA" ResourceName="ICONS_COLOR_MENU"/>
+        <Resource_5 FileName="$(ProjPath)Images/IconLists/ColorProject.png" Type="RCDATA" ResourceName="ICONS_COLOR_PROJECT"/>
+        <Resource_6 FileName="$(ProjPath)Images/IconLists/ColorClass.png" Type="RCDATA" ResourceName="ICONS_COLOR_CLASS"/>
+        <Resource_7 FileName="$(ProjPath)Images/IconLists/ColorWelcome.png" Type="RCDATA" ResourceName="ICONS_COLOR_WELCOME"/>
       </Resources>
     </General>
     <BuildModes>

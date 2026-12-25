@@ -51,6 +51,7 @@ type
    fTemplate: TMemIniFile;
    fVersion: integer;
    function GetUnitCount: integer;
+   function GetFiles: String;
    function GetOldData: TTemplateRec;
    function GetUnit(index: integer): TTemplateUnit;
    procedure SetUnit(index: integer; value: TTemplateUnit);
@@ -58,7 +59,7 @@ type
   public
    constructor Create;
    destructor Destroy; override;
-   procedure ReadTemplateFile(const FileName: String; const TypeImage: string = 'svg');
+   procedure ReadTemplateFile(const FileName: String);
    function AddUnit: integer;
    procedure RemoveUnit(const index: integer);
    property Category: String read fCategory write fCategory;
@@ -68,6 +69,7 @@ type
    property Options: TProjOptions read fOptions write fOptions;
    property Icon: String read fIcon write fIcon;
    property UnitCount: integer read GetUnitCount;
+   property Files: String read GetFiles; // others for the project folder: a.bmp;b.bmp
    property Units[index: integer]: TTemplateUnit read GetUnit write SetUnit;
    property OldData: TTemplateRec read GetOldData write SetOldData;
    property Version: integer read fVersion write fVersion;
@@ -97,7 +99,7 @@ begin
 	inherited;
 end;
 
-procedure TTemplate.ReadTemplateFile(const FileName: String; const TypeImage: string = 'svg');
+procedure TTemplate.ReadTemplateFile(const FileName: String);
 begin
   if assigned(fTemplate) then fTemplate.Free;
   if FileExists(FileName) then
@@ -121,7 +123,7 @@ begin
 
      // template info
      fDesc:= ReadString(cTemplate, 'Description', '');
-     fIcon:= ReadString(cTemplate, TypeImage, '');
+     fIcon:= ReadString(cTemplate, 'svg', ReadString(cTemplate, 'Icon', ''));
      fCategory:= ReadString(cTemplate, 'Category', '');
      if fCategory = '' then
        fCategory:= ReadString(cTemplate, 'Catagory', ''); // support the old format too
@@ -130,7 +132,7 @@ begin
      // read old style
      if (fVersion <= 0) then
       begin
-        fOptions.Icon:= ReadString(cProject, TypeImage, '');
+        fOptions.Icon:= ReadString(cProject, 'Icon', ''); // of its .exe
         if ReadBool(cProject, 'Console', FALSE) then
          fOptions.typ:= dptCon
         else
@@ -147,7 +149,7 @@ begin
       end
      else // read new style
       begin
-        fOptions.Icon:= ReadString(cProject, TypeImage, '');
+        fOptions.Icon:= ReadString(cProject, 'Icon', ''); // of its .exe
         fOptions.typ:= ReadInteger(cProject, 'Type', 0); // default = gui
         fOptions.Objfiles.DelimitedText := ReadString(cProject, 'ObjFiles', '');
         fOptions.Includes.DelimitedText:= ReadString(cProject, 'Includes', '');
@@ -293,6 +295,13 @@ begin
 			fTemplate.WriteString(section, 'CppName', value.CppName);
 		end;
 	end;
+end;
+
+function TTemplate.GetFiles: String;
+begin
+  Result := '';
+  if Assigned(fTemplate) then
+    Result := fTemplate.ReadString(cProject, 'Files', '');
 end;
 
 function TTemplate.GetUnitCount: integer;

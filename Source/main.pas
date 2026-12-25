@@ -214,6 +214,9 @@ type
     actEditorOptions: TAction;
     actConfigTools: TAction;
     actFullScreen: TAction;
+    actClassMode: TAction;
+    ClassModeItem: TMenuItem;
+    ClassModeBtn: TToolButton;
     actNext: TAction;
     actPrev: TAction;
     actAbout: TAction;
@@ -613,6 +616,7 @@ type
     procedure actProjectManagerExecute(Sender: TObject);
     procedure actStatusBarExecute(Sender: TObject);
     procedure actFullScreenExecute(Sender: TObject);
+    procedure actClassModeExecute(Sender: TObject);
     procedure actNextExecute(Sender: TObject);
     procedure actPrevExecute(Sender: TObject);
     procedure actCompOptionsExecute(Sender: TObject);
@@ -874,17 +878,18 @@ type
     fCompiler: TCompiler;
     fParserTarget: String;            // the Windows compiler and headers that the parser reads, '' native
     cmbTarget: TComboBox; // the computer the program is for, beside the compilers
+    cmbStandard: TComboBox; // C++11, C++14... for the program in view
+    fToolbarFile: String; // of the lists of classes and functions, without a project
+    fPanelHeights: array[0..4] of Integer; // letters before the class mode
     fPendingFileChanges: TStringList; // file and what happened to it, while another dialog is open
     fTargetAsked: TStringList; // programs left for the compilation, or confirmed, in this session
     fTargetQueued: Boolean;
     fParserSet: TdevCompilerSet;      // what that compiler answered
     fUpdatePending: Boolean;
     fZoomDelta: Integer; // wheel turned towards the next zoom step
-{$IFDEF DARWIN}
     fWelcomeScroll: TScrollBox;
     fWelcomeContent: TPanel;
-{$ENDIF}
-    fWelcomeTiles: array of TWelcomeTile; // macOS: the welcome buttons, drawn by WelcomeTiles
+    fWelcomeTiles: array of TWelcomeTile; // the welcome buttons, drawn by WelcomeTiles
     fEditorList: TEditorList;
     fPanelPalette: TPanelPalette;
     fInstanceTimer: TTimer; // polls devInstance for files from other starts
@@ -915,6 +920,8 @@ type
     function PrepareForClean(ForcedCompileTarget: TTarget = ctInvalid): Boolean;
     procedure ProjectWindowClose(Sender: TObject; var Action: TCloseAction);
     procedure BuildOpenWith;
+    function InClassesToolbar(Statement: PStatement): Boolean;
+    function SingleFileInView: String;
     procedure RebuildClassesToolbar;
     procedure PrepareDebugger;
     procedure DebugWindowsProgram(const Exe: String);
@@ -923,9 +930,6 @@ type
     procedure UpdateClassBrowsing;
     function ParseParameters: Integer;
     //procedure Delphi Style
-    procedure LoadStyle;
-    procedure LoadThemeStyle;
-    procedure LoadTheme;
 
     //Procedure New Screen
     procedure GetProjectHistory;
@@ -945,6 +949,10 @@ type
   public
     procedure RequestUpdate(Data: PtrInt);
     procedure ZoomEditors(WheelDelta: Integer);
+    procedure SetEditorsSize(Size, GutterSize: Integer);
+    procedure SetClassMode(Value: Boolean);
+    procedure LoadIcons;
+    procedure QueueFitToolbars;
     procedure PinchEditors(Magnification: Double);
     procedure EvaluateInputKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     function EvaluateTyped: Boolean;
@@ -969,6 +977,9 @@ type
     procedure AskOpenedTarget(Data: PtrInt);
     procedure UpdateTargetSelector;
     procedure cmbTargetChange(Sender: TObject);
+    function CurrentStandard(out Typed: Boolean): String;
+    procedure UpdateStandardSelector;
+    procedure cmbStandardChange(Sender: TObject);
     procedure UpdateCompilerList;
     function GetCompileTarget: TTarget;
     procedure UpdateAppTitle;
@@ -1002,69 +1013,13 @@ implementation
 
 uses
   ErrorLog, MacSupport, PageTabs, Math, IniFiles, Clipbrd, MultiLangSupport, Version, DataFrm, NewProjectFrm, AboutFrm, PrintFrm,
-  CompOptionsFrm, EditorOptFrm, IncrementalFrm, EnviroFrm, SynEdit, ImageTheme, SynEditKeyCmds, Types, FindFrm, ProjectTypes, devExec, NewTemplateFrm, FunctionSearchFrm,
+  CompOptionsFrm, EditorOptFrm, IncrementalFrm, EnviroFrm, SynEdit, SynEditKeyCmds, Types, FindFrm, ProjectTypes, devExec, NewTemplateFrm, FunctionSearchFrm,
   NewFunctionFrm, NewVarFrm, NewClassFrm, ProfileAnalysisFrm, FilePropertiesFrm, AddToDoFrm,
   ViewToDoFrm, CPUFrm, TipOfTheDayFrm, WindowListFrm, RemoveUnitFrm,
   ParamsFrm, ProcessListFrm, SynEditHighlighter, devPlatform, SynEditCompat, LCLProc,
   EditorPrint, PdfPrint, ToolRunner, ProgramExport, ProgramExportFrm, WindowsResources, crc, devInstance, PenguinTheme, FileCtrl;
 
 {$R *.lfm}
-
-procedure TMainForm.LoadTheme;
-begin
-  //if devImageThemes.IndexOf(devData.Theme) = -1 then
-    //devData.Theme := devImageThemes.Themes[0].Title; // 0 = New look (see ImageTheme.pas)
-
-  // make sure the theme in question is in the list
-  //if devImageThemes.IndexOf(devData.Theme) <> -1 then begin
-    //devImageThemes.ActivateTheme(devData.Theme);
-
-    with devImageThemes do begin
-      // Misc items images
-      ActionList.Images := CurrentTheme.MenuImages;
-      MainMenu.Images := CurrentTheme.MenuImages;
-      MessageControl.Images := CurrentTheme.MenuImages;
-
-      // Set toolbar images
-      tbMain.Images := CurrentTheme.MenuImages;
-      tbCompile.Images := CurrentTheme.MenuImages;
-      tbProject.Images := CurrentTheme.MenuImages;
-      tbClasses.Images := CurrentTheme.MenuImages;
-      tbedit.Images := CurrentTheme.MenuImages;
-      tbSearch.Images := CurrentTheme.MenuImages;
-      tbSpecials.Images := CurrentTheme.MenuImages;
-      tbCompilers.Images := CurrentTheme.MenuImages;
-
-      // Set left control images
-      ProjectView.Images := CurrentTheme.ProjectImages;
-      ClassBrowser.Images := CurrentTheme.BrowserImages;
-      DebugView.Images := CurrentTheme.MenuImages;
-
-      // Set left control and editor popup images
-      ProjectPopup.Images := CurrentTheme.MenuImages;
-      UnitPopup.Images := CurrentTheme.MenuImages;
-      FolderPopup.Images := CurrentTheme.MenuImages;
-      BrowserPopup.Images := CurrentTheme.MenuImages;
-      DebugPopup.Images := CurrentTheme.MenuImages;
-      EditorPopup.Images := CurrentTheme.MenuImages;
-
-      //Set Welcome Screen
-      //ButtonNewDocument.Images := CurrentTheme.MenuImages;
-      ButtonNewDocument.ImageIndex := -1;
-      //ButtonNewDocument.ImageAlignment := TImageAlignment(0);
-      //ButtonOpenDocument.Images :=  CurrentTheme.MenuImages;
-      ButtonOpenDocument.ImageIndex := -1; //4
-      //ButtonOpenDocument.ImageAlignment := TImageAlignment(0);
-      //ButtonOptions.Images := CurrentTheme.MenuImages;
-      ButtonOptions.ImageIndex := -1; //37
-      //ButtonOptions.ImageAlignment := TImageAlignment(0);
-      ButtonChangeTheme.ImageIndex := -1;
-      ButtonChangeFont.ImageIndex := -1;
-      ButtonChangeLanguage.ImageIndex := -1;
-    end;
-    LoadStyle;
-  //end;
-end;
 
 procedure TMainForm.FormClose(Sender: TObject; var Action: TCloseAction);
 begin
@@ -1170,7 +1125,6 @@ begin
   FreeAndNil(fLogOutputRawData);
   FreeAndNil(fTools);
   FreeAndNil(fAutoSaveTimer);
-  FreeAndNil(devImageThemes);
   FreeAndNil(fEditorList);
   FreeAndNil(fCompiler);
   FreeAndNil(fTargetAsked);
@@ -1395,6 +1349,8 @@ begin
   actClangFormatOptions.Caption := Lang[ID_FORMATTER_MENU];
 
   // Window menu
+  actClassMode.Caption := Lang[80321];
+  actClassMode.Hint := Lang[80322];
   if devData.FullScreen then
     actFullScreen.Caption := Lang[ID_ITEM_FULLSCRBACK]
   else
@@ -1464,6 +1420,14 @@ begin
   CompSheet.Caption := Lang[ID_SHEET_COMP];
   cmbTarget.Hint := Lang[80250];
   cmbTarget.ShowHint := True;
+  cmbStandard.Hint := Lang[80320];
+  cmbStandard.ShowHint := True;
+  cmbCompilers.Hint := Lang[80323];
+  cmbCompilers.ShowHint := True;
+  cmbClasses.Hint := Lang[80324];
+  cmbClasses.ShowHint := True;
+  cmbMembers.Hint := Lang[80325];
+  cmbMembers.ShowHint := True;
   cmbTarget.Items.Text := Lang[80251] + LineEnding + TargetName(ptHost) + LineEnding + TargetName(ptWindows) +
     LineEnding + TargetName(ptOther); // in the order of TProgramTarget
   UpdateTargetSelector;
@@ -1511,12 +1475,10 @@ begin
   LeftProjectSheet.Caption := Lang[ID_LP_PROJECT];
   LeftClassSheet.Caption := Lang[ID_LP_CLASSES];
   LeftDebugSheet.Caption := Lang[ID_SHEET_DEBUG];
-{$IFDEF DARWIN}
   Canvas.Font.Assign(LeftPageControl.Font);
   Canvas.Font.Style := [fsBold];
   LeftPageControl.Constraints.MinWidth := Canvas.TextWidth(LeftProjectSheet.Caption) +
     Canvas.TextWidth(LeftClassSheet.Caption) + Canvas.TextWidth(LeftDebugSheet.Caption) + 84;
-{$ENDIF}
 
   //Welcome Screen
   ButtonNewDocument.Caption := Lang[ID_ITEM_NEWDOCUMENT];
@@ -2860,6 +2822,7 @@ var
   I: integer;
   e1, e2: TEditor;
 begin
+  SetClassMode(False); // the size shown there is the normal one
   with TEditorOptForm.Create(nil) do try
     ShowModal;
     //if ShowModal = mrOk then begin
@@ -3645,9 +3608,6 @@ begin
         LoadText;
       end;
 
-      // Load new icons, also only if we have to
-      //if devData.ThemeChange then
-        //Loadtheme;
       Shortcuts.Filename := devDirs.Config + DEV_SHORTCUTS_FILE;
 
       // Rebuild recent file list (max count could have changed
@@ -3656,17 +3616,6 @@ begin
   finally
     Close;
   end;
-      //Load Delphi Style
-      if devData.StyleChange then
-      begin
-        if devData.Style > 0 then
-        begin
-          LoadThemeStyle;
-          LoadStyle;
-        end
-        else
-          Loadtheme;
-      end;
 end;
 
 procedure TMainForm.actUpdatePageCount(Sender: TObject);
@@ -4213,7 +4162,6 @@ begin
     end;
   ToolbarDock.ReAlign;
 
-{$IFDEF DARWIN}
   // Start from a compact compiler selector on every resize, so a previously
   // maximized width cannot force extra rows when the window gets smaller.
   // Navigation occupies its own full-width row; the compiler fills the rest
@@ -4222,25 +4170,21 @@ begin
   tbCompilers.AutoSize := False;
   tbClasses.AutoSize := False;
   if tbCompilers.Visible then begin
-    cmbCompilers.Width := Min(250, Max(1, Right - cmbTarget.Width - 6));
-    cmbTarget.Left := cmbCompilers.Width + 4;
-    tbCompilers.Width := cmbTarget.Left + cmbTarget.Width + 2;
+    cmbCompilers.Width := Min(250, Max(1, Right - cmbTarget.Width - cmbStandard.Width - 14));
+    tbCompilers.Width := cmbCompilers.Width + cmbTarget.Width + cmbStandard.Width + 14; // two gaps of 6
   end;
   if tbClasses.Visible then begin
-    cmbClasses.Width := Max(1, (Right - 2) div 2);
-    cmbMembers.Left := cmbClasses.Width;
-    cmbMembers.Width := Max(1, Right - 2 - cmbClasses.Width);
+    cmbClasses.Width := Max(1, (Right - 8) div 2);
+    cmbMembers.Width := Max(1, Right - 8 - cmbClasses.Width);
     tbClasses.Width := Right;
   end;
   ToolbarDock.ReAlign;
   if tbCompilers.Visible then begin
     Right := Max(1, ToolbarDock.ClientWidth - tbCompilers.Left - 4);
-    cmbCompilers.Width := Max(1, Right - cmbTarget.Width - 6);
-    cmbTarget.Left := cmbCompilers.Width + 4;
+    cmbCompilers.Width := Max(1, Right - cmbTarget.Width - cmbStandard.Width - 14);
     tbCompilers.Width := Right;
     ToolbarDock.ReAlign;
   end;
-{$ENDIF}
 
   Bottom := 0;
   for I := 0 to ToolbarDock.ControlCount - 1 do
@@ -4657,6 +4601,123 @@ begin
     Exit;
   cmbTarget.Enabled := TargetProgram(FileName, ProgramName) and not fCompiler.Compiling;
   cmbTarget.ItemIndex := Ord(CurrentTarget);
+  UpdateStandardSelector;
+end;
+
+// The value of -std= for what would be compiled now. Typed: it is written in the
+// extra commands, which go after the options and win
+function TMainForm.CurrentStandard(out Typed: Boolean): String;
+var
+  CompilerSet: TdevCompilerSet;
+  Commands: String;
+  P: Integer;
+begin
+  Result := '';
+  Commands := '';
+  CompilerSet := devCompilerSets.CompilationSet;
+  if Assigned(CompilerSet) then begin
+    // The Windows compiler does not get the commands of this set
+    if CompilerSet.AddtoComp and (CurrentTarget <> ptWindows) then
+      Commands := CompilerSet.CompOpts;
+    if GetCompileTarget = ctProject then begin
+      Result := CompilerSet.StandardValue(fProject.GetCompilerOption(STD_OPTION));
+      Commands := Commands + ' ' + StringReplace(fProject.Options.CppCompilerCmd, '_@@_', ' ', [rfReplaceAll]);
+    end else
+      Result := CompilerSet.StandardValue(CompilerSet.GetOption(STD_OPTION));
+  end;
+  P := RPos(STD_OPTION, Commands);
+  Typed := P > 0;
+  if Typed then
+    Result := ExtractWord(1, Copy(Commands, P + Length(STD_OPTION), MaxInt), [' ', #9, #10, #13, '"', ''''])
+  else if Pos('++', Result) = 0 then
+    Result := DEFAULT_CPP_STANDARD; // the same as TCompiler.GetCompileParams
+end;
+
+procedure TMainForm.UpdateStandardSelector;
+var
+  Names: TStringList;
+  Value, CppCompiler, C, Cxx: String;
+  I, Index: Integer;
+  Typed, Cpp: Boolean;
+  Config: TWindowsGameConfig;
+begin
+  if not Assigned(cmbStandard) then
+    Exit;
+  case GetCompileTarget of
+    ctProject: Cpp := fProject.Options.useGPP;
+    ctFile: Cpp := GetFileTyp(fEditorList.GetEditor.FileName) <> utcSrc;
+  else
+    Cpp := True;
+  end;
+  Value := CurrentStandard(Typed);
+  CppCompiler := '';
+  if Assigned(devCompilerSets.CompilationSet) then
+    CppCompiler := devCompilerSets.CompilationSet.CppCompilerPath;
+  if CurrentTarget = ptWindows then begin
+    if Assigned(fProject) then
+      Config := fProject.Options.WindowsGame
+    else
+      Config := fCompiler.StandaloneConfig;
+    if ResolveWindowsCompilers(Config, C, Cxx) = wgOK then
+      CppCompiler := Cxx;
+  end;
+  Names := TStringList.Create;
+  try
+    Index := -1;
+    if not Cpp then
+      Index := Names.Add('C')
+    else begin
+      for I := Low(CppStandards) to High(CppStandards) do
+        if (CppStandards[I].Value = Value) or ((GetCompileTarget <> ctNone) and
+          AcceptsCppStandard(CppCompiler, CppStandards[I].Value)) then begin
+          Names.Add(CppStandards[I].Name);
+          if CppStandards[I].Value = Value then
+            Index := Names.Count - 1;
+        end;
+      if Index < 0 then // C++98, or a strict one, from the options
+        Index := Names.Add(Value);
+    end;
+    if not cmbStandard.Items.Equals(Names) then
+      cmbStandard.Items.Assign(Names);
+    cmbStandard.ItemIndex := Index;
+  finally
+    Names.Free;
+  end;
+  cmbStandard.Enabled := Cpp and not Typed and (GetCompileTarget <> ctNone) and not fCompiler.Compiling;
+end;
+
+procedure TMainForm.cmbStandardChange(Sender: TObject);
+var
+  CompilerSet: TdevCompilerSet;
+  I, Old, Choice: Integer;
+begin
+  CompilerSet := devCompilerSets.CompilationSet;
+  if fCompiler.Compiling or not Assigned(CompilerSet) then begin
+    UpdateStandardSelector;
+    Exit;
+  end;
+  Choice := 0;
+  for I := Low(CppStandards) to High(CppStandards) do
+    if CppStandards[I].Name = cmbStandard.Text then
+      Choice := CompilerSet.StandardChoice(CppStandards[I].Value);
+  if Choice = 0 then
+    Exit; // the one it already had
+  if GetCompileTarget = ctProject then begin
+    if fProject.GetCompilerOption(STD_OPTION) = Choice then
+      Exit;
+    fProject.SetCompilerOption(STD_OPTION, Choice);
+    fProject.SaveOptions;
+    fProject.Modified := True;
+    fCompiler.DeleteObjects(fProject);
+  end else begin
+    // Release, Debug and Profiling go together while they have the same one
+    Old := CompilerSet.GetOption(STD_OPTION);
+    for I := 0 to devCompilerSets.Count - 1 do
+      if devCompilerSets[I].GetOption(STD_OPTION) = Old then begin
+        devCompilerSets[I].SetOption(STD_OPTION, Choice);
+        devCompilerSets.SaveSet(I);
+      end;
+  end;
 end;
 
 procedure TMainForm.cmbTargetChange(Sender: TObject);
@@ -5010,6 +5071,8 @@ begin
       SelectParserTarget(e.FileName);
       CppParser.ParseFile(e.FileName, False, True);
     end;
+    if SingleFileInView <> fToolbarFile then
+      RebuildClassesToolbar;
 
     // No editors are visible
   end else begin
@@ -5857,6 +5920,8 @@ var
   e: TEditor;
 begin
   UpdateTargetSelector;
+  if (SingleFileInView <> fToolbarFile) and not (csDestroying in ComponentState) then
+    RebuildClassesToolbar;
   if Assigned(fProject) then begin
     if fDebugger.Executing then begin
       Caption := Format('%s - [%s] - [Debugging] - %s %s',
@@ -6248,6 +6313,26 @@ begin
     OpenDocument(fProject.Units[idx2].FileName);
 end;
 
+// The lists have what is in the project, or in the file in view if it is on its
+// own. With the project alone, as in Dev-C++, a single file never showed anything
+function TMainForm.InClassesToolbar(Statement: PStatement): Boolean;
+begin
+  Result := Statement^._InProject or ((fToolbarFile <> '') and ((Statement^._FileName = fToolbarFile) or
+    (Statement^._DefinitionFileName = fToolbarFile)));
+end;
+
+function TMainForm.SingleFileInView: String;
+var
+  e: TEditor;
+begin
+  Result := '';
+  if not Assigned(fEditorList) then
+    Exit;
+  e := fEditorList.GetEditor;
+  if Assigned(e) and not e.InProject then
+    Result := e.FileName;
+end;
+
 procedure TMainForm.RebuildClassesToolbar;
 var
   Node: PStatementNode;
@@ -6255,6 +6340,7 @@ var
   OldSelection: String;
 begin
   OldSelection := cmbClasses.Text;
+  fToolbarFile := SingleFileInView;
 
   cmbClasses.Items.BeginUpdate;
   try
@@ -6267,7 +6353,7 @@ begin
     Node := CppParser.Statements.FirstNode;
     while Assigned(Node) do begin
       Statement := Node^.Data;
-      if Statement^._InProject and (Statement^._Kind = skClass) then // skClass equals struct + typedef struct + class
+      if InClassesToolbar(Statement) and (Statement^._Kind = skClass) then // skClass equals struct + typedef struct + class
         cmbClasses.Items.AddObject(Statement^._Command, Pointer(Statement));
       Node := Node^.NextNode;
     end;
@@ -6284,19 +6370,21 @@ procedure TMainForm.cmbClassesChange(Sender: TObject);
 var
   Node: PStatementNode;
   Statement, ParentStatement: PStatement;
+  Found: TStringList;
   procedure AddStatementKind(AddKind: TStatementKind);
   begin
     Node := CppParser.Statements.FirstNode;
     while Assigned(Node) do begin
       Statement := Node^.Data;
-      if (Statement^._Parent = ParentStatement) and Statement^._InProject and (Statement^._Kind = AddKind) then
-        cmbMembers.Items.AddObject(CppParser.StatementKindStr(AddKind) + ' ' + Statement^._Command + Statement^._Args +
+      if (Statement^._Parent = ParentStatement) and (Statement^._Kind = AddKind) and InClassesToolbar(Statement) then
+        Found.AddObject(CppParser.StatementKindStr(AddKind) + ' ' + Statement^._Command + Statement^._Args +
           ' : ' + Statement^._Type,
           Pointer(Statement));
       Node := Node^.NextNode;
     end;
   end;
 begin
+  Found := TStringList.Create;
   cmbMembers.Items.BeginUpdate;
   try
     cmbMembers.Clear;
@@ -6313,7 +6401,16 @@ begin
     AddStatementKind(skConstructor);
     AddStatementKind(skDestructor);
     AddStatementKind(skFunction);
+    Found.Sort;
+    // While none is chosen, it says what it is
+    if Found.Count > 0 then
+      cmbMembers.Items.Add(Lang[80337])
+    else
+      cmbMembers.Items.Add(Lang[80338]);
+    cmbMembers.Items.AddStrings(Found);
+    cmbMembers.ItemIndex := 0;
   finally
+    Found.Free;
     cmbMembers.Items.EndUpdate;
   end;
 end;
@@ -6604,8 +6701,7 @@ procedure TMainForm.ZoomEditors(WheelDelta: Integer);
 const
   Notch = 120;
 var
-  I, Steps, Size: integer;
-  e: TEditor;
+  Steps, Size: integer;
 begin
   Inc(fZoomDelta, WheelDelta);
   Steps := fZoomDelta div Notch;
@@ -6614,15 +6710,63 @@ begin
   Dec(fZoomDelta, Steps * Notch);
 
   Size := EnsureRange(devEditor.Font.Size + Steps, 6, 72);
-  if Size = devEditor.Font.Size then
-    Exit;
+  if Size <> devEditor.Font.Size then
+    SetEditorsSize(Size, Size); // Lazarus' gutter draws with the editor font
+end;
+
+procedure TMainForm.SetEditorsSize(Size, GutterSize: Integer);
+var
+  I: Integer;
+  e: TEditor;
+begin
   devEditor.Font.Size := Size;
-  devEditor.Gutterfont.Size := Size; // Lazarus' gutter draws with the editor font
+  devEditor.Gutterfont.Size := GutterSize;
   for I := 0 to pred(EditorList.PageCount) do begin
     e := fEditorList[I];
     if Assigned(e) then
       e.Text.Font.Size := Size;
   end;
+end;
+
+// Letters that are read from the back of the classroom, in the editor, the
+// messages and the console; and back to the sizes there were
+procedure TMainForm.SetClassMode(Value: Boolean);
+const
+  EditorSize = 22;
+  PanelSize = 16;
+var
+  Panels: array[0..4] of TWinControl;
+  I: Integer;
+begin
+  if Value = devEditor.ClassMode then
+    Exit;
+  Panels[0] := CompilerOutput;
+  Panels[1] := LogOutput;
+  Panels[2] := DebugOutput;
+  Panels[3] := EvalOutput;
+  Panels[4] := FindOutput;
+  if Value then begin
+    devEditor.NormalSize := devEditor.Font.Size;
+    devEditor.NormalGutterSize := devEditor.GutterFont.Size;
+    SetEditorsSize(Max(EditorSize, devEditor.Font.Size), Max(EditorSize, devEditor.Font.Size));
+  end else
+    SetEditorsSize(devEditor.NormalSize, devEditor.NormalGutterSize);
+  for I := Low(Panels) to High(Panels) do
+    if Value then begin
+      fPanelHeights[I] := Panels[I].Font.Height;
+      Panels[I].Font.Size := Max(PanelSize, Panels[I].Font.Size);
+    end else
+      Panels[I].Font.Height := fPanelHeights[I];
+  SetListLetters(CompilerOutput, Ord(Value) * PanelSize);
+  SetListLetters(FindOutput, Ord(Value) * PanelSize);
+  devEditor.ClassMode := Value;
+  BigTerminal := Value;
+  actClassMode.Checked := Value;
+end;
+
+procedure TMainForm.actClassModeExecute(Sender: TObject);
+begin
+  SetClassMode(not devEditor.ClassMode);
 end;
 
 // A pinch on the trackpad (macOS): opening the fingers by the width of the
@@ -6764,6 +6908,18 @@ begin
   PopupMenuItemAt(GotoBookmarksItem, pt);
 end;
 
+// A toolbar puts its controls together, whatever their Left is. This
+// leaves a gap
+procedure SeparateFrom(Control: TControl);
+var
+  Gap: TToolButton;
+begin
+  Gap := TToolButton.Create(Control.Owner);
+  Gap.Style := tbsSeparator;
+  Gap.SetBounds(Control.Left + Control.Width - 1, 0, 6, Control.Height); // before the next one
+  Gap.Parent := Control.Parent;
+end;
+
 procedure TMainForm.FormCreate(Sender: TObject);
 
 begin
@@ -6783,8 +6939,17 @@ begin
   cmbTarget.Name := 'cmbTarget';
   cmbTarget.Style := csDropDownList;
   cmbTarget.Parent := tbCompilers;
-  cmbTarget.SetBounds(cmbCompilers.Width + 4, 0, 130, cmbCompilers.Height);
+  cmbTarget.SetBounds(cmbCompilers.Width + 8, 0, 130, cmbCompilers.Height);
   cmbTarget.OnChange := cmbTargetChange;
+  cmbStandard := TComboBox.Create(Self);
+  cmbStandard.Name := 'cmbStandard';
+  cmbStandard.Style := csDropDownList;
+  cmbStandard.Parent := tbCompilers;
+  cmbStandard.SetBounds(cmbTarget.Left + cmbTarget.Width + 8, 0, 84, cmbCompilers.Height);
+  SeparateFrom(cmbCompilers);
+  SeparateFrom(cmbTarget);
+  SeparateFrom(cmbClasses);
+  cmbStandard.OnChange := cmbStandardChange;
   with fCompiler do begin
     OnLogEntry := LogEntryProc;
     OnOutput := CompOutputProc;
@@ -6847,8 +7012,8 @@ begin
 {$ENDIF}
   EvaluateInput.OnKeyDown := EvaluateInputKeyDown; // Enter, also on macOS
   edGdbCommand.OnKeyDown := edGdbCommandKeyDown;
-{$IFDEF DARWIN}
-  // Cocoa draws buttons with an icon badly: the welcome screen's are tiles
+  // Cocoa draws buttons with an icon badly and Qt cuts their long captions:
+  // the welcome screen's are tiles
   SetLength(fWelcomeTiles, 6);
   fWelcomeTiles[0] := ReplaceWelcomeButton(ButtonNewDocument, True, 0);
   fWelcomeTiles[1] := ReplaceWelcomeButton(ButtonOpenDocument, True, 1);
@@ -6872,6 +7037,7 @@ begin
   fWelcomeContent.ParentColor := True;
   PanelLeft.Parent := fWelcomeContent;
   PanelRight.Parent := fWelcomeContent;
+{$IFDEF DARWIN}
   // A pinch on the trackpad zooms, like Command and the wheel
   SetPinchHandler(Self, PinchEditors);
 {$ENDIF}
@@ -6983,19 +7149,7 @@ begin
   // Update toolbar
   UpdateCompilerList;
 
-  //Set Delphi Style default
-  // Create icon themes
-  devImageThemes := TDevImageThemeFactory.Create;
-  devImageThemes.LoadFromDirectory(devDirs.Themes);
-  if devdata.Style > 0 then
-  begin
-    LoadThemeStyle;
-    LoadStyle;
-  end
-  else
-  begin
-    LoadTheme;
-  end;
+  LoadIcons;
 
   // Configure parser, code completion, class browser
   UpdateClassBrowsing;
@@ -7749,17 +7903,18 @@ begin
   Result := fFilesToOpen.Count;
 end;
 
-procedure TMainForm.LoadStyle;
+procedure TMainForm.QueueFitToolbars;
 begin
-  LabelNumVersion.Font.Color := clRed;
+  Application.QueueAsyncCall(FitToolbarDock, 0);
 end;
 
-procedure TMainForm.LoadThemeStyle;
+procedure TMainForm.LoadIcons;
 begin
+      dmMain.LoadIconSet(devData.Style > 0);
       // Misc items images
       ActionList.Images := dmMain.SVGImageListMenuStyle;
       MainMenu.Images := dmMain.SVGImageListMenuStyle;
-      MessageControl.Images := dmMain.SVGImageListMessageStyle; //dmMain.SVGImageListMenuStyle;
+      MessageControl.Images := dmMain.SVGImageListMenuStyle;
 
       // Set toolbar images
       tbMain.Images := dmMain.SVGImageListMenuStyle;
@@ -7784,12 +7939,12 @@ begin
       DebugPopup.Images := dmMain.SVGImageListMenuStyle;
       EditorPopup.Images := dmMain.SVGImageListMenuStyle;
 
-      ButtonNewDocument.Images := dmMain.SVGIconImageWelcomeScreen;
-      ButtonNewDocument.ImageIndex := 0;
-      ButtonOpenDocument.Images := dmMain.SVGIconImageWelcomeScreen;
-      ButtonOpenDocument.ImageIndex := 1;
-      ButtonOptions.Images := dmMain.SVGIconImageWelcomeScreen;
-      ButtonOptions.ImageIndex := 2;
+      ButtonNewDocument.ImageIndex := -1;
+      ButtonOpenDocument.ImageIndex := -1;
+      ButtonOptions.ImageIndex := -1;
+      ButtonChangeTheme.ImageIndex := -1;
+      ButtonChangeFont.ImageIndex := -1;
+      ButtonChangeLanguage.ImageIndex := -1; // ReplaceWelcomeButton draws them
 end;
 
 procedure TMainForm.GetProjectHistory;
@@ -8005,16 +8160,13 @@ end;
 procedure TMainForm.ResizeWelcomeComponent;
 var
   adj, WelcomeWidth: Integer;
-{$IFDEF DARWIN}
   I, RowTop, RowStep: Integer;
   Labels: array of TLabel;
   Chips: array of TPanel;
-{$ENDIF}
 begin
   MainPanel.Height := PageControlPanel.Height;
   MainPanel.Width := PageControlPanel.Width;
   WelcomeWidth := PageControlPanel.Width;
-{$IFDEF DARWIN}
   if Assigned(fWelcomeContent) then begin
     // Keep the left column compact enough for a laptop window. The scroll
     // container remains available when even this block cannot fit.
@@ -8038,7 +8190,6 @@ begin
       Max(fWelcomeScroll.ClientHeight, LabelClear.Top + LabelClear.Height + 40));
     WelcomeWidth := fWelcomeContent.Width;
   end;
-{$ENDIF}
   PanelLeft.Height := PageControlPanel.Height div 2;
   PanelLeft.Width := WelcomeWidth div 2;
   ImageBackGround.Height := PageControlPanel.Height div 2;

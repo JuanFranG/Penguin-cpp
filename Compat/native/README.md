@@ -1,6 +1,6 @@
 # graphics.h, conio.h y system() nativos
 
-Con estas bibliotecas, un programa que usa `graphics.h`, `conio.h`, `conio2.h` o `system("pause")` se compila para macOS o Linux y corre sin Wine. Penguin las enlaza solo en los programas que las necesitan; los demás no cambian. Licencia MIT.
+Con estas bibliotecas, un programa que usa `graphics.h`, `conio.h`, `conio2.h` o `system("pause")` se compila para macOS o Linux y corre sin Wine. Penguin las enlaza solo en los programas que las necesitan; los demás no cambian. `itoa`, `ltoa`, `ultoa`, `strrev`, `strupr`, `strlwr`, `stricmp`, `strcmpi` y `strnicmp`, también con `_`, salen de [`classic.h`](../common/include/penguin/classic.h), que Penguin añade solo si el programa las llama y no las define. Licencia MIT.
 
 ```sh
 Compat/native/build-library.sh        # crea lib/libpenguin-native.a

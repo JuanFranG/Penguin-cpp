@@ -128,7 +128,15 @@ begin
   if Y < 0 then Y := 0;
   lblRepositoryURL.Top := Y;
   lblLicense.Top := Y;
+  // Apart, also with large letters
+  lblLicense.Left := Max(lblLicense.Left, lblRepositoryURL.Left + lblRepositoryURL.Width + 16);
+  lblDocs.Left := Max(lblDocs.Left, lblLicense.Left + lblLicense.Width + 16);
   lblDocs.Top := Y;
+  Y := lblDocs.Left + lblDocs.Width + 16 - grpLinks.ClientWidth;
+  if Y > 0 then begin
+    ClientWidth := ClientWidth + Y;
+    grpLinks.Width := ClientWidth - 2 * grpLinks.Left;
+  end;
 end;
 
 procedure TAboutForm.btnAuthorsClick(Sender: TObject);

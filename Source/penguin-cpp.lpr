@@ -81,7 +81,6 @@ uses
   CompOptionsFrame,
   CompOptionsFrm,
   ProcessListFrm,
-  ImageTheme,
   CharUtils,
   AStyleFormatterOptionsFrm,
   ClangFormatterOptionsFrm,

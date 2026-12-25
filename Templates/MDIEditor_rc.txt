@@ -1,0 +1,37 @@
+#include <windows.h>
+#include "commands.h"
+
+MAINMENU MENU
+{
+	POPUP "&File"
+	{
+		MENUITEM "&New\tCtrl+N", CMD_NEW
+		MENUITEM "&Open...\tCtrl+O", CMD_OPEN
+		MENUITEM "&Save\tCtrl+S", CMD_SAVE
+		MENUITEM "Save &as...", CMD_SAVE_AS
+		MENUITEM "&Close\tCtrl+W", CMD_CLOSE
+		MENUITEM SEPARATOR
+		MENUITEM "E&xit", CMD_EXIT
+	}
+	POPUP "&Edit"
+	{
+		MENUITEM "&Undo\tCtrl+Z", CMD_UNDO
+		MENUITEM SEPARATOR
+		MENUITEM "Cu&t\tCtrl+X", CMD_CUT
+		MENUITEM "&Copy\tCtrl+C", CMD_COPY
+		MENUITEM "&Paste\tCtrl+V", CMD_PASTE
+	}
+	POPUP "&Window"
+	{
+		MENUITEM "&Next document\tCtrl+Tab", CMD_NEXT
+	}
+}
+
+SHORTCUTS ACCELERATORS
+{
+	"N", CMD_NEW, VIRTKEY, CONTROL
+	"O", CMD_OPEN, VIRTKEY, CONTROL
+	"S", CMD_SAVE, VIRTKEY, CONTROL
+	"W", CMD_CLOSE, VIRTKEY, CONTROL
+	VK_TAB, CMD_NEXT, VIRTKEY, CONTROL
+}

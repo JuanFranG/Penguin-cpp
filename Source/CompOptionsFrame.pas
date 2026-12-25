@@ -105,7 +105,9 @@ begin
       ReadOnly := true;
       if Assigned(option.Choices) then begin
         for J := 0 to option.Choices.Count - 1 do
-          PickList.Add(option.Choices.Names[J]);
+          if (option.Setting <> STD_OPTION) or (J = option.Value) or (Pos('++', option.Choices.ValueFromIndex[J]) = 0) or
+            AcceptsCppStandard(CompilerSet.CppCompilerPath, option.Choices.ValueFromIndex[J]) then
+            PickList.Add(option.Choices.Names[J]);
       end else begin
         PickList.Add(BoolValYesNo[False]);
         PickList.Add(BoolValYesNo[True]);

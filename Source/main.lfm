@@ -46,12 +46,13 @@ object MainForm: TMainForm
     Height = 169
     ActivePage = CompSheet
     Align = alBottom
-    Images = dmMain.MenuImages_NewLook
+    Images = dmMain.SVGImageListMenuStyle
     MultiLine = True
     PopupMenu = MessagePopup
     TabOrder = 2
     OnChange = MessageControlChange
     object CompSheet: TTabSheet
+      ImageIndex = 28
       Caption = 'Compiler'
       object CompilerOutput: TListView
         Left = 0
@@ -95,7 +96,7 @@ object MainForm: TMainForm
     end
     object LogSheet: TTabSheet
       Caption = 'Compile log'
-      ImageIndex = 2
+      ImageIndex = 43
       object InfoGroupBox: TPanel
         Left = 0
         Top = 0
@@ -160,7 +161,7 @@ object MainForm: TMainForm
     end
     object DebugSheet: TTabSheet
       Caption = 'Debugging'
-      ImageIndex = 3
+      ImageIndex = 32
       object DebugSendPanel: TPanel
         OnResize = LayoutDebugControls
         Left = 589
@@ -214,7 +215,7 @@ object MainForm: TMainForm
           Width = 112
           Height = 25
           Action = actDebug
-          Images = dmMain.MenuImages_NewLook
+          Images = dmMain.SVGImageListMenuStyle
         end
         object StopExecBtn: TSpeedButton
           Left = 4
@@ -222,7 +223,7 @@ object MainForm: TMainForm
           Width = 112
           Height = 25
           Action = actStopExecute
-          Images = dmMain.MenuImages_NewLook
+          Images = dmMain.SVGImageListMenuStyle
         end
         object lblEvaluate: TLabel
           Left = 4
@@ -318,7 +319,7 @@ object MainForm: TMainForm
     end
     object FindSheet: TTabSheet
       Caption = 'Find results'
-      ImageIndex = 4
+      ImageIndex = 21
       object FindOutput: TListView
         Left = 0
         Top = 0
@@ -364,7 +365,7 @@ object MainForm: TMainForm
     end
     object CloseSheet: TTabSheet
       Caption = 'Close'
-      ImageIndex = 6
+      ImageIndex = 11
     end
   end
   object ToolbarDock: TFlowPanel
@@ -416,7 +417,7 @@ object MainForm: TMainForm
       Caption = 'Main'
       EdgeInner = esNone
       EdgeOuter = esNone
-      Images = dmMain.MenuImages_NewLook
+      Images = dmMain.SVGImageListMenuStyle
       ParentShowHint = False
       ShowHint = True
       TabOrder = 0
@@ -478,7 +479,7 @@ object MainForm: TMainForm
       Caption = 'Edit'
       EdgeInner = esNone
       EdgeOuter = esNone
-      Images = dmMain.MenuImages_NewLook
+      Images = dmMain.SVGImageListMenuStyle
       ParentShowHint = False
       ShowHint = True
       TabOrder = 3
@@ -505,7 +506,7 @@ object MainForm: TMainForm
       Caption = 'Search'
       EdgeInner = esNone
       EdgeOuter = esNone
-      Images = dmMain.MenuImages_NewLook
+      Images = dmMain.SVGImageListMenuStyle
       ParentShowHint = False
       ShowHint = True
       TabOrder = 4
@@ -550,7 +551,7 @@ object MainForm: TMainForm
       Caption = 'Project'
       EdgeInner = esNone
       EdgeOuter = esNone
-      Images = dmMain.MenuImages_NewLook
+      Images = dmMain.SVGImageListMenuStyle
       ParentShowHint = False
       ShowHint = True
       TabOrder = 2
@@ -590,7 +591,7 @@ object MainForm: TMainForm
       Caption = 'Specials'
       EdgeInner = esNone
       EdgeOuter = esNone
-      Images = dmMain.MenuImages_NewLook
+      Images = dmMain.SVGImageListMenuStyle
       ParentShowHint = False
       ShowHint = True
       TabOrder = 5
@@ -611,6 +612,11 @@ object MainForm: TMainForm
         Top = 0
         Action = actGoto
       end
+      object ClassModeBtn: TToolButton
+        Left = 87
+        Top = 0
+        Action = actClassMode
+      end
     end
     object tbCompile: TToolBar
       Left = 414
@@ -623,7 +629,7 @@ object MainForm: TMainForm
       Caption = 'Compile and Run'
       EdgeInner = esNone
       EdgeOuter = esNone
-      Images = dmMain.MenuImages_NewLook
+      Images = dmMain.SVGImageListMenuStyle
       ParentShowHint = False
       ShowHint = True
       TabOrder = 1
@@ -752,7 +758,6 @@ object MainForm: TMainForm
         Style = csDropDownList
         DropDownCount = 16
         ParentColor = True
-        Sorted = True
         TabOrder = 1
         OnChange = cmbMembersChange
         OnDropDown = cmbGenericDropDown
@@ -790,7 +795,7 @@ object MainForm: TMainForm
     Height = 441
     ActivePage = LeftProjectSheet
     Align = alLeft
-    Images = dmMain.ProjectImage_NewLook
+    Images = dmMain.SVGImageListProjectStyle
     TabOrder = 1
     OnChange = LeftPageControlChange
     object LeftProjectSheet: TTabSheet
@@ -807,7 +812,7 @@ object MainForm: TMainForm
         DragMode = dmAutomatic
         HideSelection = False
         HotTrack = True
-        Images = dmMain.ProjectImage_NewLook
+        Images = dmMain.SVGImageListProjectStyle
         Indent = 19
         MultiSelect = True
         MultiSelectStyle = [msControlSelect, msShiftSelect]
@@ -834,7 +839,7 @@ object MainForm: TMainForm
         Width = 201
         Height = 407
         Align = alClient
-        Images = dmMain.ClassImages
+        Images = dmMain.SVGImageListClassStyle
         ReadOnly = True
         Indent = 0
         TabOrder = 0
@@ -870,7 +875,7 @@ object MainForm: TMainForm
         Height = 407
         Align = alClient
         BorderStyle = bsNone
-        Images = dmMain.MenuImages_NewLook
+        Images = dmMain.SVGImageListMenuStyle
         Indent = 19
         MultiSelectStyle = []
         PopupMenu = DebugPopup
@@ -6239,7 +6244,7 @@ object MainForm: TMainForm
     end
   end
   object MainMenu: TMainMenu
-    Images = dmMain.MenuImages_NewLook
+    Images = dmMain.SVGImageListMenuStyle
     Left = 206
     Top = 79
     object FileMenu: TMenuItem
@@ -6780,6 +6785,9 @@ object MainForm: TMainForm
         AutoCheck = True
         ImageIndex = 54
       end
+      object ClassModeItem: TMenuItem
+        Action = actClassMode
+      end
       object N36: TMenuItem
         Caption = '-'
       end
@@ -6917,7 +6925,7 @@ object MainForm: TMainForm
     end
   end
   object UnitPopup: TPopupMenu
-    Images = dmMain.MenuImages_NewLook
+    Images = dmMain.SVGImageListMenuStyle
     Left = 11
     Top = 135
     object RemoveFilefromprojectPopItem: TMenuItem
@@ -6947,7 +6955,7 @@ object MainForm: TMainForm
     end
   end
   object ProjectPopup: TPopupMenu
-    Images = dmMain.MenuImages_NewLook
+    Images = dmMain.SVGImageListMenuStyle
     Left = 11
     Top = 104
     object NewunitinprojectPopItem: TMenuItem
@@ -6981,7 +6989,7 @@ object MainForm: TMainForm
     end
   end
   object ActionList: TActionList
-    Images = dmMain.MenuImages_NewLook
+    Images = dmMain.SVGImageListMenuStyle
     Left = 472
     Top = 188
     object actViewCPU: TAction
@@ -7401,6 +7409,13 @@ object MainForm: TMainForm
       ImageIndex = 38
       ShortCut = 16506
       OnExecute = actFullScreenExecute
+    end
+    object actClassMode: TAction
+      Category = 'Window'
+      Caption = 'Class mode'
+      ImageIndex = 81
+      ShortCut = 8314
+      OnExecute = actClassModeExecute
     end
     object actNext: TAction
       Tag = 2
@@ -8044,7 +8059,7 @@ object MainForm: TMainForm
     Top = 296
   end
   object BrowserPopup: TPopupMenu
-    Images = dmMain.MenuImages_NewLook
+    Images = dmMain.SVGImageListMenuStyle
     Left = 56
     Top = 100
     object mnuBrowserGotoDecl: TMenuItem
@@ -8096,7 +8111,7 @@ object MainForm: TMainForm
     end
   end
   object DebugPopup: TPopupMenu
-    Images = dmMain.MenuImages_NewLook
+    Images = dmMain.SVGImageListMenuStyle
     OnPopup = DebugPopupPopup
     Left = 104
     Top = 100
@@ -8126,7 +8141,7 @@ object MainForm: TMainForm
     Top = 166
   end
   object FolderPopup: TPopupMenu
-    Images = dmMain.MenuImages_NewLook
+    Images = dmMain.SVGImageListMenuStyle
     Left = 12
     Top = 168
     object Addfolder2: TMenuItem

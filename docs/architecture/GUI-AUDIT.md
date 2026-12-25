@@ -1,4 +1,4 @@
-# Revisión de diálogos en 0.6.0
+# Revisión de ventanas
 
 La auditoría ejecuta los formularios reales de Lazarus con Cocoa y Qt5. No sustituye los widgets por simulaciones. `GuiAudit.pas` contiene el inventario explícito de 33 clases: incluye las ventanas de proyectos, las opciones, el perfilador, CPU, procesos, autocompletado y el editor de atajos. Recorre las pestañas y los selectores de categorías del compilador y de directorios, además del selector de operación de búsqueda.
 
@@ -30,6 +30,8 @@ Para obtener capturas, añadir `PENGUIN_GUI_AUDIT_IMAGES=1`. En Cocoa se necesit
 Si un diálogo no cabe, `FitDialogToWorkArea` conserva su contenido en un panel dentro de un área desplazable; reduce la ventana, sin reducir los controles ni ocultar sus botones. Las opciones de directorios comparten una distribución que mide los textos y distribuye sus botones en filas.
 
 En Cocoa, cada ventana de prueba tiene su propio bloque de objetos temporales nativos. Esto permite recorrer miles de vistas dentro del mismo evento de Lazarus sin acumular esos temporales hasta el final de la matriz.
+
+Desde la 0.6.4 se comprueban también los controles que se tocan, los bordes que casi coinciden y los botones con solo un dibujo y sin viñeta. `PENGUIN_GUI_AUDIT_FLAT=1` repite el recorrido con los iconos planos y `PENGUIN_GUI_AUDIT_LANGUAGES=Spanish.lng` elige idiomas. El tamaño de la ventana principal (1900, 1280 y 900 puntos) se comprueba en `classroom.inc`.
 
 La geometría automática comprueba un alcance finito y reproducible; no certifica la calidad de cada traducción, todos los valores posibles de DPI o cualquier resolución. Una captura generada tampoco equivale a una captura inspeccionada. Los resultados finales y los límites del entorno se registran en `AUDIT.md` y `PENDIENTES.md`.
 

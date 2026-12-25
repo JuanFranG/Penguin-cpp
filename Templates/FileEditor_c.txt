@@ -1,0 +1,113 @@
+#include "files.h"
+#include "commands.h"
+
+HWND editor;
+HFONT editorFont;
+char fileName[MAX_PATH] = ""; /* empty: not saved yet */
+int dpi = 96; /* points per inch: 96 is 100 %, 192 is 200 % */
+
+void showTitle(HWND window) {
+	char title[MAX_PATH + 20];
+	lstrcpy(title, shortName(fileName));
+	lstrcat(title, " - File Editor");
+	SetWindowText(window, title);
+}
+
+void runCommand(HWND window, int command) {
+	switch (command) {
+		case CMD_NEW:
+			if (mayClose(window, editor, fileName)) {
+				SetWindowText(editor, "");
+				fileName[0] = 0;
+			}
+			break;
+		case CMD_OPEN:
+			if (mayClose(window, editor, fileName))
+				openDocument(window, editor, fileName);
+			break;
+		case CMD_SAVE:
+			saveDocument(window, editor, fileName, FALSE);
+			break;
+		case CMD_SAVE_AS:
+			saveDocument(window, editor, fileName, TRUE);
+			break;
+		case CMD_EXIT:
+			SendMessage(window, WM_CLOSE, 0, 0);
+			return;
+		case CMD_ABOUT:
+			MessageBox(window, "A text editor made with the Windows API", "About File Editor", MB_ICONINFORMATION);
+			break;
+		default:
+			return;
+	}
+	showTitle(window);
+}
+
+LRESULT CALLBACK windowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
+	switch (message) {
+		case WM_CREATE:
+			editorFont = CreateFont(-MulDiv(12, dpi, 72), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
+				OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, FIXED_PITCH, "Consolas");
+			editor = createEditor(window, ID_EDITOR, editorFont);
+			showTitle(window);
+			return 0;
+		case WM_SIZE: /* the text box fills the window */
+			MoveWindow(editor, 0, 0, LOWORD(lParam), HIWORD(lParam), TRUE);
+			return 0;
+		case WM_SETFOCUS:
+			SetFocus(editor);
+			return 0;
+		case WM_COMMAND:
+			if (LOWORD(wParam) != ID_EDITOR)
+				runCommand(window, LOWORD(wParam));
+			return 0;
+		case WM_CLOSE:
+			if (mayClose(window, editor, fileName))
+				DestroyWindow(window);
+			return 0;
+		case WM_DESTROY:
+			DeleteObject(editorFont);
+			PostQuitMessage(0);
+			return 0;
+	}
+	return DefWindowProc(window, message, wParam, lParam);
+}
+
+int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR arguments, int showMode) {
+	WNDCLASS windowClass;
+	HWND window;
+	HACCEL shortcuts;
+	HDC screen;
+	MSG message;
+
+	SetProcessDPIAware(); /* sharp text: Windows does not stretch the window */
+	screen = GetDC(NULL);
+	dpi = GetDeviceCaps(screen, LOGPIXELSY);
+	ReleaseDC(NULL, screen);
+
+	ZeroMemory(&windowClass, sizeof(windowClass));
+	windowClass.lpfnWndProc = windowProc;
+	windowClass.hInstance = instance;
+	windowClass.hIcon = LoadIcon(instance, "A"); /* the icon of the project */
+	windowClass.hCursor = LoadCursor(NULL, IDC_ARROW);
+	windowClass.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
+	windowClass.lpszMenuName = "MAINMENU"; /* in resource.rc */
+	windowClass.lpszClassName = "EditorWindow";
+	RegisterClass(&windowClass);
+
+	window = CreateWindow("EditorWindow", "", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, CW_USEDEFAULT, CW_USEDEFAULT,
+		MulDiv(820, dpi, 96), MulDiv(560, dpi, 96), NULL, NULL, instance, NULL);
+	if (window == NULL) {
+		MessageBox(NULL, "The window could not be created", "Error", MB_ICONERROR);
+		return 1;
+	}
+	ShowWindow(window, showMode);
+
+	shortcuts = LoadAccelerators(instance, "SHORTCUTS");
+	while (GetMessage(&message, NULL, 0, 0) > 0)
+		if (!TranslateAccelerator(window, shortcuts, &message)) {
+			TranslateMessage(&message);
+			DispatchMessage(&message);
+		}
+	return (int)message.wParam;
+}

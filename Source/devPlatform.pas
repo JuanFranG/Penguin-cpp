@@ -129,6 +129,9 @@ procedure ListProcesses(Names: TStrings);
 // program ends and shows its time and exit code (ExitFormat, with %s for the
 // seconds and %d for the code, as for printf) until Enter (PausePrompt).
 // False when no terminal is installed.
+var
+  BigTerminal: Boolean; // the console with big letters (class mode)
+
 function BuildTerminalCommand(Command: TStrings; Pause: Boolean; const ExitFormat, PausePrompt: String;
   out Exe: String; Args: TStrings; const Preferred: String = ''): Boolean;
 
@@ -559,6 +562,7 @@ type
   TTerminal = record
     Exe: String;
     Options: array[0..1] of String; // before the command; '' for none
+    Big: array[0..3] of String; // for BigTerminal, before Options
   end;
 
 const
@@ -566,12 +570,18 @@ const
   // (gnome-terminal, mate-terminal, xfce4-terminal) hand the window to a
   // terminal server and return at once
   Terminals: array[0..5] of TTerminal = (
-    (Exe: 'gnome-terminal'; Options: ('--wait', '--')),
-    (Exe: 'mate-terminal'; Options: ('--disable-factory', '-x')),
-    (Exe: 'xfce4-terminal'; Options: ('--disable-server', '-x')),
-    (Exe: 'konsole'; Options: ('--nofork', '-e')),
-    (Exe: 'x-terminal-emulator'; Options: ('-e', '')), // Debian's choice of terminal
-    (Exe: 'xterm'; Options: ('-e', ''))
+    (Exe: 'gnome-terminal'; Options: ('--wait', '--');
+      Big: ('--zoom=1.8', '', '', '')),
+    (Exe: 'mate-terminal'; Options: ('--disable-factory', '-x');
+      Big: ('--zoom=1.8', '', '', '')),
+    (Exe: 'xfce4-terminal'; Options: ('--disable-server', '-x');
+      Big: ('--font=Monospace 22', '', '', '')),
+    (Exe: 'konsole'; Options: ('--nofork', '-e');
+      Big: ('-p', 'Font=Monospace,22', '', '')),
+    (Exe: 'x-terminal-emulator'; Options: ('-e', '');
+      Big: ('', '', '', '')), // Debian's choice of terminal
+    (Exe: 'xterm'; Options: ('-e', '');
+      Big: ('-fa', 'Monospace', '-fs', '22'))
   );
 
   // Runs "$@", then reports like Dev-C++'s ConsolePauser and waits for Enter.
@@ -599,6 +609,11 @@ const
   // no permission. A stopped program shows no exit code and no pause: the
   // code would be the one of the kill. Control-C ends the program only.
   // Arguments: pause (1/0), the exit format, the prompt, the command.
+  MacClock = '  print -r -- ''zmodload zsh/datetime; start=$EPOCHREALTIME''' + #10;
+  // Only this window, not the user's profile: 80 x 24 like the console of Windows
+  MacBigLetters = '  print -r -- ''sleep 0.2; osascript -e "on run {n}" -e "tell application \"Terminal\"" ' +
+    '-e "set t to selected tab of (first window whose name contains n)" -e "set font size of t to 22" ' +
+    '-e "set number of columns of t to 80" -e "set number of rows of t to 24" -e "end tell" -e "end run" "$name" >/dev/null 2>&1''' + #10;
   MacRunScript =
     'pause=$1; fmt=$2; prompt=$3; shift 3' + #10 +
     'dir=$(mktemp -d "${TMPDIR:-/tmp}/penguin-cpp-run.XXXXXX") || exit 1' + #10 +
@@ -611,7 +626,7 @@ const
     '  print -r -- ''finish() { print -n "\e]0;$name\a"; touch $dir/done; (trap "" HUP; sleep 0.3; osascript -e "on run {n}" -e "tell application \"Terminal\" to close (every window whose name contains n)" -e "end run" "$name") >/dev/null 2>&1 &! }''' + #10 +
     '  print -r -- ''trap "exit 129" HUP TERM; trap : INT; trap finish EXIT; print $$ > $dir/pid || exit 129; [[ -d $dir && ! -e $dir/cancel ]] || exit 129''' + #10 +
     '  print -r -- "cd ${(qq)PWD}"' + #10 +
-    '  print -r -- ''zmodload zsh/datetime; start=$EPOCHREALTIME''' + #10 +
+    MacClock +
     '  print -r -- "${(j: :)${(qq)@}}"' + #10 +
     '  print -r -- ''code=$?; [[ -e $dir/cancel ]] && exit 129''' + #10 +
     '  if [[ $pause == 1 ]]; then' + #10 +
@@ -683,7 +698,10 @@ begin
   Exe := '/bin/zsh';
   Args.Add('-f');
   Args.Add('-c');
-  Args.Add(MacRunScript);
+  if BigTerminal then
+    Args.Add(StringReplace(MacRunScript, MacClock, MacBigLetters + MacClock, []))
+  else
+    Args.Add(MacRunScript);
   Args.Add('penguin-cpp'); // $0
   if Pause then
     Args.Add('1')
@@ -707,6 +725,10 @@ begin
   if not Result then
     Exit;
   Exe := ExeSearch(Terminal.Exe, SearchPath);
+  if BigTerminal then
+    for I := Low(Terminal.Big) to High(Terminal.Big) do
+      if Terminal.Big[I] <> '' then
+        Args.Add(Terminal.Big[I]);
   for I := Low(Terminal.Options) to High(Terminal.Options) do
     if Terminal.Options[I] <> '' then
       Args.Add(Terminal.Options[I]);

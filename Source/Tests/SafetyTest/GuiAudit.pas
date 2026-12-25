@@ -4,7 +4,7 @@ unit GuiAudit;
 interface
 procedure RunGuiAudit(const SourceRoot, WorkDir: String);
 implementation
-uses Classes, SysUtils, Process, Forms, Controls, StdCtrls, ComCtrls, ExtCtrls, Graphics,
+uses Classes, SysUtils, Process, Forms, Controls, Buttons, StdCtrls, ComCtrls, ExtCtrls, Graphics,
  Types, Math, DialogLayout, main, Project, Editor, devCFG, MultiLangSupport, FileTransactions,
  PenguinTheme, PenguinPalette, devPlatform, MacSupport, AboutFrm, NewProjectFrm,
  ProjectOptionsFrm, EditorOptFrm, EnviroFrm, CompOptionsFrm, FindFrm, GotoLineFrm,
@@ -62,6 +62,11 @@ procedure TAudit.Inspect(Parent:TWinControl);
 var I,J:Integer; Item,Other:TControl; Rect:TRect; Path:String;
  function Auditable(Control:TControl):Boolean;
  begin Result:=(Control.Name<>'') or ((Parent is TRadioGroup) and (Control is TRadioButton)) end;
+ function Field(Control:TControl):Boolean;
+ begin
+  Result:=(Control.Name<>'') and ((Control is TCustomComboBox) or (Control is TCustomEdit) or (Control is TCustomButton) or (Control is TCustomListBox) or (Control is TCustomListView) or (Control is TCustomTreeView))
+    and (Control.Align=alNone);
+ end;
  procedure Problem(const Detail:String);
  begin Issues.Add(Variant+#9+ViewName+#9+Path+#9+Detail) end;
 begin
@@ -77,12 +82,24 @@ begin
      (Item.Top+Item.Height<=Max(Parent.ClientHeight,TScrollingWinControl(Parent).VertScrollBar.Range)+1)) then
    Problem(Format('outside %dx%d: %d,%d %dx%d',[Parent.ClientWidth,Parent.ClientHeight,
      Item.Left,Item.Top,Item.Width,Item.Height]));
+  if (Item is TSpeedButton) and (TSpeedButton(Item).Caption='') and ((Item.Hint='') or not Item.ShowHint) then Problem('no hint');
   for J:=0 to I-1 do begin
    Other:=Parent.Controls[J];
    if Other.IsVisible and Auditable(Item) and Auditable(Other) and not (Item is TSplitter) and not (Other is TSplitter) and
      not (Item is TBevel) and not (Other is TBevel) and
      IntersectRect(Rect,Item.BoundsRect,Other.BoundsRect) then
-    Problem('overlap '+Other.Name);
+    Problem('overlap '+Other.Name)
+   // Fields and buttons of one row that touch, and edges that almost agree
+   else if Item.IsVisible and Other.IsVisible and Field(Item) and Field(Other) then begin
+    if (Min(Item.Top+Item.Height,Other.Top+Other.Height)-Max(Item.Top,Other.Top)>8) and
+      (Max(Item.Left,Other.Left)-Min(Item.Left+Item.Width,Other.Left+Other.Width)<4) then Problem('touches '+Other.Name)
+    else if (Min(Item.Left+Item.Width,Other.Left+Other.Width)-Max(Item.Left,Other.Left)>40) and
+      (Max(Item.Top,Other.Top)-Min(Item.Top+Item.Height,Other.Top+Other.Height)<30) then begin
+     if (Abs(Item.Left-Other.Left) in [2..6]) then Problem('left edge '+Other.Name+' '+IntToStr(Item.Left-Other.Left));
+     if (Abs(Item.Left+Item.Width-Other.Left-Other.Width) in [2..6]) then Problem('right edge '+Other.Name+' '+IntToStr(Item.Left+Item.Width-Other.Left-Other.Width));
+     if Max(Item.Top,Other.Top)-Min(Item.Top+Item.Height,Other.Top+Other.Height)<2 then Problem('stuck under '+Other.Name);
+    end;
+   end;
   end;
   if Item is TWinControl then Inspect(TWinControl(Item));
  end;
@@ -192,6 +209,7 @@ begin
  Proj:=TProject.Create(WorkDir+'audit.dev','GUI audit'); MainForm.Project:=Proj;
  Proj.AddUnit(WorkDir+'audit-main.cpp',Proj.Node,False); Proj.OpenUnit(0);
  MainForm.Show;
+ if GetEnvironmentVariable('PENGUIN_GUI_AUDIT_FLAT')='1' then begin devData.Style:=1; MainForm.LoadIcons end;
  try
   for L:=0 to Languages.Count-1 do begin
    Language:=Languages[L]; Lang.Open(Language);

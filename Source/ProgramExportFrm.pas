@@ -152,12 +152,13 @@ begin
     if not Prog.OwnMakefile then Part(Lang[80266]);
     if Needs.Graphics then Part(Format(Lang[80267], ['graphics.h']));
     if Needs.Console then Part(Format(Lang[80267], ['conio.h, system()']));
+    if (Needs.Classic <> '') and (System <> esWindows) then Part(Format(Lang[80267], ['itoa, strrev...']));
     if CanBuild then Part(Lang[80268]);
     if Parts <> '' then Notes.Lines.Add(Format(Lang[80265], [Parts]));
     if not CanBuild and not Prog.OwnMakefile then
       Notes.Lines.Add(Format(Lang[80292], [SystemNames[System], SystemNames[System]]));
     if (Length(Prog.Units) = 1) and (Prog.Units[0].FileName = Prog.MainFile) and (Needs.WindowsHeader = '') and
-      not (Needs.Console or Needs.Graphics or Needs.StdCpp) and (Length(Chosen) = 1) then
+      not (Needs.Console or Needs.Graphics or Needs.StdCpp or ((System <> esWindows) and (Needs.Classic <> ''))) and (Length(Chosen) = 1) then
       Notes.Lines.Add(Format(Lang[80271], [ExtractFileName(Prog.MainFile)]));
   finally Notes.Lines.EndUpdate end;
 end;

@@ -45,11 +45,11 @@ object FunctionSearchForm: TFunctionSearchForm
       end>
     ColumnClick = False
     HideSelection = False
-    LargeImages = dmMain.ClassImages
+    LargeImages = dmMain.SVGImageListClassStyle
     ReadOnly = True
     RowSelect = True
-    SmallImages = dmMain.ClassImages
-    StateImages = dmMain.ClassImages
+    SmallImages = dmMain.SVGImageListClassStyle
+    StateImages = dmMain.SVGImageListClassStyle
     TabOrder = 0
     TabStop = False
     ViewStyle = vsReport

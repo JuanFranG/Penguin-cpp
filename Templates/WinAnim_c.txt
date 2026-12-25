@@ -1,0 +1,138 @@
+/* A ball that bounces in a window.
+   After the WinAnim example by Brook Miles */
+#ifndef _WIN32_WINNT
+#define _WIN32_WINNT 0x0600
+#endif
+#include <windows.h>
+
+#define TIMER_ID 1
+#define BALL_SIZE 72 /* on a 100 % screen */
+#define SPEED 260    /* the same screen, points per second */
+
+int dpi = 96; /* points per inch: 96 is 100 %, 192 is 200 % */
+HBITMAP ballImage;
+double ballX = 40, ballY = 30, speedX = SPEED, speedY = SPEED;
+DWORD lastTime;
+
+int scale(int size) {
+	return MulDiv(size, dpi, 96);
+}
+
+/* Moves by the time that passed, so the speed is the same on every computer */
+void moveBall(HWND window) {
+	RECT area;
+	DWORD now = GetTickCount();
+	double seconds = (now - lastTime) / 1000.0;
+	double limitX, limitY;
+
+	lastTime = now;
+	if (seconds > 0.1) /* the window was being moved: do not jump */
+		seconds = 0.1;
+	GetClientRect(window, &area);
+	limitX = area.right - scale(BALL_SIZE);
+	limitY = area.bottom - scale(BALL_SIZE);
+	ballX += speedX * seconds;
+	ballY += speedY * seconds;
+
+	/* Bounce on the edges */
+	if (ballX > limitX) { ballX = limitX; speedX = -scale(SPEED); }
+	if (ballY > limitY) { ballY = limitY; speedY = -scale(SPEED); }
+	if (ballX < 0) { ballX = 0; speedX = scale(SPEED); }
+	if (ballY < 0) { ballY = 0; speedY = scale(SPEED); }
+}
+
+/* Draws the picture in memory and copies it at once: no flicker */
+void paintWindow(HWND window) {
+	PAINTSTRUCT paint;
+	RECT area;
+	BITMAP image;
+	BLENDFUNCTION blend = {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA}; /* soft edges */
+	HDC screen = BeginPaint(window, &paint);
+	HDC picture = CreateCompatibleDC(screen), ball = CreateCompatibleDC(screen);
+	HBITMAP pictureImage;
+	HGDIOBJ oldPicture, oldBall;
+	HBRUSH background = CreateSolidBrush(RGB(243, 246, 251));
+
+	GetClientRect(window, &area);
+	pictureImage = CreateCompatibleBitmap(screen, area.right, area.bottom);
+	oldPicture = SelectObject(picture, pictureImage);
+	oldBall = SelectObject(ball, ballImage);
+	GetObject(ballImage, sizeof(image), &image);
+
+	FillRect(picture, &area, background);
+	AlphaBlend(picture, (int)ballX, (int)ballY, scale(BALL_SIZE), scale(BALL_SIZE),
+		ball, 0, 0, image.bmWidth, image.bmHeight, blend);
+	BitBlt(screen, 0, 0, area.right, area.bottom, picture, 0, 0, SRCCOPY);
+
+	/* What is created must be deleted */
+	SelectObject(picture, oldPicture);
+	SelectObject(ball, oldBall);
+	DeleteObject(pictureImage);
+	DeleteObject(background);
+	DeleteDC(picture);
+	DeleteDC(ball);
+	EndPaint(window, &paint);
+}
+
+LRESULT CALLBACK windowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
+	switch (message) {
+		case WM_CREATE:
+			/* BALL is the name of the image in resource.rc */
+			ballImage = (HBITMAP)LoadImage(GetModuleHandle(NULL), "BALL", IMAGE_BITMAP, 0, 0, LR_CREATEDIBSECTION);
+			if (ballImage == NULL) {
+				MessageBox(window, "The image could not be loaded", "Error", MB_ICONERROR);
+				return -1;
+			}
+			speedX = speedY = scale(SPEED);
+			lastTime = GetTickCount();
+			SetTimer(window, TIMER_ID, 15, NULL);
+			return 0;
+		case WM_TIMER:
+			moveBall(window);
+			InvalidateRect(window, NULL, FALSE); /* asks for a WM_PAINT */
+			return 0;
+		case WM_ERASEBKGND: /* paintWindow already fills the background */
+			return 1;
+		case WM_PAINT:
+			paintWindow(window);
+			return 0;
+		case WM_DESTROY:
+			KillTimer(window, TIMER_ID);
+			DeleteObject(ballImage);
+			PostQuitMessage(0);
+			return 0;
+	}
+	return DefWindowProc(window, message, wParam, lParam);
+}
+
+int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR arguments, int showMode) {
+	WNDCLASS windowClass;
+	HWND window;
+	HDC screen;
+	MSG message;
+
+	SetProcessDPIAware(); /* sharp drawing: Windows does not stretch the window */
+	screen = GetDC(NULL);
+	dpi = GetDeviceCaps(screen, LOGPIXELSY);
+	ReleaseDC(NULL, screen);
+
+	ZeroMemory(&windowClass, sizeof(windowClass));
+	windowClass.lpfnWndProc = windowProc;
+	windowClass.hInstance = instance;
+	windowClass.hIcon = LoadIcon(NULL, IDI_APPLICATION);
+	windowClass.hCursor = LoadCursor(NULL, IDC_ARROW);
+	windowClass.lpszClassName = "AnimationWindow";
+	RegisterClass(&windowClass);
+
+	window = CreateWindow("AnimationWindow", "Animation Example", WS_OVERLAPPEDWINDOW,
+		CW_USEDEFAULT, CW_USEDEFAULT, scale(640), scale(440), NULL, NULL, instance, NULL);
+	if (window == NULL)
+		return 1;
+	ShowWindow(window, showMode);
+
+	while (GetMessage(&message, NULL, 0, 0) > 0) {
+		TranslateMessage(&message);
+		DispatchMessage(&message);
+	}
+	return (int)message.wParam;
+}

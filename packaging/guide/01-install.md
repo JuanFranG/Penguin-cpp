@@ -22,7 +22,7 @@ La primera vez, Penguin pregunta en qué idioma quieres los menús. Este tutoria
 @shot windows/first-run | La primera ventana: elige un idioma y pulsa Next.
 @shot guide/start | La pantalla de bienvenida, con los atajos más usados.
 
-@check Abre **Help → About Penguin cpp**. Debe aparecer la versión 0.6.3.
+@check Abre **Help → About Penguin cpp**. Debe aparecer la versión 0.6.4.
 @check En la barra superior aparece un compilador, por ejemplo «Clang … Release». Si está vacía, faltan las herramientas del sistema.
 === en
 Install and open for the first time | Choose the installer, open the program and confirm that everything is ready.
@@ -48,5 +48,5 @@ The first time, Penguin asks for the language of the menus. This tutorial names 
 @shot windows/first-run | The first window: choose a language and press Next.
 @shot guide/start | The welcome screen, with the most used shortcuts.
 
-@check Open **Help → About Penguin cpp**. It must show version 0.6.3.
+@check Open **Help → About Penguin cpp**. It must show version 0.6.4.
 @check The bar at the top shows a compiler, such as “Clang … Release”. If it is empty, the system's tools are missing.

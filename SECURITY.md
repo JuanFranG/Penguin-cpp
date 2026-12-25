@@ -7,7 +7,8 @@ correcciones de seguridad.
 
 | Versión | Soporte |
 | ------- | ------- |
-| 0.1.x   | ✅ |
+| 0.6.4 (la última) | ✅ |
+| Anteriores | ❌ Actualiza desde Ayuda → Buscar actualizaciones |
 | Dev-C++ 6.x y anteriores (Windows) | ❌ No son parte de este proyecto |
 
 ## Cómo reportar una vulnerabilidad
@@ -18,7 +19,7 @@ desde la pestaña **Security** del repositorio, con **Report a vulnerability**
 
 Incluye, si puedes:
 
-- Qué versión o *commit* usaste y en qué distribución (por ejemplo, Linux Mint 22).
+- Qué versión o *commit* usaste y en qué distribución o sistema (por ejemplo, Linux Mint 22 o macOS 27).
 - Los pasos para reproducirla: un archivo, un proyecto `.dev` o un nombre de
   archivo que la provoque.
 - Qué pasa y qué debería pasar.
@@ -50,9 +51,18 @@ está hecho. Los detalles están en [ROADMAP.md](ROADMAP.md) (fases 3, 4 y 6).
   archivos al IDE abierto está en `$XDG_RUNTIME_DIR`, al que solo entra tu
   usuario.
 
+- **Depurar programas Windows.** Un programa compilado con depuración escucha
+  en un puerto local solo cuando lo arranca el IDE, con una clave nueva en cada
+  ejecución. Sin esa clave no hace caso a nadie.
+- **Actualizaciones.** En Linux, `apt` comprueba la firma del repositorio. En
+  macOS se comprueban la firma ad hoc y la integridad de la app antes de cambiar
+  la copia anterior; no hay firma Developer ID ni notarización.
+- **Descargas de compilación.** Los componentes de terceros se bajan de su sitio
+  oficial y se comprueban por SHA-256.
+
 ## Fuera del alcance
 
 - Compilar o ejecutar un programa es ejecutar su código: Penguin cpp no aísla
   los programas que compilas.
-- Las vulnerabilidades de gcc, gdb, make, Qt o Lazarus se reportan a sus
+- Las vulnerabilidades de gcc, clang, gdb, lldb, make, Wine, Qt o Lazarus se reportan a sus
   proyectos.

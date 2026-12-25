@@ -25,7 +25,12 @@ procedure WriteWindowsGameConfig(Ini: TCustomIniFile; const Config: TWindowsGame
 // library can also give (conio.h and system("pause"), or graphics.h); or Windows
 // itself. Reason is the header or command found.
 type TWindowsNeed = (wnNone, wnConsole, wnGraphics, wnOnly);
-function WindowsNeed(const FileName: String; IncludeDirs: TStrings; ShellCommands: Boolean; out Reason: String): TWindowsNeed;
+function WindowsNeed(const FileName: String; IncludeDirs: TStrings; ShellCommands: Boolean; out Reason: String; Classic: TStrings = nil): TWindowsNeed;
+// itoa, strrev, strupr... are in the C library of Windows and not in the others.
+// Classic (above) gets the ones a program calls, and with a "!" the ones it has
+// itself. The options give it the rest: '' when it needs none
+const CLASSIC_HEADER = 'Compat/common/include/penguin/classic.h';
+function ClassicOptions(Classic: TStrings): String;
 // The native library is installed and has what Need asks for
 function NativeCompatibilityReady(Need: TWindowsNeed; const DataDirectory: String): Boolean;
 function NativeCompatibilityLibrary(Need: TWindowsNeed; const DataDirectory: String): String;
@@ -133,7 +138,16 @@ var Reason: String;
 begin
   Result := WindowsRequired(WindowsNeed(FileName,IncludeDirs,ShellCommands,Reason),DataDirectory);
 end;
-function WindowsNeed(const FileName: String; IncludeDirs: TStrings; ShellCommands: Boolean; out Reason: String): TWindowsNeed;
+const ClassicNames: array[0..8] of String = ('itoa','ltoa','ultoa','strrev','strupr','strlwr','stricmp','strcmpi','strnicmp');
+function ClassicOptions(Classic: TStrings): String;
+var Name, Dash: String;
+begin
+  Result := '';
+  for Name in ClassicNames do for Dash in TStringArray.Create('','_') do
+    if (Classic.IndexOf(Dash+Name) >= 0) and (Classic.IndexOf('!'+Dash+Name) < 0) then
+      Result := Result + ' -D' + Dash + Name + '=penguin_' + Name;
+end;
+function WindowsNeed(const FileName: String; IncludeDirs: TStrings; ShellCommands: Boolean; out Reason: String; Classic: TStrings): TWindowsNeed;
 var Seen: TStringList; Need: TWindowsNeed; Found: String;
   // Keeps looking after conio.h or graphics.h: windows.h may come later
   function Needs(Value: TWindowsNeed; const What: String): Boolean;
@@ -142,7 +156,7 @@ var Seen: TStringList; Need: TWindowsNeed; Found: String;
     Result := Need = wnOnly;
   end;
   function Scan(const Name: String; Depth: Integer): Boolean;
-  var F: TFileStream; Text, Header, Delimiter, FullName, Candidate: String;
+  var F: TFileStream; Text, Header, Delimiter, FullName, Candidate, Before, Previous: String;
     I, J, K, Finish, Dir: Integer; StartOfLine, Active: Boolean; Quote: Char; ShellNeed: TWindowsNeed;
     // One entry per open #if: Branch is No in a branch this host never compiles.
     Blocks: array of record Branch: Integer; Taken, Host: Boolean end;
@@ -186,6 +200,17 @@ var Seen: TStringList; Need: TWindowsNeed; Found: String;
       Active := True;
       for B := 0 to High(Blocks) do if Blocks[B].Branch = No then Active := False;
     end;
+    // The word at I, a call or a declaration of one of ClassicNames
+    procedure CheckClassic(const Word, Before, Previous: String; Position: Integer);
+    begin
+      SkipDirectiveSpace(Position);
+      if (Copy(Text,Position,1) <> '(') or (Before = '.') or ((Before = '>') and (Previous = '-')) or
+        ((Before = ':') and (Previous = ':')) then Exit;
+      if ((Before[1] in ['A'..'Z','a'..'z','0'..'9','_']) and not AnsiMatchStr(Before,['return','else','do','case','throw','and','or','not'])) or
+        ((Before = '*') and AnsiMatchStr(Previous,['char','CHAR','const'])) then
+        Classic.Add('!'+Word)
+      else Classic.Add(Word);
+    end;
     // system("pause") and other cmd.exe-only commands; "cls || clear" is portable.
     function WindowsShellCall(Position: Integer; out Need: TWindowsNeed; out What: String): Boolean;
     var Command: String; Start: Integer;
@@ -222,7 +247,7 @@ var Seen: TStringList; Need: TWindowsNeed; Found: String;
     except Exit end;
     Text := StringReplace(Text, '\' + #13#10, ' ', [rfReplaceAll]);
     Text := StringReplace(Text, '\' + #10, ' ', [rfReplaceAll]);
-    I := 1; StartOfLine := True;
+    I := 1; StartOfLine := True; Before := ' '; Previous := ' ';
     while I <= Length(Text) do begin
       if Text[I] in [#10,#13] then begin StartOfLine := True; Inc(I); Continue end;
       if Text[I] in [' ',#9] then begin Inc(I); Continue end;
@@ -281,6 +306,18 @@ var Seen: TStringList; Need: TWindowsNeed; Found: String;
           if Finish = 0 then Exit;
           I := Finish + Length(Delimiter); Continue;
         end;
+      end;
+      if Assigned(Classic) then begin
+        J := I;
+        while (J <= Length(Text)) and (Text[J] in ['A'..'Z','a'..'z','0'..'9','_']) do Inc(J);
+        // A prefix of a raw string: the R is for the check above
+        if (J > I+1) and (Copy(Text,J-1,2) = 'R"') then Dec(J);
+        Header := Copy(Text,I,Max(1,J-I));
+        if Active and AnsiMatchStr(TrimLeftSet(Header,['_']),ClassicNames) and (Header[2] <> '_') then
+          CheckClassic(Header,Before,Previous,J);
+        Previous := Before; Before := Header;
+        // 1'000 is a number, not a character
+        if J > I then begin I := J; if (Copy(Text,I,1) = #39) and (Header[1] in ['0'..'9']) then Inc(I); Continue end;
       end;
       if Text[I] in ['"',#39] then begin
         Quote := Text[I]; Inc(I);

@@ -1,7 +1,7 @@
 # Revisión del perfil Windows redistribuible de Penguin cpp
 
 Fecha de revisión: 24 de diciembre de 2026. Perfil: `penguin-windows-foss-2`,
-desde Penguin 0.6.3. El alcance es el archivo upstream ARM64 v17.0 fijado por
+desde Penguin 0.6.3; la 0.6.4 lo usa sin cambios, con el mismo archivo de fuentes. El alcance es el archivo upstream ARM64 v17.0 fijado por
 SHA-256 en `prepare-windows-runtime.py`, el compilador LLVM-MinGW 20261104 y
 Make 4.4.1. El informe, las fuentes, los avisos y los binarios deben mantenerse
 juntos en la release; no autoriza redistribuir sin revisar otras versiones o

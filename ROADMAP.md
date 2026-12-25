@@ -9,11 +9,11 @@ funciona en Windows.
 Este documento explica de dónde viene, qué se ha hecho hasta ahora y qué
 falta.
 
-*Última actualización: 24 de diciembre de 2026. Publicación vigente: 0.6.3.*
+*Última actualización: 25 de diciembre de 2026. Publicación vigente: 0.6.4.*
 
 ---
 
-## Estado actual: versión 0.6.3
+## Estado actual: versión 0.6.4
 
 El IDE nativo se distribuye en Linux amd64 mediante `.deb`/APT y en macOS
 **27 o posterior, Apple Silicon** (26 hasta la 0.6.2), mediante `.dmg`. El `.pkg` con todo el
@@ -27,6 +27,10 @@ el historial del port: los pendientes vigentes se resumen aquí.
 | 0.4.0 | Clipping de vistas LCL para corregir repintado Cocoa; barras adaptables observadas a 1440/1000 puntos; modos Automático/Nativo/Windows, objetos `.win.o`, LLVM-MinGW y Wine. | El análisis automático es heurístico; no garantiza compatibilidad con todas las APIs Windows. |
 | 0.5.0 | Diálogo compacto con estado del entorno; rutas avanzadas opcionales; `.pkg` completo por defecto; comprobación al arrancar desde Terminal; rechazo de un DMG nativo sobre una instalación completa. | PKG/DMG completos y fuentes publicados; canal completo probado con simulaciones. Instalación real, notarización y actualización futura pendientes. |
 | 0.5.5 | Guardado/ejecución recuperables, perfiles de consola, LLVM-MinGW/UCRT y Wine 11 privado en Linux, Acerca de compacto y adaptable, bienvenida Qt5 ordenada, CI y actualización APT desde 0.3.0; instalación PKG real. | Compatibilidad Windows experimental, WinBGIm y depuración Windows pendientes; Mac limpio y notarización pendientes. |
+
+### Versión 0.6.4
+
+Primera parte del [plan de la 0.7.0](docs/PLAN-0.7.0.md): el mismo código en Windows, Linux y macOS. Estándar de C++ en la barra (C++11 a C++23), con C++17 por defecto en los tres; `itoa`, `strrev` y las demás nativas; `bits/stdc++.h` completo; modo clase para el proyector; cuatro plantillas de Windows con aspecto actual. Dos conjuntos de iconos sin mezclar, Linux con el aspecto de macOS y todas las ventanas revisadas. Véanse las [notas de 0.6.4](RELEASE_NOTES_0.6.4.md) y [QA 0.6.4](packaging/QA-0.6.4.md).
 
 ### Versión 0.6.3
 
@@ -102,18 +106,16 @@ la lectura de preferencias malformadas y la cobertura visual general. El
 soporte de recursos Windows y un importador Code::Blocks válido quedan como
 funcionalidades futuras, no como funciones disponibles.
 
-### Próximos trabajos: prioridad absoluta a Windows
+### Próximos trabajos
 
-El 2026-12-12 el usuario descartó los bloques propuestos de actualización e instalación del plan actual. Se conservan los hallazgos anteriores en [PENDIENTES.md](PENDIENTES.md); no se marcan como resueltos. Los tres primeros bloques locales de 0.6.0 —proyectos/procesos, depuración nativa e interfaz— están cerrados para los perfiles documentados.
+El orden lo dará el uso en clase. Está en el [plan de la 0.7.0](docs/PLAN-0.7.0.md) y su seguimiento en [PENDIENTES.md](PENDIENTES.md):
 
-El siguiente trabajo se concentra en compatibilidad Windows en macOS y Linux:
+1. **Proyectos de ida y vuelta** con Embarcadero Dev-C++, con proyectos reales de clase.
+2. **Autocompletado** de lo que solo existe en C++14 y posteriores: el analizador lee las cabeceras como C++11.
+3. **Comprobar mi programa:** avisar de lecturas fuera de un arreglo y memoria sin liberar. Por decidir.
+4. **Pruebas de personas** en un Windows real, un Linux físico y un Mac limpio.
 
-1. **Compilar y ejecutar desde Penguin:** verificar programas con `windows.h`, `conio.h`, `bits/stdc++.h`, `math.h` y `stdlib.h`; cubrir selección automática del entorno, cabeceras, enlazado, errores y F11 sin modificar el código del usuario.
-2. **Consola:** ampliar las regresiones de caracteres, páginas de códigos, colores, teclado, cursor, cancelación y restauración del terminal.
-3. **Gráficos:** `graphics.h` cubre las 114 funciones de BGI y WinBGIm en modo Windows, con las diferencias de [GRAPHICS-H.md](Compat/GRAPHICS-H.md).
-4. **Integración:** hechos el autocompletado con cabeceras Windows, la depuración y el perfilado con el LLVM incluido. Falta adjuntarse a un programa en marcha.
-
-El criterio es una matriz de ejemplos y resultados verificables, no una promesa de compatibilidad total. Se conserva el objetivo ARM64/FEX sin dependencia de Rosetta en macOS. La revisión de dependencias, fuentes y redistribución se repite cuando cambien los componentes; el perfil actual y sus exclusiones están en [Compat/REDISTRIBUTION.md](Compat/REDISTRIBUTION.md). No se abre un trabajo independiente de instaladores o actualizador dentro de este plan.
+El criterio para Windows sigue siendo una matriz de ejemplos y resultados verificables, no una promesa de compatibilidad total. El motor de macOS funciona sin Rosetta. La revisión de dependencias, fuentes y redistribución se repite cuando cambian los componentes; el perfil actual y sus exclusiones están en [Compat/REDISTRIBUTION.md](Compat/REDISTRIBUTION.md).
 
 La preparación del paquete completo usa un prefix privado del usuario. Se
 activa al abrir la app desde Finder o desde Terminal y se vuelve a exigir al
@@ -176,7 +178,7 @@ la GPL (ver [Licencia y créditos](#licencia-y-créditos)).
 | Delphi | **Solo Lazarus.** El proyecto ya no compila con Delphi. Algunas unidades todavía tienen ramas `{$IFDEF FPC} … {$ELSE}` que se pueden limpiar |
 | Interfaz | LCL con **Qt5** (`--ws=qt5`); en macOS, **Cocoa** (`--ws=cocoa`). La primera ejecución fue con GTK2; Qt6 no está en Linux Mint 22 / Ubuntu 24.04, así que se pasa a Qt6 con Mint 23 (ver fase 4) |
 | Editor | SynEdit de Lazarus en lugar del SynEdit de Delphi, con una capa de compatibilidad (`SynEditCompat.pas`, `TSynEditEx` en `Editor.pas`) |
-| Iconos | Las listas SVG se renderizaron una sola vez a tiras PNG (`Source/Images/IconLists`), que se incrustan como recursos |
+| Iconos | Dos conjuntos completos en tiras PNG (`Source/Images/IconLists`), incrustados como recursos: los de color, por defecto, y los planos |
 | Configuración | `~/.config/penguin-cpp/` (respeta `$XDG_CONFIG_HOME`), o `config/` junto al programa en modo portable |
 | Procesos | `TProcess`; abrir archivos y URLs con `xdg-open` (todo en `devPlatform.pas`) |
 | Distribución | Paquete **`.deb`** y repositorio APT (Debian, Ubuntu, Linux Mint y derivadas, amd64); en macOS, **`.app` en un `.dmg`** y un instalador de una línea, en [Releases](https://github.com/JuanFranG/Penguin-cpp/releases) y en <https://juanfrang.github.io/Penguin-cpp/> |
@@ -219,7 +221,7 @@ Pruebas de consola:
 En GitHub, el flujo Linux compila Qt5 normal y Debug, prueba también los
 motores de depuración, las actualizaciones y `WindowsGameTest`, construye el
 `.deb` y comprueba su instalación, arranque y retirada. El flujo Cocoa
-(`.github/workflows/macos.yml`) usa macOS 26, FPC 3.2.4 y Lazarus 3.8, prueba
+(`.github/workflows/macos.yml`) usa macOS 27, FPC 3.2.4 y Lazarus 3.8, prueba
 formularios y funciones y valida el DMG y un `.pkg` nativo explícito.
 
 ---
@@ -228,7 +230,7 @@ formularios y funciones y valida el DMG y un `.pkg` nativo explícito.
 
 Cada fase se trabaja en su rama, que parte de la anterior, y se pasa a `main`
 al publicarla. Hoy `main` incluye todas las fases (hasta `fase9/macos`), en la
-versión 0.5.5, y está protegida: no admite force-push ni borrarla, y su
+versión 0.6.4, y está protegida: no admite force-push ni borrarla, y su
 historial es lineal.
 
 | Fase | Rama | Estado |
@@ -242,8 +244,8 @@ historial es lineal.
 | 5 · Editor (SynEdit de Lazarus) | `fase5/editor` | ✅ Hecha, probada en Mint: impresión, exportación a RTF/TeX y plegado |
 | 6 · Compilación con el gcc de Linux | `fase6/compilador` | ✅ Hecha, probada en Mint: gcc, archivos sueltos, proyectos, terminal, errores, instancia única y formateadores |
 | 7 · Depurador (GDB/MI) | `fase7/depurador` | ✅ Hecha, probada en Mint, con la revisión general de errores de rango y de memoria |
-| 8 · Paquete `.deb` y pulido | `fase8/paquete` | ✅ Probado en Mint; las versiones 0.1.0 a 0.5.5 están en Releases y en el repositorio APT |
-| 9 · macOS (Apple Silicon) | `fase9/macos` | 🔄 IDE y DMG nativos disponibles; CI Cocoa implementado. Desde 0.4.0: macOS 26+. Paquete completo y fuentes publicados; Installer real probado; Mac limpio y notarización pendientes. |
+| 8 · Paquete `.deb` y pulido | `fase8/paquete` | ✅ Probado en Mint; las versiones desde la 0.1.0 están en Releases y en el repositorio APT |
+| 9 · macOS (Apple Silicon) | `fase9/macos` | 🔄 IDE y DMG nativos disponibles; CI Cocoa implementado. Desde 0.6.3: macOS 27+. Paquete completo y fuentes publicados; Installer real probado; Mac limpio y notarización pendientes. |
 | 10 · Compatibilidad Windows | `main` / `fase9/macos` | 🔄 Modos, compilación cruzada, ejecución y preparación automática integrados. Entorno completo macOS publicado; ampliación de bibliotecas y pruebas reales pendientes. |
 
 ### Registro del ciclo inicial (histórico)
@@ -692,6 +694,7 @@ Falta:
 - ✅ **Plantillas solo de Windows quitadas** (decisión de diseño: Penguin cpp
   es para Unix y Linux): *Windows Application*, *Direct3D*, *FileEditor*,
   *MDIEditor*, *WinAnim* y *Project3*, una plantilla vacía del original.
+  Las de ventanas volvieron en la 0.6.4, para el destino Windows.
 - **Plantilla OpenGL:** está hecha con WinAPI; se reescribe con freeglut o
   GLFW (fase 8) en vez de quitarla.
 - ✅ **Funciones de Windows quitadas del código** (falta probarlo en Mint):

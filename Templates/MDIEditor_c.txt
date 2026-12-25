@@ -1,0 +1,260 @@
+#include "files.h"
+#include "commands.h"
+#include <commctrl.h>
+
+#define MAX_DOCUMENTS 20
+
+/* Each document has its own text box; only the one of the chosen tab is seen */
+typedef struct {
+	HWND editor;
+	char fileName[MAX_PATH]; /* empty: not saved yet */
+} Document;
+
+Document documents[MAX_DOCUMENTS];
+int documentCount = 0, current = 0;
+HWND tabs, toolbar, statusBar;
+HFONT textFont, editorFont;
+int dpi = 96; /* points per inch: 96 is 100 %, 192 is 200 % */
+
+HFONT createFont(int points, const char *name, DWORD pitch) {
+	return CreateFont(-MulDiv(points, dpi, 72), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
+		OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, pitch, name);
+}
+
+/* Toolbar and tabs above, status bar below, the document in between */
+void placeControls(HWND window) {
+	RECT area, bar;
+	int top, tabHeight, bottom;
+
+	GetClientRect(window, &area);
+	SendMessage(toolbar, TB_AUTOSIZE, 0, 0);
+	SendMessage(statusBar, WM_SIZE, 0, 0);
+	GetWindowRect(toolbar, &bar);
+	top = bar.bottom - bar.top;
+	GetWindowRect(statusBar, &bar);
+	bottom = area.bottom - (bar.bottom - bar.top);
+	SetRect(&bar, 0, 0, area.right, bottom);
+	TabCtrl_AdjustRect(tabs, FALSE, &bar); /* how much of it are the tabs */
+	tabHeight = bar.top;
+	MoveWindow(tabs, 0, top, area.right, tabHeight, TRUE);
+	if (documentCount > 0)
+		MoveWindow(documents[current].editor, 0, top + tabHeight, area.right, bottom - top - tabHeight, TRUE);
+}
+
+void showDocument(HWND window, int index) {
+	TCITEM item;
+	char status[MAX_PATH + 20];
+	int i;
+
+	current = index;
+	for (i = 0; i < documentCount; i++)
+		ShowWindow(documents[i].editor, i == current ? SW_SHOW : SW_HIDE);
+	item.mask = TCIF_TEXT;
+	item.pszText = (char *)shortName(documents[current].fileName);
+	TabCtrl_SetItem(tabs, current, &item);
+	TabCtrl_SetCurSel(tabs, current);
+	lstrcpy(status, documents[current].fileName[0] ? documents[current].fileName : "Not saved yet");
+	SendMessage(statusBar, SB_SETTEXT, 0, (LPARAM)status);
+	placeControls(window);
+	SetFocus(documents[current].editor);
+}
+
+BOOL addDocument(HWND window) {
+	TCITEM item;
+	if (documentCount == MAX_DOCUMENTS) {
+		MessageBox(window, "Close a document first", "Too many documents", MB_ICONINFORMATION);
+		return FALSE;
+	}
+	documents[documentCount].editor = createEditor(window, ID_EDITOR + documentCount, editorFont);
+	documents[documentCount].fileName[0] = 0;
+	item.mask = TCIF_TEXT;
+	item.pszText = (char *)"Untitled";
+	TabCtrl_InsertItem(tabs, documentCount, &item);
+	documentCount++;
+	showDocument(window, documentCount - 1);
+	return TRUE;
+}
+
+/* There is always one document: closing the last one leaves an empty one */
+void closeDocument(HWND window) {
+	int i;
+	if (!mayClose(window, documents[current].editor, documents[current].fileName))
+		return;
+	DestroyWindow(documents[current].editor);
+	TabCtrl_DeleteItem(tabs, current);
+	documentCount--;
+	for (i = current; i < documentCount; i++)
+		documents[i] = documents[i + 1];
+	if (documentCount == 0)
+		addDocument(window);
+	else
+		showDocument(window, current < documentCount ? current : documentCount - 1);
+}
+
+void runCommand(HWND window, int command) {
+	Document *document = &documents[current];
+	switch (command) {
+		case CMD_NEW:
+			addDocument(window);
+			break;
+		case CMD_OPEN: /* in this tab if it is still empty */
+			if (document->fileName[0] || GetWindowTextLength(document->editor) > 0) {
+				if (!addDocument(window))
+					break;
+				document = &documents[current];
+				if (!openDocument(window, document->editor, document->fileName)) {
+					closeDocument(window);
+					break;
+				}
+			} else
+				openDocument(window, document->editor, document->fileName);
+			showDocument(window, current);
+			break;
+		case CMD_SAVE:
+		case CMD_SAVE_AS:
+			saveDocument(window, document->editor, document->fileName, command == CMD_SAVE_AS);
+			showDocument(window, current);
+			break;
+		case CMD_CLOSE:
+			closeDocument(window);
+			break;
+		case CMD_NEXT:
+			showDocument(window, (current + 1) % documentCount);
+			break;
+		case CMD_EXIT:
+			SendMessage(window, WM_CLOSE, 0, 0);
+			break;
+		case CMD_UNDO:
+			SendMessage(document->editor, EM_UNDO, 0, 0);
+			break;
+		case CMD_CUT:
+			SendMessage(document->editor, WM_CUT, 0, 0);
+			break;
+		case CMD_COPY:
+			SendMessage(document->editor, WM_COPY, 0, 0);
+			break;
+		case CMD_PASTE:
+			SendMessage(document->editor, WM_PASTE, 0, 0);
+			break;
+	}
+}
+
+void addToolButton(const char *text, int command) {
+	TBBUTTON button;
+	ZeroMemory(&button, sizeof(button));
+	button.iBitmap = text ? I_IMAGENONE : MulDiv(16, dpi, 96); /* in a separator, its width */
+	button.idCommand = command;
+	button.fsState = TBSTATE_ENABLED;
+	button.fsStyle = text ? BTNS_BUTTON | BTNS_AUTOSIZE : BTNS_SEP;
+	button.iString = (INT_PTR)text;
+	SendMessage(toolbar, TB_ADDBUTTONS, 1, (LPARAM)&button);
+}
+
+void createControls(HWND window) {
+	HINSTANCE instance = GetModuleHandle(NULL);
+	INITCOMMONCONTROLSEX controls = {sizeof(controls), ICC_BAR_CLASSES | ICC_TAB_CLASSES};
+	InitCommonControlsEx(&controls);
+
+	textFont = createFont(10, "Segoe UI", DEFAULT_PITCH);
+	editorFont = createFont(12, "Consolas", FIXED_PITCH);
+	toolbar = CreateWindow(TOOLBARCLASSNAME, "", WS_CHILD | WS_VISIBLE | TBSTYLE_FLAT | TBSTYLE_LIST | CCS_NODIVIDER,
+		0, 0, 0, 0, window, (HMENU)ID_TOOLBAR, instance, NULL);
+	SendMessage(toolbar, TB_BUTTONSTRUCTSIZE, sizeof(TBBUTTON), 0);
+	SendMessage(toolbar, WM_SETFONT, (WPARAM)textFont, FALSE);
+	SendMessage(toolbar, TB_SETBITMAPSIZE, 0, 0);
+	SendMessage(toolbar, TB_SETPADDING, 0, MAKELPARAM(MulDiv(16, dpi, 96), MulDiv(12, dpi, 96)));
+	addToolButton("New", CMD_NEW);
+	addToolButton("Open", CMD_OPEN);
+	addToolButton("Save", CMD_SAVE);
+	addToolButton(NULL, 0);
+	addToolButton("Undo", CMD_UNDO);
+	addToolButton("Cut", CMD_CUT);
+	addToolButton("Copy", CMD_COPY);
+	addToolButton("Paste", CMD_PASTE);
+
+	tabs = CreateWindow(WC_TABCONTROL, "", WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | TCS_FOCUSNEVER,
+		0, 0, 0, 0, window, (HMENU)ID_TABS, instance, NULL);
+	SendMessage(tabs, WM_SETFONT, (WPARAM)textFont, FALSE);
+	TabCtrl_SetPadding(tabs, MulDiv(14, dpi, 96), MulDiv(5, dpi, 96));
+	statusBar = CreateWindow(STATUSCLASSNAME, "", WS_CHILD | WS_VISIBLE | SBARS_SIZEGRIP,
+		0, 0, 0, 0, window, (HMENU)ID_STATUS, instance, NULL);
+	SendMessage(statusBar, WM_SETFONT, (WPARAM)textFont, FALSE);
+	addDocument(window);
+}
+
+LRESULT CALLBACK windowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
+	int i;
+	switch (message) {
+		case WM_CREATE:
+			createControls(window);
+			return 0;
+		case WM_SIZE:
+			if (wParam != SIZE_MINIMIZED)
+				placeControls(window);
+			return 0;
+		case WM_SETFOCUS:
+			SetFocus(documents[current].editor);
+			return 0;
+		case WM_COMMAND:
+			runCommand(window, LOWORD(wParam));
+			return 0;
+		case WM_NOTIFY:
+			if (((NMHDR *)lParam)->code == TCN_SELCHANGE)
+				showDocument(window, TabCtrl_GetCurSel(tabs));
+			return 0;
+		case WM_CLOSE:
+			for (i = 0; i < documentCount; i++) {
+				if (SendMessage(documents[i].editor, EM_GETMODIFY, 0, 0))
+					showDocument(window, i); /* the one that is asked about */
+				if (!mayClose(window, documents[i].editor, documents[i].fileName))
+					return 0;
+			}
+			DestroyWindow(window);
+			return 0;
+		case WM_DESTROY:
+			DeleteObject(textFont);
+			DeleteObject(editorFont);
+			PostQuitMessage(0);
+			return 0;
+	}
+	return DefWindowProc(window, message, wParam, lParam);
+}
+
+int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR arguments, int showMode) {
+	WNDCLASS windowClass;
+	HWND window;
+	HACCEL shortcuts;
+	HDC screen;
+	MSG message;
+
+	SetProcessDPIAware(); /* sharp text: Windows does not stretch the window */
+	screen = GetDC(NULL);
+	dpi = GetDeviceCaps(screen, LOGPIXELSY);
+	ReleaseDC(NULL, screen);
+
+	ZeroMemory(&windowClass, sizeof(windowClass));
+	windowClass.lpfnWndProc = windowProc;
+	windowClass.hInstance = instance;
+	windowClass.hIcon = LoadIcon(NULL, IDI_APPLICATION);
+	windowClass.hCursor = LoadCursor(NULL, IDC_ARROW);
+	windowClass.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1);
+	windowClass.lpszMenuName = "MAINMENU"; /* in resource.rc */
+	windowClass.lpszClassName = "EditorWindow";
+	RegisterClass(&windowClass);
+
+	window = CreateWindow("EditorWindow", "MDI Editor", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, CW_USEDEFAULT, CW_USEDEFAULT,
+		MulDiv(900, dpi, 96), MulDiv(600, dpi, 96), NULL, NULL, instance, NULL);
+	if (window == NULL) {
+		MessageBox(NULL, "The window could not be created", "Error", MB_ICONERROR);
+		return 1;
+	}
+	ShowWindow(window, showMode);
+
+	shortcuts = LoadAccelerators(instance, "SHORTCUTS");
+	while (GetMessage(&message, NULL, 0, 0) > 0)
+		if (!TranslateAccelerator(window, shortcuts, &message)) {
+			TranslateMessage(&message);
+			DispatchMessage(&message);
+		}
+	return (int)message.wParam;
+}

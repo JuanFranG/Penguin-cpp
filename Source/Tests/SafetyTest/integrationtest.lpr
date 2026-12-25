@@ -2,7 +2,7 @@ program integrationtest;
 {$mode delphi}
 uses cthreads, SafetyInterfaces, GuiAudit, DialogLayout, FindFrm, Debugger, CPUFrm, CodeCompletion, Forms, Classes, SysUtils, BaseUnix, Dialogs, ComCtrls, ActnList,
  InterfaceBase, LCLType, Controls, main, Editor, Project, Templates, devCFG, FileTransactions,
- MultiLangSupport, Version, Compiler, devExec, ProjectOptionsFrm, ProjectTypes, WindowsGameFrm, Types, WindowsGameCore, devPlatform, Process, LCLIntf, FileUtil, WindowsSetupFrm, ExtCtrls, StdCtrls, IniFiles, AboutFrm, UpdateCheckFrm, Graphics, Math, SynGutterLineNumber, SynEditCompat, DataFrm, EditorOptFrm, NewProjectFrm, NewTemplateFrm, IncrementalFrm, ClangFormatterOptionsFrm, RemoveUnitFrm, IconFrm, PdfPrint, ToolRunner, EnviroFrm, PenguinTheme, PenguinPalette, Utils, LCLStrConsts, devMonitorTypes, ProgramTarget, ProgramTargetFrm, ProgramExportFrm, CheckLst, EditorPrint, StrUtils, Spin, Sockets, devFileMonitor, MacSupport, ProfileAnalysisFrm;
+ MultiLangSupport, Version, Compiler, devExec, ProjectOptionsFrm, ProjectTypes, WindowsGameFrm, Types, WindowsGameCore, devPlatform, Process, LCLIntf, FileUtil, WindowsSetupFrm, ExtCtrls, StdCtrls, IniFiles, AboutFrm, UpdateCheckFrm, Graphics, Math, SynGutterLineNumber, SynEditCompat, DataFrm, EditorOptFrm, NewProjectFrm, NewTemplateFrm, IncrementalFrm, ClangFormatterOptionsFrm, RemoveUnitFrm, IconFrm, PdfPrint, ToolRunner, EnviroFrm, PenguinTheme, PenguinPalette, Utils, LCLStrConsts, devMonitorTypes, ProgramTarget, ProgramTargetFrm, ProgramExportFrm, CheckLst, EditorPrint, StrUtils, Spin, Sockets, devFileMonitor, MacSupport, ProfileAnalysisFrm, PageTabs;
 {$R ../../penguin-cpp.res}
 type TProbeCompiler=class(TCompiler)
  procedure BeginCommand(const Command:String);
@@ -1871,6 +1871,7 @@ begin
  finally ExportAnswer:=''; devDirs.Exec:=OldExec; Timer.Free; Hook.Free end;
 end;
 {$I ../WorkflowTest/workflow.inc}
+{$I classroom.inc}
 procedure ProgramTargetTests;
 var Hook:TCallbacks; Timer:TTimer; Selector:TComboBox; Plain,WindowsFile,Header,Report,OldExec:String; Ini:TIniFile; Proj:TProject; Config:TWindowsGameConfig; Code:Integer;
  procedure Settle; var Start:QWord; Tick:Integer; begin Start:=GetTickCount64; Tick:=Hook.TargetTicks; while (GetTickCount64-Start<400) or (Hook.TargetTicks<Tick+8) do begin Application.ProcessMessages; Sleep(10) end end;
@@ -2081,6 +2082,12 @@ begin
   if GetEnvironmentVariable('PENGUIN_ATTACH_ONLY')='1' then begin
    QuickAttachTest; MainForm.Close; Application.Terminate; Exit;
   end;
+  if GetEnvironmentVariable('PENGUIN_TEMPLATES_ONLY')='1' then begin
+   WindowsTemplateTests; MainForm.Close; Application.Terminate; Exit;
+  end;
+  if GetEnvironmentVariable('PENGUIN_CLASSROOM_ONLY')='1' then begin
+   ClassroomTests; MainForm.Close; Application.Terminate; Exit;
+  end;
   if GetEnvironmentVariable('PENGUIN_RESOURCES_ONLY')='1' then begin
    ResourceTests; MainForm.Close; Application.Terminate; Exit;
   end;
@@ -2222,7 +2229,7 @@ begin
   DialogViewportTest;
   DebuggerDisconnectTest;
   SearchDialogTest;
-  ProgramTargetTests; ProgramExportTests; TemplateRecoveryTests;
+  ProgramTargetTests; ProgramExportTests; ClassroomTests; TemplateRecoveryTests;
   ProjectRecoveryTests;
   PrintCancellationTests;
   LegacyResourceTests;
@@ -2261,7 +2268,7 @@ begin
   ReleaseLinksTest;
   CompatibilityLayoutTest;
   SetupErrorTest;
-  WindowsBuildTests; ResourceTests; MenuAttach;
+  WindowsBuildTests; ResourceTests; WindowsTemplateTests; MenuAttach;
  except
   on X:Exception do begin WriteLn(StdErr,X.ClassName,': ',X.Message); DumpExceptionBackTrace(StdErr); Halt(1) end;
  end;

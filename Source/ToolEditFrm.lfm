@@ -162,9 +162,9 @@ object ToolEditForm: TToolEditForm
     OnDblClick = btnInsertClick
   end
   object btnInsert: TBitBtn
-    Left = 170
+    Left = 168
     Top = 236
-    Width = 103
+    Width = 140
     Height = 24
     Caption = '&Insert Macro'
     ImageIndex = 60

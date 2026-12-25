@@ -78,8 +78,6 @@ var
   sl: TStringList;
 begin
   LoadText;
-  cmbClass.Left := lblImplementIn.Left + lblImplementIn.Width + 12;
-  cmbClass.Width := ClientWidth - cmbClass.Left - 12;
 
   sl := TStringList.Create;
   try

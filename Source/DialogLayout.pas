@@ -10,7 +10,7 @@ procedure FitDialogToWorkArea(Form:TCustomForm; const Area:TRect);
 procedure LayoutDirectoryEditor(Form:TCustomForm; Parent:TWinControl;
   Selector,List,Entry,Browse,Up,Down:TControl; const Buttons:array of TControl);
 implementation
-uses Classes, SysUtils, StdCtrls, Graphics, Math, ExtCtrls, MacSupport, MultiLangSupport;
+uses Classes, SysUtils, Buttons, StdCtrls, Graphics, Math, ExtCtrls, MacSupport, MultiLangSupport;
 type
  TControlAccess=class(TControl);
  TFontLayout=class(TComponent)
@@ -86,9 +86,26 @@ begin
  FitDialogToWorkArea(Form,Form.Monitor.WorkAreaRect);
 end;
 
+// The buttons that are only an icon of the toolbars' list
+procedure HintIconButtons(Form:TCustomForm);
+var I:Integer; Button:TSpeedButton;
+begin
+ for I:=0 to Form.ComponentCount-1 do if Form.Components[I] is TSpeedButton then begin
+  Button:=TSpeedButton(Form.Components[I]);
+  if Button.Caption<>'' then Continue;
+  case Button.ImageIndex of
+   56: Button.Hint:=Lang[80327];
+   57: Button.Hint:=Lang[80328];
+   59: Button.Hint:=Lang[80329];
+  end;
+  Button.ShowHint:=True;
+ end;
+end;
+
 procedure ScaleDialogForFont(Form:TCustomForm);
 var Marker:TFontLayout; Previous:TNotifyEvent;
 begin
+ HintIconButtons(Form);
  if Assigned(Form.FindComponent('PenguinFontLayout')) then Exit;
  Marker:=TFontLayout.Create(Form); Marker.Name:='PenguinFontLayout';
  {$IFDEF LINUX} Marker.Points:=7; {$ELSE} Marker.Points:=10; {$ENDIF}

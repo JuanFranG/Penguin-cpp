@@ -36,7 +36,6 @@ type
     lblMRU: TLabel;
     lblMsgTabs: TLabel;
     lblLang: TLabel;
-    lblTheme: TLabel;
     cbBackups: TCheckBox;
     cbMinOnRun: TCheckBox;
     cbDefCpp: TCheckBox;
@@ -51,7 +50,6 @@ type
     seMRUMax: TSpinEdit;
     cboTabsTop: TComboBox;
     cboLang: TComboBox;
-    cboTheme: TComboBox;
     tabPaths: TTabSheet;
     lblUserDir: TLabel;
     lblTemplatesDir: TLabel;
@@ -80,23 +78,13 @@ type
     lblOptionsDir: TLabel;
     btnResetDev: TButton;
     TabAppearance: TTabSheet;
-    LblStyle: TLabel;
     UIfontlabel: TLabel;
+    lblIcons: TLabel;
+    cboIcons: TComboBox;
     cbUIfont: TComboBox;
     cbUIfontsize: TComboBox;
-    ListBoxStyle: TListBox;
     lblSize: TLabel;
-    Panel1: TPanel;
-    Button1: TButton;
-    ComboBox1: TComboBox;
-    CheckBox1: TCheckBox;
-    PageControl1: TPageControl;
-    TabSheet1: TTabSheet;
-    TabSheet2: TTabSheet;
-    Button2: TButton;
-    Button3: TButton;
     RadioGroup1: TRadioGroup;
-    viThemePreview: TImage;
     procedure BrowseClick(Sender: TObject);
     procedure btnOkClick(Sender: TObject);
     procedure btnHelpClick(Sender: TObject);
@@ -111,7 +99,6 @@ type
     procedure cbUIfontsizeChange(Sender: TObject);
     procedure FormClose(Sender: TObject; var Action: TCloseAction);
     procedure btnResetDevClick(Sender: TObject);
-    procedure ListBoxStyleClick(Sender: TObject);
     procedure SpeedButton2Click(Sender: TObject);
     procedure btnCancelClick(Sender: TObject);
   private
@@ -122,7 +109,7 @@ type
 implementation
 
 uses DialogLayout,
-  Filectrl, devCFG, MultiLangSupport, Version, DataFrm, Utils, MacSupport, ImageTheme, main, StrUtils, Math,
+  Filectrl, devCFG, MultiLangSupport, Version, DataFrm, Utils, MacSupport, main, StrUtils, Math,
   devPlatform;
 
 {$R *.lfm}
@@ -197,17 +184,16 @@ begin
       LangChange := s <> Language;
       Language := s;
     end;
-    ThemeChange := cboTheme.Text <> devData.Theme;
-    Theme := 'NewLook'; //cboTheme.Text;
     ShowProgress := cbShowProgress.Checked;
     AutoCloseProgress := cbAutoCloseProgress.Checked;
     WatchHint := cbWatchHint.Checked;
     InterfaceFont := cbUIFont.Text;
     InterfaceFontSize := StrToIntDef(cbUIfontsize.Text, 9);
-
-    // Theme only selects the icon set; widget styling comes from the desktop
-    StyleChange := ListBoxStyle.ItemIndex <> devData.Style;
-    Style := ListBoxStyle.ItemIndex;
+    if (cboIcons.ItemIndex >= 0) and (cboIcons.ItemIndex <> Ord(Style > 0)) then begin
+      Style := cboIcons.ItemIndex;
+      MainForm.LoadIcons;
+      MainForm.QueueFitToolbars;
+    end;
   end;
 
   MainForm.Font.Name := devData.InterfaceFont;
@@ -223,12 +209,6 @@ begin
   end;
 
   devExternalPrograms.Programs.Assign(vleExternal.Strings);
-end;
-
-procedure TEnviroForm.ListBoxStyleClick(Sender: TObject);
-begin
-  Panel1.Visible := false;
-  viThemePreview.Visible := false; // previews showed Windows styles, which don't exist here
 end;
 
 procedure TEnviroForm.LoadText;
@@ -279,7 +259,6 @@ begin
   cboTabsTop.Items[3] := Lang[ID_ENV_RIGHT];
 
   lblLang.Caption := Lang[ID_ENV_LANGUAGE];
-  LblStyle.Caption := Lang[ID_ENV_THEME];
   lblmsgTabs.Caption := Lang[ID_ENV_MSGTABS];
   lblMRU.Caption := Lang[ID_ENV_MRU];
   UIfontlabel.Caption := Lang[ID_LANGFORM_FONT];
@@ -299,6 +278,9 @@ begin
   vleExternal.TitleCaptions.Add(Lang[ID_ENV_EXTERNEXT]);
   vleExternal.TitleCaptions.Add(Lang[ID_ENV_EXTERNPROG]);
 
+  lblIcons.Caption := Lang[80334];
+  cboIcons.Items[0] := Lang[80335];
+  cboIcons.Items[1] := Lang[80336];
   btnExtAdd.Caption := Lang[ID_BTN_ADD];
   btnExtDel.Caption := Lang[ID_BTN_DELETE];
   ScaleDialogForFont(Self);
@@ -319,15 +301,12 @@ begin
   if not fMacLayoutDone then begin
     fMacLayoutDone := True;
     ExpandMacDialog(Self, 150, 130);
-{$IFDEF DARWIN}
-    // VCL styles do not exist on Cocoa. Only show working appearance controls.
-    ListBoxStyle.Visible := False;
-    LblStyle.Visible := False;
     UIfontlabel.SetBounds(24, 24, 200, UIfontlabel.Height);
     cbUIfont.SetBounds(24, 60, ClientWidth - 250, cbUIfont.Height);
     lblSize.SetBounds(ClientWidth - 220, 24, 180, lblSize.Height);
     cbUIfontsize.SetBounds(ClientWidth - 220, 60, 196, cbUIfontsize.Height);
-{$ENDIF}
+    lblIcons.SetBounds(24, 108, 200, lblIcons.Height);
+    cboIcons.SetBounds(24, 144, cbUIfont.Width, cbUIfont.Height);
   end;
   lblOptionsDir.WordWrap := True;
   edOptionsDir.Top := lblOptionsDir.Top + lblOptionsDir.Height + 8;
@@ -376,14 +355,7 @@ begin
       cboLang.Items.EndUpdate;
     end;
 
-    // List the themes
-    //cboTheme.Items.Clear;
-    //devImageThemes.GetThemeTitles(cboTheme.Items);
-    //cboTheme.ItemIndex := devImageThemes.IndexOf(devImageThemes.CurrentTheme.Title);
-
-    //Style Delphi
-    ListBoxStyle.ItemIndex := Style;
-    ListBoxStyleClick(Self);
+    cboIcons.ItemIndex := Ord(Style > 0);
 
     // Add all font families and select the current one
     cbUIfont.Items.Assign(Screen.Fonts);

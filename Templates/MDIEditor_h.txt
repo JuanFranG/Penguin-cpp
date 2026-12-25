@@ -1,0 +1,17 @@
+/* The commands of the menu, the toolbar and the keyboard, for main and resource.rc */
+#define CMD_NEW      101
+#define CMD_OPEN     102
+#define CMD_SAVE     103
+#define CMD_SAVE_AS  104
+#define CMD_CLOSE    105
+#define CMD_EXIT     106
+#define CMD_UNDO     107
+#define CMD_CUT      108
+#define CMD_COPY     109
+#define CMD_PASTE    110
+#define CMD_NEXT     111
+
+#define ID_TABS      200
+#define ID_TOOLBAR   201
+#define ID_STATUS    202
+#define ID_EDITOR    300

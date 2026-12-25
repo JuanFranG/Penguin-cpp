@@ -63,7 +63,7 @@ type
 implementation
 
 uses DialogLayout,
-  devCFG, MultiLangSupport, devPlatform;
+  devCFG, MultiLangSupport, devPlatform, DataFrm;
 
 {$R *.lfm}
 

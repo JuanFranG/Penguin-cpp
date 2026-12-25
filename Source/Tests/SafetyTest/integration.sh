@@ -8,6 +8,7 @@ if [ -z "${WS:-}" ]; then
   case "$(uname -s)" in Darwin) WS=cocoa ;; *) WS=qt5 ;; esac
 fi
 mkdir -p "$HERE/build"
+ln -sfn "$ROOT/Icons" "$HERE/build/Icons" # Qt takes the marks of its controls from there
 export PENGUIN_GUI_SCREENSHOTS="$HERE/build/screenshots"
 sh Compat/native/build-library.sh > "$HERE/build/native-library.log" 2>&1
 # The main project generates the icon resources used by the real main form.

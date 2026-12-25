@@ -674,9 +674,9 @@ object ProjectOptionsFrm: TProjectOptionsFrm
       end
       object btnMakAdd: TButton
         Tag = 2
-        Left = 164
+        Left = 128
         Top = 287
-        Width = 100
+        Width = 113
         Height = 23
         Caption = '&Add'
         Enabled = False
@@ -685,9 +685,9 @@ object ProjectOptionsFrm: TProjectOptionsFrm
       end
       object btnMakDelete: TButton
         Tag = 3
-        Left = 274
+        Left = 252
         Top = 287
-        Width = 100
+        Width = 113
         Height = 23
         Caption = '&Delete'
         Enabled = False
@@ -696,9 +696,9 @@ object ProjectOptionsFrm: TProjectOptionsFrm
       end
       object btnMakDelInval: TButton
         Tag = 4
-        Left = 384
+        Left = 376
         Top = 287
-        Width = 100
+        Width = 113
         Height = 23
         Caption = 'Delete Invalid'
         Enabled = False
@@ -707,9 +707,9 @@ object ProjectOptionsFrm: TProjectOptionsFrm
       end
       object btnMakReplace: TButton
         Tag = 1
-        Left = 54
+        Left = 4
         Top = 287
-        Width = 100
+        Width = 113
         Height = 23
         Caption = '&Replace'
         Enabled = False

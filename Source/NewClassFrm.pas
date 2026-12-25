@@ -350,7 +350,7 @@ begin
 
   chkInherit.Caption := Lang[ID_NEWCLASS_INHERIT];
   grpInheritance.Caption := Lang[ID_NEWCLASS_INHERITANCE];
-  lblAccess.Caption := Lang[ID_NEWVAR_SCOPE] + ':';
+  lblAccess.Caption := Lang[ID_NEWVAR_SCOPE];
   lblInherit.Caption := Lang[ID_NEWCLASS_INHERIT_FROM];
   lblHeaderFile.Caption := Lang[ID_NEWCLASS_INHERIT_HDR];
 

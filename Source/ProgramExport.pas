@@ -51,6 +51,7 @@ type
   // What the code uses that is not in every system
   TExportNeeds = record
     Console, Graphics, StdCpp: Boolean;
+    Classic: String; // options for itoa, strrev... where they do not exist
     WindowsHeader: String;
   end;
 
@@ -318,7 +319,7 @@ var
 var
   Need: TWindowsNeed;
   Reason: String;
-  Resources, Needed: TStringList;
+  Resources, Needed, Classic: TStringList;
   K: Integer;
 begin
   Files := nil;
@@ -327,6 +328,7 @@ begin
   Code := '';
   Folder := ExtractFilePath(Prog.MainFile);
   Dirs := TStringList.Create;
+  Classic := TStringList.Create;
   try
     for I := 0 to High(Prog.IncludeDirs) do
       Dirs.Add(Prog.IncludeDirs[I]);
@@ -355,7 +357,7 @@ begin
         Continue;
       end;
       Scan(Prog.Units[I].FileName);
-      Need := WindowsNeed(Prog.Units[I].FileName, Dirs, True, Reason);
+      Need := WindowsNeed(Prog.Units[I].FileName, Dirs, True, Reason, Classic);
       if Need = wnConsole then
         Needs.Console := True // system("pause") and others
       else if (Need = wnOnly) and (Needs.WindowsHeader = '') then
@@ -367,8 +369,10 @@ begin
         if StartsText('.h', ExtractFileExt(Prog.OtherFiles[I])) then
           Scan(Prog.OtherFiles[I]);
       end;
+    Needs.Classic := ClassicOptions(Classic);
     FindData(Folder, 0);
   finally
+    Classic.Free;
     Dirs.Free;
   end;
 end;
@@ -495,6 +499,8 @@ begin
         else
           Libs := Libs + ' -lm -ldl';
     end;
+  if (System <> esWindows) and (Needs.Classic <> '') then
+    Includes := Includes + ' -include ' + LibraryFolder + '/' + CLASSIC_HEADER + Needs.Classic;
   if Needs.StdCpp then
     Includes := Includes + ' -I' + LibraryFolder + '/Compat/common/include';
   if System = esWindows then begin
@@ -711,7 +717,7 @@ begin
 
   Data := IncludeTrailingPathDelimiter(DataDirectory);
   Libs := Result + LibraryFolder + '/';
-  if not (Needs.Console or Needs.Graphics or Needs.StdCpp) then
+  if not (Needs.Console or Needs.Graphics or Needs.StdCpp or ((System <> esWindows) and (Needs.Classic <> ''))) then
     Exit;
   CopyTree(Data + 'Compat/common', Libs + 'Compat/common');
   if not (Needs.Console or Needs.Graphics) then

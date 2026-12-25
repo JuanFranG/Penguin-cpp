@@ -24,7 +24,6 @@ object CompOptForm: TCompOptForm
     Height = 25
     Anchors = [akLeft, akBottom]
     Caption = '&OK'
-    Images = dmMain.SVGImageListMessageStyle
     ModalResult = 1
     TabOrder = 1
     OnClick = btnOkClick
@@ -56,9 +55,9 @@ object CompOptForm: TCompOptForm
   object MainPages: TPageControl
     Tag = 2
     Left = 0
-    Top = 70
+    Top = 62
     Width = 484
-    Height = 405
+    Height = 413
     ActivePage = tabCompiler
     TabOrder = 0
     object tabCompiler: TTabSheet
@@ -423,7 +422,7 @@ object CompOptForm: TCompOptForm
     Left = 12
     Top = 8
     Width = 461
-    Height = 60
+    Height = 50
     Caption = 'Compiler set to configure'
     TabOrder = 4
     object btnAddBlankCompilerSet: TSpeedButton
@@ -432,7 +431,7 @@ object CompOptForm: TCompOptForm
       Width = 22
       Height = 22
       Hint = 'Add a new compiler set'
-      ImageIndex = 78
+      ImageIndex = 25
       Images = dmMain.SVGImageListMenuStyle
       Flat = True
       OnClick = btnAddBlankCompilerSetClick
@@ -482,7 +481,7 @@ object CompOptForm: TCompOptForm
       Width = 22
       Height = 22
       Hint = 'Add a new compiler set'
-      ImageIndex = 78
+      ImageIndex = 4
       Images = dmMain.SVGImageListMenuStyle
       Flat = True
       OnClick = btnAddFilledCompilerSetClick

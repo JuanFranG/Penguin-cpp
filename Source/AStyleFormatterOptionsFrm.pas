@@ -117,6 +117,8 @@ begin
   chkNamespace.Caption := Lang[ID_FORMATTER_NAMESPACE];
   chkLabels.Caption := Lang[ID_FORMATTER_LABELS];
   chkPreprocessor.Caption := Lang[ID_FORMATTER_PREPROC];
+  cmbBracketStyle.Items[0] := Lang[80331];
+  cmbIndentStyle.Items[0] := Lang[80331];
   lblCommand.Caption := Lang[ID_FORMATTER_COMMAND];
   lblPreview.Caption := Lang[ID_FORMATTER_PREVIEW];
   if fValid then

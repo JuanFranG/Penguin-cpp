@@ -80,7 +80,7 @@ object ToolForm: TToolForm
       Width = 84
       Height = 33
       Caption = 'Add'
-      ImageIndex = 78
+      ImageIndex = 25
       Images = dmMain.SVGImageListMenuStyle
       Flat = True
       OnClick = btnAddClick

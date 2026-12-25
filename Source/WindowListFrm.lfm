@@ -25,7 +25,7 @@ object WindowListForm: TWindowListForm
     BevelOuter = bvNone
     TabOrder = 0
     object OkBtn: TBitBtn
-      Left = 412
+      Left = 402
       Top = 4
       Width = 91
       Height = 25
@@ -36,7 +36,7 @@ object WindowListForm: TWindowListForm
       TabOrder = 0
     end
     object CancelBtn: TBitBtn
-      Left = 503
+      Left = 501
       Top = 4
       Width = 91
       Height = 25
@@ -50,7 +50,7 @@ object WindowListForm: TWindowListForm
   object UnitList: TListView
     Left = 8
     Top = 5
-    Width = 585
+    Width = 584
     Height = 358
     Align = alCustom
     Anchors = [akLeft, akTop, akRight, akBottom]

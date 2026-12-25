@@ -39,7 +39,6 @@ type
     ProjView: TListView;
     TemplateLabel: TLabel;
     btnHelp: TBitBtn;
-    ImageList: TImageList;
     procedure ProjViewChange(Sender: TObject; Item: TListItem; Change: TItemChange);
     procedure FormCreate(Sender: TObject);
     procedure LoadText;
@@ -55,6 +54,7 @@ type
     procedure ReadTemplateDir;
   private
     fTemplates: TList;
+    fImages: TImageList;
   public
     function GetTemplate: TTemplate;
   end;
@@ -62,7 +62,7 @@ type
 implementation
 
 uses
-  MultiLangSupport, Utils, DataFrm, FileCtrl, devCFG, Version, Project, ProjectTypes, IconFrm, Math;
+  MultiLangSupport, Utils, DataFrm, FileCtrl, devCFG, Version, Project, ProjectTypes, IconFrm, MacSupport, Math;
 
 {$R *.lfm}
 
@@ -109,7 +109,7 @@ begin
     CategoryLabel.SetBounds(Margin, Margin, ViewWidth, TextHeight + 4);
     CategorySelector.SetBounds(Margin, CategoryLabel.Top + CategoryLabel.Height + Gap, ViewWidth, RowHeight);
     TopPos := CategorySelector.Top + CategorySelector.Height + Gap;
-    ProjView.SetBounds(Margin, TopPos, ViewWidth, Max(135, TextHeight * 6));
+    ProjView.SetBounds(Margin, TopPos, ViewWidth, Max(150, TextHeight * 7));
     if ProjView.Columns.Count > 0 then ProjView.Columns[0].Width := ViewWidth - 24;
     TopPos := ProjView.Top + ProjView.Height + Gap;
     TemplateLabel.SetBounds(Margin, TopPos, ViewWidth, TextHeight * 2 + Gap);
@@ -127,6 +127,7 @@ begin
     btnCancel.SetBounds(btnHelp.Left - Gap - ButtonWidth, TopPos, ButtonWidth, RowHeight);
     btnOk.SetBounds(btnCancel.Left - Gap - ButtonWidth, TopPos, ButtonWidth, RowHeight);
     ClientHeight := TopPos + RowHeight + Margin;
+    SetListLetters(ProjView, 14); // rows as high as the icons (macOS)
   finally
     EnableAlign;
   end;
@@ -144,17 +145,11 @@ end;
 procedure TNewProjectForm.AddTemplate(const FileName: String);
 var
   Template: TTemplate;
-  TypeImage: string;
 begin
   if not FileExists(FileName) then
     Exit;
-  if devdata.Style > 0 then
-    TypeImage := 'svg'
-  else
-    TypeImage := 'Icon';
-
   Template := TTemplate.Create;
-  Template.ReadTemplateFile(FileName, TypeImage);
+  Template.ReadTemplateFile(FileName);
   fTemplates.Add(Template);
 end;
 
@@ -166,6 +161,7 @@ begin
   TemplateFileNames := TStringList.Create;
   try
     FilesFromWildCard(devDirs.Templates, '*' + TEMPLATE_EXT, TemplateFileNames, FALSE, FALSE, TRUE);
+    TemplateFileNames.Sort; // the console one first, whatever order the disk gives
     if DirectoryExists(devDirs.UserTemplates) then // the ones the user made
       FilesFromWildCard(devDirs.UserTemplates, '*' + TEMPLATE_EXT, TemplateFileNames, FALSE, FALSE, TRUE);
     if TemplateFileNames.Count > 0 then begin
@@ -233,6 +229,21 @@ begin
   edProjectName.Text := format(Lang[ID_NEWPROJECT], [dmMain.GetNewFileNumber]);
 end;
 
+// The drawings of Icons/*.svg are also in the list of the toolbars, where the LCL
+// can show them. Templates made by the user, and new names, get the one of a project
+function TemplateImage(const SvgName: String): Integer;
+const
+  Names: array[65..77] of String = ('StaticLib', 'Windows', 'ConsoleToo', 'DLL', 'Empty', 'Software', 'Games',
+    'Communication', 'Editor', 'Direct3D', 'Pizza', 'Animation', 'MDI');
+begin
+  if SameText(SvgName, 'File Management.svg') then
+    Exit(84);
+  for Result := Low(Names) to High(Names) do
+    if SameText(SvgName, Names[Result] + '.svg') then
+      Exit;
+  Result := 69;
+end;
+
 procedure TNewProjectForm.UpdateViewColorIcon;
   function HasPage(const value: String): boolean;
   var
@@ -247,18 +258,16 @@ procedure TNewProjectForm.UpdateViewColorIcon;
   end;
 var
   I: integer;
-  TemplateItem: TTemplate;
-  ListItem: TListItem;
   IconItem: TIcon;
   IconFileName: String;
+  TemplateItem: TTemplate;
+  ListItem: TListItem;
 begin
-{$IFDEF DARWIN}
-  ProjView.LargeImages := nil;
-{$ELSE}
-  ProjView.LargeImages := ImageList;
-{$ENDIF}
-  // Keep each icon in a separate image list
-  ImageList.Clear;
+  if not Assigned(fImages) then begin
+    fImages := TImageList.Create(Self);
+    ProjView.SmallImages := fImages;
+  end;
+  fImages.Assign(dmMain.SVGImageListMenuStyle);
   ProjView.Items.BeginUpdate;
   try
     ProjView.Items.Clear;
@@ -278,20 +287,18 @@ begin
         ListItem := ProjView.Items.Add;
         ListItem.Caption := TemplateItem.Name;
         ListItem.Data := Pointer(PtrInt(I));
-        IconFileName := ValidateFile(TemplateItem.Icon, ExtractFilePath(TemplateItem.FileName), true);
-        if IconFileName <> '' then begin
-          // Add icon to central dump and tell ListItem to use it
+        ListItem.ImageIndex := TemplateImage(TemplateItem.Icon);
+        // The one the user chose for a template of their own
+        IconFileName := ValidateFile(TemplateItem.Icon, ExtractFilePath(TemplateItem.FileName), True);
+        if SameText(ExtractFileExt(IconFileName), '.ico') then begin
           IconItem := TIcon.Create;
           try
-            LoadIconFile(IconItem, IconFileName); // ValidateFile prepends path
-            ListItem.ImageIndex := ImageList.AddIcon(IconItem);
-            if ListItem.ImageIndex = -1 then
-              ListItem.ImageIndex := 0;
+            LoadIconFile(IconItem, IconFileName);
+            ListItem.ImageIndex := fImages.AddIcon(IconItem);
           finally
             IconItem.Free;
           end;
-        end else
-          ListItem.ImageIndex := -1; // don't use an icon
+        end;
       end;
     end;
   finally

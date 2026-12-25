@@ -63,6 +63,7 @@ type
     fAttachProgram, fAttachDebugger, fAttachKey: String;
     fAttachPort: Integer;
     fNativeNeed: TWindowsNeed; // what the native library gives this program
+    fClassic: String; // the options for itoa, strrev... (see ClassicOptions)
     fSucceeded: Boolean;
     fResourceFile, fResourceMessage: String; // what windres is compiling, and the first half of its error
     function HasConsoleSupport: Boolean;
@@ -107,6 +108,7 @@ type
     function MeasuresTimes(const Params: String): Boolean;
     // The options of the program, without the folders and libraries of this computer
     procedure ExportFlags(out C, Cpp, Libs: String);
+    procedure DeleteObjects(Project: TProject); // the next build compiles every file
     property StandaloneConfig: TWindowsGameConfig read fStandaloneConfig write fStandaloneConfig;
     destructor Destroy; override;
     procedure BuildMakeFile(ForClean: Boolean = False);
@@ -260,11 +262,12 @@ begin
 end;
 
 function TCompiler.SelectCompatibility: Boolean;
-var Reason: String;
+var Reason: String; Classic: TStringList;
 begin
   Result := False;
   fWindowsActive := False;
   fNativeNeed := wnNone;
+  fClassic := '';
   if (fTarget = ctProject) and Assigned(fProject) then begin
     fProject.ResolveCompatibility;
     fActiveConfig := fProject.Options.WindowsGame;
@@ -280,8 +283,12 @@ begin
     fActiveConfig.Enabled := fWindowsActive;
   end;
   if not fWindowsActive then begin
-    if (fTarget = ctProject) and Assigned(fProject) then fNativeNeed := fProject.WindowsNeed(Reason)
-    else if fTarget = ctFile then fNativeNeed := WindowsNeed(fSourceFile, nil, True, Reason);
+    Classic := TStringList.Create;
+    try
+      if (fTarget = ctProject) and Assigned(fProject) then fNativeNeed := fProject.WindowsNeed(Reason, Classic)
+      else if fTarget = ctFile then fNativeNeed := WindowsNeed(fSourceFile, nil, True, Reason, Classic);
+      fClassic := ClassicOptions(Classic);
+    finally Classic.Free end;
     if not NativeCompatibilityReady(fNativeNeed, devDirs.Exec) then fNativeNeed := wnNone;
   end;
   if not fWindowsActive and Assigned(fCompilerSet) and
@@ -739,6 +746,18 @@ begin
   Result := MakeShellArg(ExtractRelativePath(Project.FileName, Project.Executable));
 end;
 
+procedure TCompiler.DeleteObjects(Project: TProject);
+var
+  I: Integer;
+begin
+  for I := 0 to Project.Units.Count - 1 do
+    if UnitIsBuilt(Project, I) then
+      SysUtils.DeleteFile(Project.ResolvePath(UnitObject(Project, I)));
+  // make only sees whole seconds: an old program is linked again for sure
+  if FileExists(Project.Executable) then
+    FileSetDate(Project.Executable, DateTimeToFileDate(Now - 1));
+end;
+
 function TCompiler.CheckMakeNames: Boolean;
 
   function Check(const Name: String): Boolean;
@@ -1008,6 +1027,7 @@ end;
 procedure TCompiler.GetCompileParams;
 var
   I, val: integer;
+  Standard: String;
   option: TCompilerOption;
 begin
   // Force syntax checking when we have to
@@ -1021,9 +1041,25 @@ begin
     fMakeParams := '';
   end;
 
+  // Each language only gets its own standard: clang refuses that of the other
+  if Assigned(fProject) then
+    Standard := fCompilerSet.StandardValue(fProject.GetCompilerOption(STD_OPTION))
+  else
+    Standard := fCompilerSet.StandardValue(fCompilerSet.GetOption(STD_OPTION));
+  if (Standard <> '') and (Pos('++', Standard) = 0) then begin
+    fCompileParams := fCompileParams + ' ' + STD_OPTION + Standard;
+    Standard := '';
+  end;
+  if (Standard = '') and AcceptsCppStandard(fCompilerSet.CppCompilerPath, DEFAULT_CPP_STANDARD) then
+    Standard := DEFAULT_CPP_STANDARD;
+  if Standard <> '' then
+    fCppCompileParams := fCppCompileParams + ' ' + STD_OPTION + Standard;
+
   // Walk all options
   for I := 0 to fCompilerSet.Options.Count - 1 do begin
     option := PCompilerOption(fCompilerSet.Options[I])^;
+    if option.Setting = STD_OPTION then
+      Continue;
 
     // consider project specific options for the compiler, else global compiler options
     if (Assigned(fProject) and (I < Length(fProject.Options.CompilerOptions))) or (not Assigned(fProject) and
@@ -1975,6 +2011,10 @@ begin
         fCppIncludesParams := fCppIncludesParams + ' ' + Quote('-I' + fProject.Options.Includes[i]);
       end;
 
+  if fClassic <> '' then begin
+    fIncludesParams := fIncludesParams + ' -include ' + Quote(devDirs.Exec + CLASSIC_HEADER) + fClassic;
+    fCppIncludesParams := fCppIncludesParams + ' -include ' + Quote(devDirs.Exec + CLASSIC_HEADER) + fClassic;
+  end;
   fIncludesParams := Trim(fIncludesParams);
   fCppIncludesParams := Trim(fCppIncludesParams);
 end;

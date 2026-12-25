@@ -19,9 +19,30 @@ begin
   with TStringList.Create do try Text := Source; SaveToFile(Temp + 'kind.cpp') finally Free end;
   Check((WindowsNeed(Temp + 'kind.cpp', nil, True, Reason) = Expected) and (Reason = ExpectedReason), Name);
 end;
+procedure Classic(const Source, Expected, Name: String);
+var Reason: String; Found: TStringList;
+begin
+  Found := TStringList.Create;
+  try
+    with TStringList.Create do try Text := Source; SaveToFile(Temp + 'classic.cpp') finally Free end;
+    WindowsNeed(Temp + 'classic.cpp', nil, True, Reason, Found);
+    if Trim(ClassicOptions(Found)) <> Expected then WriteLn(ClassicOptions(Found));
+    Check(Trim(ClassicOptions(Found)) = Expected, Name);
+  finally Found.Free end;
+end;
+procedure ClassicTests;
+begin
+  Classic('int main(){char a[9];strrev(a);return _itoa (5,a,10)[0];}','-D_itoa=penguin_itoa -Dstrrev=penguin_strrev','missing functions are given');
+  Classic('char *strrev(char *s);'#10'int main(){char a[9];strrev(a);strupr(a);}','-Dstrupr=penguin_strupr','not the ones it declares');
+  Classic('#define itoa(a,b,c) sprintf(b,"%d",a)'#10'int main(){char b[9];itoa(1,b,10);}','','nor its macros');
+  Classic('int main(){T t;t.itoa(1);p->strrev(2);U::strupr(3);/* itoa(1) */char*s="itoa(1)";int strlwr=1;__itoa(2);}','','members, comments, strings and other names are not calls');
+  Classic('int main(){long n=1''000''000;char b[9];n?ltoa(n,b,10):b;auto r=u8R"(itoa("())";stricmp(b,b);}','-Dltoa=penguin_ltoa -Dstricmp=penguin_stricmp','separators in numbers and raw strings do not hide calls');
+  Classic('#ifdef _WIN32'#10'int f(char*b){itoa(1,b,2);}'#10'#endif','','code for Windows does not count here');
+end;
 procedure TargetTests;
 var Spool: String; Ini: TMemIniFile; Config: TWindowsGameConfig; T: TProgramTarget; I: Integer;
 begin
+  ClassicTests;
   Kind('#include <iostream>',wnNone,'','standard code needs nothing');
   Kind('#include <graphics.h>',wnGraphics,'graphics.h','graphics.h can be native');
   Kind('int main(){system("PAUSE");}',wnConsole,'system("pause")','pause can be native');

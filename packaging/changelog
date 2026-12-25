@@ -1,3 +1,19 @@
+penguin-cpp (0.6.4) unstable; urgency=medium
+
+  * Choose the C++ standard in the toolbar, C++11 to C++23, among the ones
+    the compiler accepts. C++17 by default on every system.
+  * itoa, strrev, strupr, strlwr and stricmp in native programs, and a
+    complete bits/stdc++.h.
+  * Class mode: bigger letters in the editor, messages and console.
+  * Four Windows templates with a modern look: a window, an animation, a
+    text editor and an editor with tabs.
+  * Two complete icon sets, in color (default) and flat, never mixed, and
+    the same look as macOS in every window.
+  * Fill the list of functions for loose files too.
+  * Correct more than 80 Spanish texts.
+
+ -- Juan Francisco Gonzalez Pacheco <jfgonzalez@unimagdalena.edu.co>  Fri, 25 Dec 2026 01:20:00 -0500
+
 penguin-cpp (0.6.3) unstable; urgency=medium
 
   * graphics.h, conio.h, conio2.h and system("pause") work in native

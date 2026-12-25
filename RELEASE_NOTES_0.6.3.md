@@ -71,6 +71,7 @@ Estado detallado en [PENDIENTES.md](PENDIENTES.md) y [compatibilidad Windows](Co
 | macOS 27+, Apple Silicon, entorno Windows completo | `Penguin-cpp-0.6.3-COMPLETE-UNSIGNED.pkg` o `Penguin-cpp-0.6.3-COMPLETE-UNSIGNED.dmg` |
 | macOS, solo IDE nativo | `Penguin-cpp-0.6.3-arm64.dmg` |
 | Linux amd64, Ubuntu 24.04 / base Mint 22 | APT recomendado; para instalación manual, instalar juntos los dos `.deb` adjuntos |
+| Ejemplos: `graphics.h`, consola, recursos `.rc`, Pong, Tetris y Snake | `Penguin-cpp-0.6.3-EXAMPLES.zip` |
 | Código completo del IDE | `Penguin-cpp-0.6.3-SOURCES.tar.gz` |
 | Fuentes del entorno Windows de macOS | `Penguin-cpp-0.6.3-COMPAT-SOURCES.tar.gz` |
 | Integridad | `SHA256SUMS.txt` y `SHA256SUMS-COMPLETE.txt` |

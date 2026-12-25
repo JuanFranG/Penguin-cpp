@@ -179,10 +179,11 @@ otras distribuciones requieren validación independiente.
 ## PKG y DMG completos desde Actions
 
 `Complete macOS release` se ejecuta manualmente sobre un borrador existente.
-Descarga su DMG nativo y el PKG/fuentes del perfil revisado 0.5.0, verificados por
-SHA-256. Solo reutiliza LLVM-MinGW, Wine/FEX y Make; el IDE y sus recursos salen
+Antes hay que subir a ese borrador el archivo de fuentes del entorno Windows que nombra
+`Compat/redistribution-lock.json`. Descarga el DMG nativo de la versión, el motor desde su release original,
+y LLVM-MinGW y Make del PKG 0.5.0, todo verificado por SHA-256; el IDE y sus recursos salen
 de la versión nueva. El constructor existente valida el perfil, ensambla el PKG,
 y el flujo extrae esa misma app para el DMG. Verifica firmas, fuentes de consola
-y un self-test real; sube paquetes, fuentes, manifiesto y hashes al borrador.
+y un self-test real; sube paquetes, fuentes, manifiesto y hashes al borrador. Se lanza desde `main`.
 No publica el borrador. Si cambia el perfil de dependencias, debe actualizarse
 su base revisada; el archivo de fuentes antiguo no pasa un lock distinto.
